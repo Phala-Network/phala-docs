@@ -51,7 +51,7 @@ Include these headers on your request. Do not send `X-Signing-Algo`; that select
 | `X-Client-Pub-Key` | Your public key for the selected suite, hex encoded. |
 | `X-Model-Pub-Key` | The gateway E2EE public key from step 1. |
 | `X-E2EE-Nonce` | 32 fresh random bytes encoded as 64 hexadecimal characters, without `0x`. |
-| `X-E2EE-Timestamp` | Current Unix seconds, within 300 seconds of gateway time. |
+| `X-E2EE-Timestamp` | Current Unix seconds, within 300 seconds of gateway time by default. |
 
 ## 3. Encrypt the selected fields
 

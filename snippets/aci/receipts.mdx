@@ -54,8 +54,9 @@ never your prompt text.
 | `route.selected` | Backend | The target route id the backend accepted. |
 | `request.forwarded` | Backend | Hash of the provider-facing request body. |
 | `upstream.verified` | Backend | The upstream verification result and session reference (see below). |
-| `response.received` | Backend | Hash of the provider response before any post-processing. |
+| `response.received` | Backend | Hash of the provider adapter's accepted response bytes before gateway response transforms. |
 | `response.returned` | Frontend | `body_hash` of the final response bytes. |
+| `usage.reported` | Gateway | On successful speech synthesis, the signed usage event contains the request's Unicode character count. |
 
 The signed receipt includes `request.received.body_hash` and `response.returned.body_hash`, which
 lets a verifier bind the receipt to the exact bytes you sent and received.
@@ -82,9 +83,8 @@ The session id is a snapshot from the public sessions list; use the id in your o
 
 `required` records policy, not the verification result: on a mixed endpoint without an ACI
 constraint it is `false`, even when `result` is `verified`. On a TEE-only endpoint, every successful inference requires `result: "verified"`, `required: true`,
-and a `session_id`. On an endpoint that also serves non-TEE models, a non-attested routed response
-records `result: "failed"`, `required: false`, and no `session_id`. Requiring verified serving
-prevents that response rather than allowing an unverified fallback.
+and a `session_id`. When verification is optional and fails, the receipt can record
+`result: "failed"`, `required: false`, and no `session_id`.
 
 Signed refusal receipts for `412` `session_not_accepted` and `503` `upstream_verification_failed` also
 arrive via `x-receipt-id`: they record `result: "failed"`, `required: true`, a `reason`, and no
@@ -120,16 +120,23 @@ need durable evidence.
 
 ## Streaming
 
-For normal streams, `x-receipt-id` is sent before the body finishes, and the signed receipt is stored
-after the terminal body is observed. On an endpoint that also serves non-TEE models, an
-unconstrained, non-E2EE stream can instead be committed as
+For normal streams, the gateway sends `x-receipt-id` with the response headers. When the upstream
+protocol is known, the gateway can publish the receipt before sending the client's terminal event,
+once the provider adapter has accepted the upstream terminal and any authentication has passed.
+Otherwise, publication can wait for clean upstream EOF. The gateway may still read upstream usage
+after sending the terminal event.
+
+When verification is optional, an unconstrained, non-E2EE stream can be committed as
 HTTP `200` before the upstream answers. That response has no `x-receipt-id`; after a successful
 stream, fetch the receipt by the response `id`. ACI-constrained and E2EE streams are never
 early-committed; a TEE-only endpoint forces the ACI constraint for every inference request.
 
-In both cases, fetch the receipt after the stream ends: `response.returned.body_hash` covers the
-full streamed body. An upstream failure after early commit arrives as an in-band error and creates
-no receipt.
+Fetch the receipt after a successful stream. `response.returned.body_hash` covers the exact bytes
+emitted to the client, through the terminal event when present. `response.received.body_hash`
+covers the accepted source bytes through the upstream terminal or clean EOF. A failure or
+cancellation before publication can leave the receipt id unavailable. A published receipt remains
+available for its retention window even if a later upstream read fails. The receipt records what
+the gateway observed and emitted.
 
 Hash the raw SSE bytes, including every `data:` line, blank line, and final `[DONE]` frame, rather
 than the reassembled text. For E2EE, hash response ciphertext before decryption; the request uses

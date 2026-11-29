@@ -10,11 +10,15 @@ Two API surfaces implement ZDR:
 - [`GET /v1/models?zdr=true`](/phala-cloud/confidential-ai/confidential-model/api-reference/models#query-parameters) lists the models a ZDR request can reach.
 - `provider: {"zdr": true}` in a request body restricts routing for that request.
 
-The two agree by construction. A model listed under `?zdr=true` is one that `provider: {"zdr": true}` can route.
+The filter shows models with a ZDR provider. The selected provider still needs to support the
+operation and meet any other request constraints.
 
 ## Route a request under zero data retention
 
-Add the `provider` block to the request. Every JSON inference endpoint accepts it: `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/embeddings`, `/v1/completions`, `/v1/images/generations`, and `/v1/systemone`. For [`/v1/audio/transcriptions`](/phala-cloud/confidential-ai/confidential-model/api-reference/audio#routing-constraints), send the same constraints in the `X-ACI-Provider` header instead of a form field.
+Use the JSON `provider` block or, for multipart audio transcription and image edits, send the same
+object in `X-ACI-Provider`. See the
+[routing guide](/phala-cloud/confidential-ai/confidential-model/attested-routing#require-an-attested-upstream)
+for supported routes and the capability advertised by the attestation report.
 
 ```bash
 curl https://inference.phala.com/v1/chat/completions \
@@ -40,7 +44,8 @@ If no route for that model operates under zero data retention, the request fails
 
 The status is `404`. This is a fail-closed check: the gateway does not fall back to a non-ZDR route, and failover retries stay inside the ZDR set.
 
-Setting `"zdr": false`, or omitting the field, applies no retention constraint and behaves like a request with no `provider` block.
+Setting `"zdr": false` or omitting the field applies no retention constraint. Other routing
+constraints still apply.
 
 ## List models you can use
 

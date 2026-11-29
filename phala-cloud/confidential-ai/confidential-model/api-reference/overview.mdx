@@ -76,7 +76,7 @@ The Phala endpoint always requires verified upstream serving. See [Endpoint poli
 
 ## Request format
 
-POST requests use JSON:
+Most POST requests use JSON. Audio transcriptions use `multipart/form-data`.
 
 ```bash
 curl https://inference.phala.com/v1/chat/completions \
@@ -114,6 +114,7 @@ Inference responses include verification headers:
 | `x-receipt-id` | Id of the signed [receipt](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts) for the response. |
 | `x-aci-keyset-digest` | Digest of the workload's published keyset. |
 | `x-aci-version` | ACI version, for example `aci/1`. |
+| `x-request-id` | Gateway request id, useful when contacting support. Anthropic Messages returns it as `request-id`. |
 | `x-e2ee-applied`, `x-e2ee-version`, `x-e2ee-algo` | Encryption hints when E2EE is applied. See [E2EE](/phala-cloud/confidential-ai/confidential-model/e2ee-encryption). |
 
 To select a model, set the `model` field in the request body. For end-to-end encryption, send the

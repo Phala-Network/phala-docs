@@ -54,7 +54,10 @@ modalities, token estimates, reasoning intent, response format, and optional `pr
 `sessionKind` at `/consult/pre`. `prefixHash` is a keyed HMAC cache-affinity digest that can link
 requests with the same cache key or conversation opening.
 
+An authenticated catalog lookup also forwards the SHA-256 hash of the bearer token to the
+control plane in `x-api-key-hash`.
+
 `/consult/post` receives the endpoint, status, requested model, selected route, usage, timing,
 pricing, account identifiers, and `prefixHash`/`sessionKind` when present. These reports carry
 metadata whose retention is separate from receipt storage. See the
-[control-plane contract](https://github.com/Dstack-TEE/private-ai-gateway/blob/77fac1267000b27f09e2058923f7492e5330bb49/docs/control-plane-contract.md).
+[control-plane contract](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/control-plane-contract.md).

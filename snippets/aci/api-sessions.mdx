@@ -69,7 +69,9 @@ also carry a `source` (`hardware_proven` / `verifier_derived` / `provider_assert
 
 ## List current sessions
 
-`GET /v1/aci/sessions?upstream_name={upstream_name}&model={model}` returns current attested sessions.
+`GET /v1/aci/sessions?upstream_name={upstream_name}&model={model}` lists current attested sessions
+accepted for pins at the time of the query. The verifier cache can expire or replace an entry
+before the session's `expires_at`; a later request evaluates it again.
 The endpoint is public. `upstream_name` is a service-chosen route label such as `chutes` or `phala-267`, rather than a catalog provider id. Use it as a preflight survey: inspect the verified identity, channel binding, and claims for a model
 before sending a prompt.
 

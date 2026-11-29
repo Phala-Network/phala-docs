@@ -8,6 +8,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate-aci:
+    name: Validate shared ACI docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - run: python3 .scripts/check_private_ai.py
+
   validate-docs:
     name: 🔍 Validate Documentation
     runs-on: ubuntu-latest
@@ -42,9 +52,6 @@ jobs:
           python3 .scripts/validate-redirects.py
           echo "::endgroup::"
 
-
-      - name: 🔒 Validate shared ACI docs and Private AI invariants
-        run: python3 .scripts/check_private_ai.py
 
       - name: 🔗 Check internal links
         run: |

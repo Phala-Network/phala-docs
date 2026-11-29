@@ -50,11 +50,13 @@ Two levels of constraint are available:
 
 ## Require an attested upstream
 
-Add the `provider` block to the request. The following JSON inference endpoints accept it:
-`/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/embeddings`, and
-`/v1/completions`, `/v1/images/generations`, and `/v1/systemone`. Multipart
-`/v1/audio/transcriptions` carries the same constraints in `X-ACI-Provider`, as advertised by
-`service_capabilities.supported_multipart_constraint_endpoints`.
+Add the `provider` block to the request. JSON inference routes accept it, including chat,
+Messages, Responses, embeddings, legacy completions, image generation, SystemOne, reranking, and
+speech synthesis. On multipart audio transcription and image edits, send the same JSON object
+in the single `X-ACI-Provider` header instead. Check
+`service_capabilities.supported_multipart_constraint_endpoints` in the attestation report.
+The selected model must have a route for the operation. A gateway capability does not
+guarantee model availability.
 
 <AttestedRoutingExample1 site={site} />
 
@@ -68,7 +70,7 @@ Admission can reject a request earlier: a TEE-only endpoint rejects an existing 
 `404`, and routing constraints such as `provider.zdr` can leave no eligible route (`404`). An unknown
 model returns `404 model_not_found`.
 
-On an endpoint that also serves non-TEE models, setting `"aci_verified": false` or omitting it adds
+On an endpoint where verification is optional, setting `"aci_verified": false` or omitting it adds
 no request-level attestation constraint. A TEE-only endpoint forces verification even when the
 client sends `false` or omits the field. This does not waive validation: combining `false` with
 session pins is still rejected as contradictory.
@@ -95,8 +97,8 @@ Each entry carries a `session_id` as 64 lowercase hex characters, the verifier t
 it, its channel binding, and an `expires_at` timestamp. `?upstream_name=` filters the same list by
 upstream. See <a href={site.paths.upstreams + "#attested-sessions"}>Attested sessions</a>.
 
-The most reliable id is the one that already served you. Every response's receipt names the session
-that served it, so a client can pin follow-up requests to the channel it just used.
+The most relevant id is the one that already served you. A verified response's receipt names the
+session that served it, so a client can pin follow-up requests to the channel it just used.
 
 The example id is a snapshot from the public sessions list. Replace it with a current id for your
 model before sending the request. Pin a request to one or more of them:
@@ -112,7 +114,7 @@ verified channel, the request fails with `412` and no prompt is sent:
   "error": {
     "message": "none of the requested attested sessions is available for model z-ai/glm-5.3; pinned sessions may have been superseded by re-verification, so re-list /v1/aci/sessions and retry",
     "type": "session_not_accepted",
-    "code": null,
+      "code": null,
     "param": null
   }
 }
@@ -196,8 +198,8 @@ is enforced on every connection. If the upstream presents a key or certificate t
 the binding, the gateway re-verifies and retries, then fails. A request is never served over a
 channel that does not match the evidence it was verified against.
 
-This constraint applies per request. There is no session to establish and reuse: every request is
-evaluated on its own, and each failover candidate is evaluated independently.
+The constraint applies per request. The gateway evaluates each failover candidate independently
+and can use a current cached verification and attested session.
 
 ## Verify that it held
 

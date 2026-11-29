@@ -20,21 +20,24 @@ The live [model catalog](/phala-cloud/confidential-ai/confidential-model/api-ref
 | --- | --- | --- | --- |
 | `openai/whisper-large-v3` | NEAR AI | `json`, `verbose_json` | $0.0001 |
 | `mistralai/voxtral-small-24b-2507` | Tinfoil | `json` only | $0.00005 |
+| `qwen/qwen3-asr-1.7b` | Phala | `json` only | $0.0000075 |
+| `qwen/qwen3-asr-0.6b` | Phala | `json` only | $0.00000333 |
 
 Check the catalog for current availability and pricing. Audio is billed per started second: `2.965` seconds is billed as `3` seconds.
 
 ## Request Body
 
 <ParamField body="model" type="string" required>
-  Transcription model ID: `openai/whisper-large-v3` or `mistralai/voxtral-small-24b-2507`.
+  A transcription model ID from the catalog, for example `openai/whisper-large-v3`.
 </ParamField>
 
 <ParamField body="file" type="file" required>
   Exactly one nonempty file, up to 25 MiB (26,214,400 bytes). The filename must include a supported extension: `flac`, `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `ogg`, `wav`, or `webm`.
+  The Qwen3-ASR models accept up to 600 seconds of audio per request.
 </ParamField>
 
 <ParamField body="language" type="string">
-  Language code of 2–3 lowercase ASCII letters, for example `en`.
+  Language code of 2–3 lowercase ASCII letters, for example `en`. The Qwen3-ASR models detect the language and may ignore this hint.
 </ParamField>
 
 <ParamField body="prompt" type="string">

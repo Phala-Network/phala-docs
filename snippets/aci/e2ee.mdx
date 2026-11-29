@@ -58,7 +58,7 @@ The gateway encrypts the following fields, when present, to the client's `X-Clie
 | `X-Client-Pub-Key` | Your public key, hex encoded on the selected suite's curve |
 | `X-Model-Pub-Key` | The gateway encryption key selected from the verified keyset |
 | `X-E2EE-Nonce` | Fresh 32-byte replay token as exactly 64 hexadecimal characters, with no `0x` prefix |
-| `X-E2EE-Timestamp` | Current Unix seconds; the protocol allows at most 300 seconds of skew |
+| `X-E2EE-Timestamp` | Current Unix seconds; the default acceptance window allows 300 seconds of skew |
 
 Do not send `X-Signing-Algo`; it selects the legacy compatibility path. Generate a fresh nonce for every request.
 
@@ -70,7 +70,12 @@ Each field is lowercase hex encoding of:
 ephemeral_public_key || aes_gcm_nonce (12 bytes) || ciphertext || tag (16 bytes)
 ```
 
-Use a fresh ephemeral key and AES-GCM nonce per field. AEAD associated data binds the version, direction, algorithm, exact request model, field path, request nonce, timestamp, and, for responses, response id. Use the official client helpers when available; implementations must follow the [E2EE v2 specification](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/e2ee-v2.md) and its test vectors exactly.
+Use a fresh ephemeral key and a fresh AEAD nonce per field. The gateway records the normalized
+service public key and request nonce after successful decryption. Reusing that pair within the
+timestamp acceptance window returns `400 e2ee_replay_detected`. AEAD associated data binds the
+version, direction, algorithm, exact request model, field path, request nonce, timestamp, and, for
+responses, response id. Follow the [E2EE v2 specification](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/e2ee-v2.md)
+and its test vectors.
 
 ## Response headers
 

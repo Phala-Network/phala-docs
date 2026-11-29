@@ -62,7 +62,7 @@ verified serving.
 
 When the gateway verifies an upstream, it records an **attested session**: an immutable snapshot of
 the verified channel. A session is the channel, not a model. One channel can serve many models, so a
-router-backed provider produces one session and the served model is recorded on the receipt. A
+router-backed provider can share one session across models, with the served model recorded on the receipt. A
 session captures:
 
 - the verified upstream identity and endpoint;
@@ -139,20 +139,16 @@ result asserts the claim with source `verifier_derived`.
 
 ### GPU attestation
 
-`gpu_attested` is provider-specific. For Phala and Chutes, an asserted `verifier_derived` claim
-records an accepted, nonce-matched supplemental NVIDIA check. These paths decode JWTs without
-verifying their signatures. They do not authenticate GPU identity, bind it to the serving CPU
-TEE, or prove continued use of a particular GPU. ArmetAI uses a separate, mandatory signed NRAS
-check, with the GPU evidence committed in the CPU quote's report data.
-Neither path proves model-weight provenance or continued use of a particular GPU for your request. See the
-[claim mappings](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/src/aggregator/service/claims.rs).
+GPU assurance depends on the provider and gateway release. Chutes and Phala record supplemental
+nonce-matched GPU checks. The newer Chutes verifier authenticates NRAS platform JWTs. Phala's
+generic path decodes tokens without checking their signatures. ArmetAI requires signed NRAS
+verification and commits the GPU evidence into the CPU quote's report data.
+Apply the [provider-specific policy](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/providers/README.md)
+to decide what the result establishes about the serving workload.
 
-For direct hardware proof, require `tee_attested` to be `asserted` with source `hardware_proven`
-(this policy excludes Privatemode’s `verifier_derived` sessions);
-treat `serving_software_known_good: asserted` as stronger than any `provider_asserted` claim about
-software; decide your own policy on `tcb_up_to_date: refuted`; appraise `gpu_attested` using the
-provider-specific limits above; and treat every `unknown` as not proven. Which provider asserts which claim is on the
-<a href={site.paths.providers}>Confidential providers</a> page.
+If your policy requires direct hardware proof, require `tee_attested: asserted` with source
+`hardware_proven`. Evaluate software, TCB, GPU, and model-weight claims independently.
+See <a href={site.paths.providers}>Confidential providers</a> for the coverage of each adapter.
 
 ### Fields to check in `extra`
 

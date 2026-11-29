@@ -52,10 +52,9 @@ flowchart LR
 4. The response returns through the gateway, which signs the receipt after it has observed the final
    response bytes.
 
-On a TEE-only endpoint, every admitted inference request requires verified serving. On an endpoint
-that also serves non-TEE models, require `provider.aci_verified: true` or session pins to prevent an
-unverified routed provider from serving the request. The catalog’s `is_tee` flag alone does not
-prove how a response was served.
+On a TEE-only endpoint, every admitted inference request requires verified serving. Where
+verification is optional, send `provider.aci_verified: true` or session pins to require it.
+Check the receipt to determine how a response was served.
 
 ## What you can verify
 
@@ -65,7 +64,7 @@ After one request you hold enough to check, locally:
 - The receipt was signed by a key that report endorses.
 - The signed request hash matches the request you sent, and the signed response hash matches the
   response you received.
-- For a confidential model, the upstream was verified and the channel was bound before your prompt
+- When attestation was required, the upstream was verified and the channel was bound before your prompt
   was forwarded.
 
 Continue with the concept pages below, or jump to the hands-on

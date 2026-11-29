@@ -13,7 +13,7 @@ GET /v1/aci/receipts/{id}
 <ParamField path="id" type="string" required>
   A receipt id (`rcpt-…`) or the response `id` (chat id). The receipt id is returned in the
   `x-receipt-id` response header on `/v1/chat/completions`. Only unconstrained, non-E2EE streams
-  on an endpoint that also serves non-TEE models can be early-committed and omit it; for those,
+  on an endpoint where verification is optional can be early-committed and omit it; for those,
   use the response `id` after a successful stream. ACI-constrained and E2EE streams are never
   early-committed, including all inference streams on a TEE-only endpoint.
 </ParamField>
@@ -53,6 +53,7 @@ may be publicly retrievable; an unknown receipt id returns `404`. This also appl
 | `upstream.verified` | `model_id`, `result`, `required`, `session_id` (verified); `reason` and optional `upstream_name` (failed) |
 | `response.received` | `body_hash` |
 | `response.returned` | `body_hash` |
+| `usage.reported` (speech synthesis) | `usage.type: "characters"`, `usage.characters` |
 
 ### Example (truncated)
 

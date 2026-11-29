@@ -29,7 +29,9 @@ def check_manifest():
         errors.append(f"ACI manifest file set mismatch: missing={sorted(set(expected) - actual)}, extra={sorted(actual - set(expected))}")
     for name, digest in expected.items():
         path = SHARED / name
-        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        if not path.is_file() or path.is_symlink():
+            errors.append(f"ACI snippet is missing or is not a regular file: {name}")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             errors.append(f"ACI snippet differs from MANIFEST: {name}; edit shared text in redpill-ai/redpill-docs and sync it here")
     if not re.fullmatch(r"[0-9a-f]{40}\n", (SHARED / "SOURCE").read_text()):
         errors.append("ACI SOURCE must contain the full canonical Git commit and a trailing newline")
