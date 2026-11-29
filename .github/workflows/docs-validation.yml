@@ -8,6 +8,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate-aci:
+    name: Validate shared ACI docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python3 .scripts/check_private_ai.py
+
   validate-docs:
     name: 🔍 Validate Documentation
     runs-on: ubuntu-latest
@@ -17,7 +27,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 🐍 Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -60,17 +70,19 @@ jobs:
       - name: 📊 Generate validation report
         if: always()
         run: |
-          echo "## 📚 Documentation Validation Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### ✅ Validation Steps Completed:" >> $GITHUB_STEP_SUMMARY
-          echo "- docs.json structure and redirects" >> $GITHUB_STEP_SUMMARY
-          echo "- Internal links verification" >> $GITHUB_STEP_SUMMARY
-          echo "- Markdown linting" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📈 Statistics:" >> $GITHUB_STEP_SUMMARY
-          echo "- **MDX Files**: $(find . -name '*.mdx' | wc -l)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Navigation Pages**: $(python3 -c 'import json; config=json.load(open("docs.json")); print("N/A - see logs for count")')" >> $GITHUB_STEP_SUMMARY
-          echo "- **Redirects**: $(python3 -c 'import json; config=json.load(open("docs.json")); print(len(config.get("redirects", [])))')" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## 📚 Documentation Validation Report"
+            echo ""
+            echo "### ✅ Validation Steps Completed:"
+            echo "- docs.json structure and redirects"
+            echo "- Internal links verification"
+            echo "- Markdown linting"
+            echo ""
+            echo "### 📈 Statistics:"
+            echo "- **MDX Files**: $(find . -name '*.mdx' | wc -l)"
+            echo "- **Navigation Pages**: $(python3 -c 'import json; config=json.load(open("docs.json")); print("N/A - see logs for count")')"
+            echo "- **Redirects**: $(python3 -c 'import json; config=json.load(open("docs.json")); print(len(config.get("redirects", [])))')"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Optional: Test production redirects (only on main branch)
   test-production-redirects:
@@ -84,7 +96,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 🐍 Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 

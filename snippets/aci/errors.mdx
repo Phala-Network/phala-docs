@@ -1,0 +1,63 @@
+## Error response format
+
+Errors return a JSON body with an `error` object and an appropriate HTTP status:
+
+```json
+{
+  "error": {
+    "message": "Invalid API key provided",
+    "type": "authentication_error",
+    "code": null,
+    "param": null
+  }
+}
+```
+
+The `type` field is the machine-readable discriminator. Common values:
+
+| `type` | When |
+| --- | --- |
+| `unauthorized` | An owned receipt is fetched without the original bearer token (401). |
+| `not_found` | Unknown or expired receipt/session, or a receipt fetched with a different key (404). |
+| `service_unavailable` | The control plane is unavailable (503). |
+| `authentication_error` | Missing or invalid API key (401). |
+| `invalid_request_error` | Malformed body or an unsupported parameter (400). |
+| `model_not_found` | The `model` id is unknown or has no route for this endpoint (404). |
+| `insufficient_quota` | The account quota or key budget is exhausted (402). |
+| `rate_limit_error` | Request or token limits, a gateway concurrency limit, or temporary upstream capacity exhaustion (429). The error can carry `rate_limit_exceeded` as its code. |
+| `not_found_error` | An existing non-TEE model on a TEE-only endpoint, or a model with no provider under the request’s routing constraints, for example <a href={site.paths.zdr}><code>{'provider: {"zdr": true}'}</code></a> (404). |
+| `upstream_error` | The upstream provider is unavailable (502). |
+| `timeout_error` | The upstream did not answer in time (504 on OpenAI paths). |
+| `internal_error` | A gateway fault (500; `api_error` on the Messages path). |
+| `upstream_verification_failed` | Required upstream verification did not produce an enforceable verified binding; no prompt was forwarded (503). |
+| `session_not_accepted` | None of the pinned attested sessions could serve the request; no prompt was forwarded (412). |
+
+## Status codes
+
+| Status | Meaning |
+| --- | --- |
+| 400 | Bad request (invalid parameters) |
+| 401 | Unauthorized (missing or invalid API key) |
+| 402 | Account quota or key budget exhausted |
+| 403 | Forbidden |
+| 404 | An unknown model (`model_not_found`), an existing non-TEE model on a TEE-only endpoint, no eligible route under request constraints, or an unknown/expired receipt or session |
+| 412 | None of the pinned attested sessions could serve the request (`session_not_accepted`) |
+| 429 | Rate limit exceeded |
+| 500 | Server error |
+| 502 | Upstream provider unavailable |
+| 503 | Service temporarily unavailable, including required upstream verification failure (`upstream_verification_failed`) |
+| 504 | The upstream timed out |
+
+Use the gateway request id when reporting an inference error: `x-request-id` on OpenAI-compatible
+routes and `request-id` on `/v1/messages`. A `429` or `503` returned for an upstream can carry
+that upstream's `Retry-After` delay in seconds.
+
+For OpenAI-shaped `503 upstream_verification_failed` errors, `error.code` can identify the
+verification failure, such as `evidence_unavailable` or `binding_mismatch`. Read the
+<a href={site.paths.receipts}>signed refusal receipt</a> using `x-receipt-id`. See the
+[gateway API reference](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/api-reference.md#error-handling)
+for the error code and reason vocabulary.
+
+An unknown model returns `404 model_not_found`. When verified serving is required, an
+admitted model returns `503 upstream_verification_failed` if no eligible upstream verifies.
+A separate routing constraint such as `provider.zdr` can return `404` before upstream verification.

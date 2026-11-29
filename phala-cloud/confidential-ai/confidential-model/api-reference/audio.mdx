@@ -1,7 +1,7 @@
 ---
 title: Audio Transcription
 description: Transcribe audio with multipart uploads and billing per started second through the attested gateway.
-api: "POST /audio/transcriptions"
+api: "POST https://inference.phala.com/v1/audio/transcriptions"
 ---
 
 ## Endpoint
@@ -20,21 +20,24 @@ The live [model catalog](/phala-cloud/confidential-ai/confidential-model/api-ref
 | --- | --- | --- | --- |
 | `openai/whisper-large-v3` | NEAR AI | `json`, `verbose_json` | $0.0001 |
 | `mistralai/voxtral-small-24b-2507` | Tinfoil | `json` only | $0.00005 |
+| `qwen/qwen3-asr-1.7b` | Phala | `json` only | $0.0000075 |
+| `qwen/qwen3-asr-0.6b` | Phala | `json` only | $0.00000333 |
 
 Check the catalog for current availability and pricing. Audio is billed per started second: `2.965` seconds is billed as `3` seconds.
 
 ## Request Body
 
 <ParamField body="model" type="string" required>
-  Transcription model ID: `openai/whisper-large-v3` or `mistralai/voxtral-small-24b-2507`.
+  A transcription model ID from the catalog, for example `openai/whisper-large-v3`.
 </ParamField>
 
 <ParamField body="file" type="file" required>
   Exactly one nonempty file, up to 25 MiB (26,214,400 bytes). The filename must include a supported extension: `flac`, `mp3`, `mp4`, `mpeg`, `mpga`, `m4a`, `ogg`, `wav`, or `webm`.
+  The Qwen3-ASR models accept up to 600 seconds of audio per request.
 </ParamField>
 
 <ParamField body="language" type="string">
-  Language code of 2–3 lowercase ASCII letters, for example `en`.
+  Language code of 2–3 lowercase ASCII letters, for example `en`. The Qwen3-ASR models detect the language and may ignore this hint.
 </ParamField>
 
 <ParamField body="prompt" type="string">
@@ -46,7 +49,7 @@ Check the catalog for current availability and pricing. Audio is billed per star
 </ParamField>
 
 <ParamField body="response_format" type="string">
-  `json` by default. Whisper also accepts `verbose_json`; Voxtral supports `json` only and returns `400 invalid_request_error` for `verbose_json`. Text and subtitle formats are not supported.
+  `json` by default. Whisper requests may also set `verbose_json`; successful responses require a usable upstream duration. Use `json` for the examples below. Text and subtitle formats are not supported.
 </ParamField>
 
 <ParamField body="timestamp_granularities[]" type="string[]">
@@ -143,7 +146,7 @@ For the [Private AI Proxy example](https://github.com/Dstack-TEE/private-ai-gate
 
 ## Response
 
-Example JSON response for three billable seconds of Whisper audio at the current rate:
+Illustrative JSON response for three billable seconds of Whisper audio at the current rate:
 
 ```json
 {
@@ -152,7 +155,7 @@ Example JSON response for three billable seconds of Whisper audio at the current
 }
 ```
 
-`json` returns `text`, `usage`, and optional `languages: [{"code":"en"}]`. Whisper's `verbose_json` response includes `duration` and `language` alongside `text` and `usage`. Word-level timestamps are not returned. With `verbose_json`, Whisper responses may include `segments`; they can be absent. A segment's `no_speech_prob` field may also be missing.
+`json` returns `text`, `usage`, and optional `languages: [{"code":"en"}]`. A successful Whisper `verbose_json` response includes `duration` and `language` alongside `text` and `usage`. Word-level timestamps are not returned. With `verbose_json`, Whisper responses may include `segments`; they can be absent.
 
 `usage.seconds` is an integer rounded up to the next whole second; verbose `duration` retains the raw value. The gateway adds `usage.cost` in USD when audio pricing is available: billable seconds times the model's `pricing.audio_transcription` rate. Without a valid duration, the transcript is withheld with `502` and no audio is billed.
 
@@ -168,7 +171,6 @@ Errors use a JSON `error` object, with `error.code` and `error.param` where appl
 | --- | --- | --- |
 | 400 | `code: unknown_parameter` | Unrecognized form field; `param` names the field. |
 | 400 | `code: invalid_parameter` | Missing or invalid required fields, filename extension, response format, timestamp options, duplicate scalar fields, invalid UTF-8, malformed multipart, or exceeded multipart metadata limits. |
-| 400 | `type: invalid_request_error`, `code: null`, `param: null` | Voxtral with `verbose_json`: `Currently do not support verbose_json for voxtral-small-24b`. |
 | 400 | `type: invalid_request_error` | Invalid or duplicate `X-ACI-Provider` header, including malformed constraints. |
 | 400 | `type: e2ee_unsupported_endpoint` | E2EE headers are present. |
 | 404 | `type: model_not_found` | No eligible route supports transcription for the model. |

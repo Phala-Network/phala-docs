@@ -53,6 +53,20 @@ Understanding Phala Cloud's architecture:
   </Card>
 </CardGroup>
 
+## Shared Private AI documentation
+
+RedPill owns the shared ACI topics in
+[redpill-ai/redpill-docs](https://github.com/redpill-ai/redpill-docs/tree/main/snippets/aci).
+Edit those topics in RedPill and regenerate its manifest. Phala owns the page frontmatter,
+navigation, and `snippets/site.jsx`, including the inference hostname and API key variable.
+
+RedPill's sync workflow mirrors `snippets/aci/` and records the source commit in
+`snippets/aci/SOURCE`. It opens or updates the `sync/aci-snippets` pull request, waits for
+**Validate shared ACI docs**, **🔍 Validate Documentation**, and other reported checks on that
+revision, then requests a squash merge with the exact checked SHA. Failed checks, a changed
+revision, or a GitHub branch protection rejection leave the pull request open. To retry,
+run **Sync shared ACI docs to Phala** on RedPill's `main` branch.
+
 ## Support
 
 Need help? We're here to assist:
