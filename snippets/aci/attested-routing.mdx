@@ -142,7 +142,7 @@ Embedding models have their own catalog, which takes the same parameter:
 <AttestedRoutingExample5 site={site} />
 
 
-On an endpoint that also serves non-TEE models, `tee` accepts only `true`; any other value,
+On an endpoint where the catalog filter is optional, `tee` accepts only `true`; any other value,
 including `false`, returns `400`. Omit the parameter for its full catalog. On a TEE-only endpoint,
 the filter is forced: any `tee` value, or omitting it, returns only TEE models.
 

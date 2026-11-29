@@ -58,9 +58,6 @@ verification failure, such as `evidence_unavailable` or `binding_mismatch`. Read
 [gateway API reference](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/api-reference.md#error-handling)
 for the error code and reason vocabulary.
 
-A TEE-only endpoint rejects an existing non-TEE model with `404`; an unknown model returns
-`404 model_not_found`. Where verification is optional, requesting
-verified serving for a routed model fails with `503 upstream_verification_failed` after admission.
-On either endpoint type, a model admitted for verified serving can return that `503` when no
-eligible upstream verifies. A separate routing constraint, such as `provider.zdr`, can instead
-reject the request with `404` before upstream verification.
+An unknown model returns `404 model_not_found`. When verified serving is required, an
+admitted model returns `503 upstream_verification_failed` if no eligible upstream verifies.
+A separate routing constraint such as `provider.zdr` can return `404` before upstream verification.

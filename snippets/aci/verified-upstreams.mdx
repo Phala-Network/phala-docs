@@ -55,8 +55,8 @@ For a fail-closed client policy:
 The <a href={site.paths.verify}>ACI TypeScript SDK</a> and
 <a href={site.paths.proxy}>Private AI Proxy</a> implement client checks. cURL inspection alone does
 not establish channel binding. On a TEE-only endpoint verification is required for every inference
-request; a mixed endpoint can also serve non-attested routed requests unless the client requires
-verified serving.
+request. On an endpoint where verification is optional, set `provider.aci_verified: true` to
+require verified serving.
 
 ## Attested sessions
 
