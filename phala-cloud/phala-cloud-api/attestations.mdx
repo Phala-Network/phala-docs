@@ -112,7 +112,11 @@ print(f"Checksum: {result['checksum']}")
     "cert_data": "-----BEGIN CERTIFICATE-----\nMIIE8TCCBJegAwIBAgIVANOAucofjgQfe1LTb4vrnuUCYTTrMAoGCCqGSM49BAMC...",
     "verified": true
   },
+  "verified": true,
+  "verified_at": "2025-08-15T16:01:28+00:00",
+  "proof_of_cloud": true,
   "checksum": "9aa049fb9049d4f582ca316206f7cf34ee185c2b5b63370a518921432385b81a",
+  "raw_sha256": "c476df6129d435c77e14aedf7ddafebc54b2b22eb82fa230009b0814074b4f7f",
   "can_download": true,
   "uploaded_at": "2025-08-15T16:01:28+00:00",
   "quote_collateral": {
@@ -127,23 +131,29 @@ print(f"Checksum: {result['checksum']}")
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `success` | boolean | Whether verification process completed successfully |
+| `success` | boolean | The request was processed. Read `verified` for the verdict |
+| `verified` | boolean | `true` only when the quote passes full DCAP verification and its TCB status is `UpToDate` |
+| `verified_at` | string | ISO 8601 timestamp when `verified` was computed |
+| `proof_of_cloud` | boolean | The quote comes from a known cloud TEE platform. Reported only for verified quotes |
 | `quote` | Quote | Parsed quote object with header, body, and verification status |
-| `checksum` | string | SHA256 hash serving as unique identifier for this quote |
+| `checksum` | string | Report identifier computed over the parsed quote header, report body and certificate chain. It is not a hash of the raw quote bytes and does not cover the signature data |
+| `raw_sha256` | string | SHA-256 of the exact quote bytes this verdict applies to |
 | `can_download` | boolean | Whether the raw binary quote data can be downloaded |
 | `uploaded_at` | string | ISO 8601 timestamp when quote was first uploaded to Phala Cloud |
 | `quote_collateral` | QuoteCollateralV3 | Cryptographic verification data from Intel PCS |
 
-**Error Responses:**
+**What `verified` covers:** a new quote is verified in full: the QE report signature, the attestation key's signature over the header and body, the PCK certificate chain up to Intel's root with CRLs, the QE identity and the TCB level. A stored verdict is reused only when the submitted bytes are identical to the stored quote; any other submission is verified again. The response returns the verdict only, not the TCB status string or advisory IDs. For those, verify the quote locally with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl).
 
 **Error Responses:**
 
 | Status | Cause | Common Issues |
 |--------|-------|--------------|
-| 400 | Input validation | Missing data, both file and hex provided, invalid hex format |
+| 400 | Input validation | Missing data, both file and hex provided, invalid hex format, input that cannot be parsed as a quote |
+| 413 | Too large | The quote or request exceeds the byte limit |
 | 422 | Invalid quote | Wrong file type, corrupted data, missing certificates |
-| 400 | Verification failed | Non-genuine platform, revoked certificates, outdated TCB |
 | 500 | Server error | Service unavailable, Intel PCS issues |
+
+A quote that parses but fails signature or TCB checks is not an error: the response is `200` with `verified: false`.
 
 ---
 
@@ -152,7 +162,7 @@ print(f"Checksum: {result['checksum']}")
 Retrieve complete quote details including header, body, and verification status.
 
 **Path Parameters:**
-- `checksum` (string): Quote's unique SHA256 identifier
+- `checksum` (string): Quote report checksum returned by `POST /attestations/verify`
 
 <CodeGroup>
 
@@ -199,11 +209,15 @@ print(f"Uploaded: {quote['uploaded_at']}")
   },
   "cert_data": "-----BEGIN CERTIFICATE-----\\nMIIE8TCCBJegAwIBAgIVANOAucofjgQfe1LTb4vrnuUCYTTrMAoGCCqGSM49BAMC\\nMHAxIjAgBgNVBAMMGUludGVsIFNHWCBQQ0sgUGxhdGZvcm0gQ0ExGjAYBgNVBAoM\\nEUludGVsIENvcnBvcmF0aW9uMRQwEgYDVQQHDAtTYW50YSBDbGFyYTELMAkGA1UE\\nCAwCQ0ExCzAJBgNVBAYTAlVTMB4XDTI1MDEwNDAxMDQwNloXDTMyMDEwNDAxMDQw\\nNlowcDEiMCAGA1UEAwwZSW50ZWwgU0dYIFBDSyBDZXJ0aWZpY2F0ZTEaMBgGA1UE\\n...",
   "verified": true,
+  "verified_at": "2025-08-15T16:01:28+00:00",
   "uploaded_at": "2025-08-15T16:01:28+00:00",
   "checksum": "9540fda5e6416c9d02bae726b146be58bee3caccfe7f874dbc68c808a13b1139",
+  "raw_sha256": "c476df6129d435c77e14aedf7ddafebc54b2b22eb82fa230009b0814074b4f7f",
   "can_download": true
 }
 ```
+
+`verified` is the verdict recorded at `verified_at`, not a fresh verification. `raw_sha256` identifies the stored quote bytes.
 
 **Error Responses:**
 - **404 Not Found**: Quote with specified checksum doesn't exist
@@ -370,7 +384,7 @@ Returns array of quote summaries:
 
 | Field | Type | Description |
 |-------|------|--------------|
-| `checksum` | string | SHA256 hash (unique identifier) |
+| `checksum` | string | Quote report checksum |
 | `verified` | integer | 1 = verified, 0 = failed |
 | `created_at` | string | Upload timestamp (ISO 8601) |
 
@@ -568,7 +582,7 @@ curl -X POST "$API_BASE/verify" \
 - **400 Bad Request**: Missing input, invalid hex characters, or format conflicts
 
 **Verification Issues:**
-- **400 Verification Failed**: Platform may be development/non-genuine
+- **200 with `verified: false`**: The quote parsed but failed signature or TCB checks
 - **404 Not Found**: Invalid checksum or quote not uploaded
 - **500 Server Error**: Retry after delay, Intel PCS may be unavailable
 
