@@ -15,6 +15,13 @@ your agent  →  Local API on 127.0.0.1:4180 (agent-scoped token)
             →  Phala gateway (attested), signed receipt per response
 ```
 
+<Frame>
+  <img className="block dark:hidden" src="/phala-cloud/confidential-ai/agents/images/private-ai-proxy-overview-light.png" alt="Private AI Proxy overview in the light theme" />
+  <img className="hidden dark:block" src="/phala-cloud/confidential-ai/agents/images/private-ai-proxy-overview-dark.png" alt="Private AI Proxy overview in the dark theme" />
+</Frame>
+
+The shared app supports both Phala and RedPill profiles; choose Phala when adding your account.
+
 The sections below follow the app's screens: Profiles, Privacy, Agents, Local API, Usage, and
 Settings, then the CLI.
 
@@ -24,7 +31,7 @@ Settings, then the CLI.
 
 Download the desktop app from [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). The app supports macOS 13 or newer (DMG), Windows (NSIS installer), and Linux with glibc 2.35 or newer (DEB or RPM). Each platform has x64 and ARM64 builds.
 
-On macOS, you can also use the [Mac App Store](https://apps.apple.com/app/private-ai-proxy/id6814051406) or the [Homebrew cask](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew).
+On macOS, use a direct download or the [Homebrew cask](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew) for 0.12.0. The [Mac App Store](https://apps.apple.com/app/private-ai-proxy/id6814051406) currently offers version 0.8.5.
 
 ### Command-Line Tool
 
@@ -44,7 +51,7 @@ irm https://phala.com/private-ai-proxy/install.ps1 | iex
 
 The standalone CLI is also available through the [Homebrew formula](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew), [npm](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#npm), and portable archives on [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). Keep npm's optional dependencies enabled so it can install the native CLI.
 
-The Homebrew tap tracks stable releases. On Homebrew 6 or newer, the fully qualified install commands trust only the formula or cask you install.
+The Homebrew tap tracks stable releases. On Homebrew 6 or newer, the fully qualified install commands trust only the formula or cask you install. See the [Homebrew guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew) to trust the tap for short commands.
 
 ### Linux package repositories
 
@@ -102,7 +109,7 @@ preserved, and an incomplete restore stays retryable.
 | DeepSeek Harness | Chat Completions | `~/.dsh/cordis.patch.yml` and `.credentials.yaml` | New session; restart headless/ACP processes |
 | OpenCode | Chat Completions | `~/.config/opencode/opencode.json` | Restart OpenCode |
 | Pi | Chat Completions | `~/.pi/agent/models.json` | Restart Pi |
-| Hermes | Chat Completions | `~/.hermes/config.yaml` | Restart Hermes |
+| Hermes | Chat Completions | `~/.hermes/config.yaml` (`%LOCALAPPDATA%\hermes\config.yaml` on Windows) | Restart Hermes |
 | OpenClaw | Chat Completions | Native-host provider with a local token reference | Restart OpenClaw |
 | Oh My Pi | Chat Completions | Local token and models file | Restart `omp` |
 
