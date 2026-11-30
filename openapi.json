@@ -30,7 +30,7 @@
         },
         "responses": {
           "200": {
-            "description": "Quote verified",
+            "description": "The request was processed. Read quote.verified for the verdict: a quote that parses but fails signature or TCB checks is returned with verified false. An exact-byte cache hit returns the verdict recorded at verified_at; do not assume a fresh verification.",
             "content": {
               "application/json": {
                 "schema": {
@@ -40,7 +40,7 @@
             }
           },
           "400": {
-            "description": "Invalid quote format or verification failed"
+            "description": "The input could not be parsed as a quote"
           },
           "413": {
             "description": "Attestation quote or request exceeds the byte limit"
@@ -55,6 +55,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/post-attestations-verify"
         }
       }
     },
@@ -115,6 +118,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-recent"
         }
       }
     },
@@ -134,10 +140,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Quote SHA256 checksum",
+              "minLength": 64,
+              "maxLength": 64,
+              "description": "Quote report checksum",
               "title": "Checksum"
             },
-            "description": "Quote SHA256 checksum"
+            "description": "Quote report checksum"
           }
         ],
         "responses": {
@@ -162,6 +170,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-view-checksum"
         }
       }
     },
@@ -181,10 +192,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Quote SHA256 checksum",
+              "minLength": 64,
+              "maxLength": 64,
+              "description": "Quote report checksum",
               "title": "Checksum"
             },
-            "description": "Quote SHA256 checksum"
+            "description": "Quote report checksum"
           }
         ],
         "responses": {
@@ -212,6 +225,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-collateral-checksum"
         }
       }
     },
@@ -231,10 +247,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Quote SHA256 checksum",
+              "minLength": 64,
+              "maxLength": 64,
+              "description": "Quote report checksum",
               "title": "Checksum"
             },
-            "description": "Quote SHA256 checksum"
+            "description": "Quote report checksum"
           }
         ],
         "responses": {
@@ -260,6 +278,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-raw-checksum"
         }
       },
       "head": {
@@ -277,10 +298,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Quote SHA256 checksum",
+              "minLength": 64,
+              "maxLength": 64,
+              "description": "Quote report checksum",
               "title": "Checksum"
             },
-            "description": "Quote SHA256 checksum"
+            "description": "Quote report checksum"
           }
         ],
         "responses": {
@@ -305,6 +328,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/head-attestations-raw-checksum"
         }
       }
     },
@@ -326,6 +352,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-ppids"
         }
       }
     },
@@ -347,6 +376,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-device_ids"
         }
       }
     },
@@ -374,6 +406,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/public/get-attestations-nodes"
         }
       }
     },
@@ -4528,7 +4563,7 @@
           "CVMs"
         ],
         "summary": "Get CVM attestation",
-        "description": "Returns TEE attestation data including TCB info and app certificates.",
+        "description": "Returns TEE attestation data including TCB info, app certificates and the certificate chain. Requires workspace READ on the CVM.",
         "operationId": "handle_get_cvm_attestation_api_v1_cvms__cvm_id__attestation_get",
         "parameters": [
           {
@@ -4543,7 +4578,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Attestation report (may have error if CVM offline)",
+            "description": "Attestation report. The error field can be set while the CVM is online: the guest agent could not be read, or its answer was incomplete.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4555,11 +4590,8 @@
           "401": {
             "description": "Authentication required"
           },
-          "403": {
-            "description": "CVM not in workspace"
-          },
           "404": {
-            "description": "CVM not found"
+            "description": "CVM not found, or in another workspace"
           },
           "422": {
             "description": "Validation Error",
@@ -4571,6 +4603,9 @@
               }
             }
           }
+        },
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/cvms/get-cvms-cvm_id-attestation"
         }
       }
     },
@@ -12661,6 +12696,18 @@
               }
             ],
             "title": "App Certificates"
+          },
+          "app_certificate_chain_pem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Certificate Chain Pem",
+            "description": "Certificate chain the guest agent's app certificate was issued with, as PEM. The guest agent issues it once and caches it across requests, so it is not a fresh quote and not proof for this request. The leaf quote's report_data is SHA512(ASCII(\"ratls-cert:\") || DER SubjectPublicKeyInfo of the leaf) and binds no caller nonce. In KMS mode the chain is issued by the KMS, so verify it against a KMS root you trust independently, not the root shipped in the chain; a local CA can also issue it. In dstack versions that write it, the leaf's 1.3.6.1.4.1.62397.1.8 extension carries the quote, the trimmed TDX runtime events and, if present, the embedded vm_config; older certificates carry the quote and event log in 1.3.6.1.4.1.62397.1.1 and 1.3.6.1.4.1.62397.1.2. The event log in tcb_info is read separately and is not the log of this certificate."
           },
           "tcb_info": {
             "anyOf": [
@@ -21184,7 +21231,12 @@
           "success": {
             "type": "boolean",
             "title": "Success",
-            "description": "Verification passed"
+            "description": "Request was processed; see `verified` for the verdict"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "description": "Quote passed cryptographic verification"
           },
           "proof_of_cloud": {
             "type": "boolean",
@@ -21212,7 +21264,7 @@
               }
             ],
             "title": "Checksum",
-            "description": "SHA256 of quote bytes"
+            "description": "Report identifier computed over the parsed quote header, report body and certificate chain; not a hash of the raw quote bytes"
           },
           "can_download": {
             "anyOf": [
@@ -21271,13 +21323,20 @@
               }
             ],
             "description": "Node provider info"
+          },
+          "raw_sha256": {
+            "type": "string",
+            "title": "Raw Sha256",
+            "description": "SHA-256 (hex) of the quote bytes this verdict applies to. For POST /verify these are the bytes submitted in the request. /raw and /view serve the copy stored for the checksum, which may differ from the submitted bytes."
           }
         },
         "type": "object",
         "required": [
           "id",
           "success",
-          "proof_of_cloud"
+          "verified",
+          "proof_of_cloud",
+          "raw_sha256"
         ],
         "title": "VerificationResponse",
         "description": "Quote verification result."
