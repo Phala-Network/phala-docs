@@ -29,21 +29,17 @@ Settings, then the CLI.
 
 ### Desktop App
 
-Download an installer for macOS, Windows, or Linux from [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). On macOS, you can also use Homebrew:
+Download the desktop app from [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). The app supports macOS 13 or newer (DMG), Windows (NSIS installer), and Linux with glibc 2.35 or newer (DEB or RPM). Each platform has x64 and ARM64 builds.
 
-```bash
-brew install --cask dstack-tee/private-ai/private-ai-proxy
-```
-
-Linux requires glibc 2.35 or newer. Windows Desktop is currently Preview.
+On macOS, use a direct download, the [Homebrew cask](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew), or the [Mac App Store](https://apps.apple.com/app/private-ai-proxy/id6814051406). The Mac App Store build is published after Apple's review and can trail the direct download.
 
 ### Command-Line Tool
 
-Install the CLI with an official script, Homebrew, or npm:
+The recommended install scripts detect your OS and CPU, check the release archive against `SHA256SUMS`, and install `pap` with the aliases `private-ai-proxy` and `aci`. The standalone Linux CLI is a static build that runs on both glibc and musl distributions, including Alpine.
 
 <CodeGroup>
 
-```bash macOS / Linux
+```bash macOS and Linux
 curl -fsSL https://phala.com/private-ai-proxy/install.sh | sh
 ```
 
@@ -51,33 +47,25 @@ curl -fsSL https://phala.com/private-ai-proxy/install.sh | sh
 irm https://phala.com/private-ai-proxy/install.ps1 | iex
 ```
 
-```bash Homebrew
-brew install dstack-tee/private-ai/private-ai-proxy
-```
-
-```bash npm
-npm install --global private-ai-proxy
-```
-
 </CodeGroup>
 
-Do not use `--omit=optional` with npm; it selects the native package through an optional dependency. Standalone packages, release signatures, and checksums are also available from [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases).
+The standalone CLI is also available through the [Homebrew formula](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew), [npm](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#npm), and portable archives on [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). Keep npm's optional dependencies enabled so it can install the native CLI.
 
-On Homebrew 6+, the fully qualified commands above tap the repository and trust only the item being installed. To use short names for installation or upgrades, trust the tap first:
+The Homebrew tap tracks stable releases. On Homebrew 6 or newer, the fully qualified install commands trust only the formula or cask you install. See the [Homebrew guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew) to trust the tap for short commands.
 
-```bash
-brew tap dstack-tee/private-ai
-brew trust dstack-tee/private-ai
-```
+### Linux package repositories
 
-Older Homebrew versions do not have tap trust; the fully qualified commands still work. Rerun the official script to update a script-managed installation. Homebrew and npm manage their own upgrades and removal.
+Both the desktop app (`private-ai-proxy`) and the standalone CLI (`private-ai-proxy-cli`) are available from the signed package repositories at `pkg.redpill.ai`. See the install guide for [APT on Debian and Ubuntu](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#apt-on-debian-and-ubuntu) or [DNF and Zypper](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#dnf-and-zypper).
 
-Verify the installation:
+After installing the CLI, run `pap --version` and `pap doctor` to check it. The [install guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md) covers additional setup and verification, including how to verify OpenPGP-signed checksums before running a pinned installer.
 
-```bash
-pap --version
-pap doctor
-```
+## Update
+
+Run `pap update` for a script install. It verifies the OpenPGP signature on the release's `SHA256SUMS` and checks the installer against that list before running it. For older script installs and other channels, see [updates by installation method](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#update).
+
+## Uninstall
+
+Use the [uninstall instructions](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#uninstall) for your installation method. If your installer or package has no removal hook, follow the guide's cleanup steps before removing the CLI so Private AI Proxy can stop the backend and restore your agent settings.
 
 ## Profiles and Sign-In
 
@@ -86,17 +74,18 @@ Add a profile and choose **Phala**. A Phala profile holds one account's inferenc
 - **Account login**: sign in with a Phala account. The app shows a device code and opens your browser to approve it. This uses device authorization (RFC 8628), with no workspace picker or local callback. The sign-in token stays in memory; if saving fails, **Retry** reuses the approval.
 - **API key**: **Get API key** opens the [Phala dashboard](https://cloud.phala.com/dashboard). Create a key under **Private AI → API Keys** and paste it into the **Phala API key** field.
 
-Credentials live in an owner-only, plaintext `credentials.toml` file in the app's settings directory. The operating system's credential store is used only to migrate old installations; profile exports never contain credentials. Sign in again or paste a new key to replace one, and revoke old keys in the dashboard.
+Credentials live in an owner-only, plaintext `credentials.toml` file in the app's settings directory. Profile exports contain profile metadata only. Sign in again or paste a new key to replace one, and revoke old keys in the dashboard.
 
 ## Privacy: What Protected Does
 
-Switching on **Protected** runs the ACI relying-party checks against the gateway with a fresh nonce:
+**Protected** verifies the gateway using the [ACI workload identity checks](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/aci.md#91-verify-the-workload-identity) and a fresh nonce.
 
-1. the hardware quote verifies to the TEE vendor root and binds the report data;
-2. the attested keyset digest matches the statement for that nonce;
-3. the keyset has not expired;
-4. source provenance is present and the app compose matches its measured hash; and
-5. the TLS key actually used for the connection is in the attested keyset.
+1. The hardware quote verifies to the TEE vendor root and binds the report data.
+2. The quote binds the attested keyset to the fresh nonce.
+3. The attested keyset is within its validity period.
+4. Measured evidence corroborates the source provenance, such as the app compose hash.
+5. Private-key custody satisfies the verifier's policy when configured. The desktop app reports this check as skipped. To verify custody independently, see [CLI verification policy](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/apps/desktop/docs/cli.md#verification-policy).
+6. The TLS key used for the connection belongs to the attested keyset.
 
 On success the app pins the channel to that keyset for the session and enables inference through
 the Local API. A verification failure or network loss keeps connected agents pointed at the Local
@@ -104,8 +93,7 @@ API, which refuses requests until protection is verified again.
 
 Stopping Protected, choosing
 **Stop All and Quit**, stopping the service, or disconnecting an agent restores its previous
-configuration. Quitting only the desktop app leaves the backend running. Verification is never
-restored from disk after a restart; it is redone.
+configuration. After a restart, the app verifies the gateway again.
 
 ## Agents
 
@@ -158,56 +146,56 @@ be filtered, exported to CSV, and cleared.
 ## Settings
 
 - **Protect on launch** starts protection when the background service starts.
-- **Open at Login** is an operating system preference set from the desktop app.
+- **Open at Login** opens the app in the tray when you sign in.
+- **Run in background at login** starts the backend without opening the app and restarts it after a crash. It is available on Linux and on macOS with the direct installer or Homebrew cask.
 - **Advanced > Reset settings** stops protection, disconnects agents, restores defaults, generates
   a new web UI password, and disables Open at Login. Profiles, API keys, the local client key, and
   usage history are kept.
-- Closing the window or choosing **Quit** from the tray or menu leaves the backend running.
+- Closing the window leaves the backend running. On direct desktop installs, **Quit** from the
+  tray or menu also leaves it running. The Mac App Store build stops the backend on quit.
   **Stop All and Quit** stops protection, restores agent configuration, and stops the backend.
 
 ## CLI
 
-`pap` drives the same background service without a window. It comes with the desktop app or
-[on its own](#command-line-tool). The macOS app registers it automatically; add `~/.local/bin` to your terminal's
-PATH if needed.
-
-The Windows installer registers it on the user PATH, and Linux packages install
-it system-wide. Settings > Advanced > **pap command** manages registration in the desktop app.
-`private-ai-proxy` and `aci` are the same executable.
+`pap` manages the same background service as the desktop app. Install it [on its own](#command-line-tool) or use the bundled CLI from a direct desktop install. The macOS app registers it on launch. Add `~/.local/bin` to your PATH if needed. The Windows installer registers it on the user PATH, and Linux packages install it system-wide. Use **Settings > Advanced > pap command** to manage desktop CLI registration.
 
 ```bash
-pap doctor                  # local installation, settings, and backend diagnostics
+pap doctor                           # check installation, settings, and backend
 pap profiles login work --provider phala
-pap start --profile work    # verify the gateway and turn on Protected
-pap agents connect codex    # add --model MODEL to pick a model yourself
+pap start --profile work             # verify the gateway and turn on Protected
+pap agents connect codex             # add --model MODEL to select a model
 pap status --json
-pap stop                    # stop Protected and restore agent configuration
+pap stop                             # stop Protected and restore agent configuration
 ```
 
-For an API-key profile instead of account sign-in, run this command and paste the key at its hidden prompt:
+To use an API key, replace the sign-in command with the following and paste the key at the hidden prompt.
 
 ```bash
-pap profiles add --id work --name Phala \
-  --url https://inference.phala.com --provider phala
-pap start --profile work
+pap profiles add --id work --name Phala --provider phala
 ```
 
-| Task | Command |
+| Task | Commands |
 | --- | --- |
-| Service and protection | `service start`, `start`, `stop`, `status --watch` |
-| Profiles and credentials | `profiles login/list/show/add/edit/verify/use/remove`, `token clear-credential` |
-| Agents | `agents list/connect/disconnect/disconnect-all` |
-| Catalog and usage | `models list --refresh`, `usage list/show/export/clear` |
-| Local API settings and token | `settings show/set`, `token show/rotate` |
-| Verify any ACI service | `verify <url>`, `sessions <url>`, `serve <url>` |
+| Backend and protection lifecycle | `service start/stop/restart/status`, `start`, `stop [--offline]`, `status --watch` |
+| Backend supervision on Linux and macOS | `service enable/disable` |
+| Browser management UI | `settings set web-ui.enabled true`, `app open --web` |
+| Profile sign-in, inspection, verification, and selection | `profiles login/list/show/add/edit/verify/use/remove` |
+| Credential replacement and removal | `profiles verify --key-stdin`, `token clear-credential` |
+| Agent configuration review and restoration | `agents list/connect/disconnect/disconnect-all` |
+| Verified model catalog | `models list --refresh` |
+| Usage and signed receipts | `usage list/show [--receipt]/export/clear` |
+| Settings and schema | `settings show/set/schema` |
+| Local API token | `token show/rotate` |
+| Web UI password | `web-ui password show/rotate`, `settings set web-ui.password` |
+| Profile backups and redacted diagnostics | `profiles import/export`, `diagnostics` |
+| CLI registration and app opening | `cli status/install/uninstall`, `app open` |
+| Installation and connection diagnostics | `doctor` |
+| Package upgrades | `update` |
+| Direct ACI verification and proxying | `verify <url>`, `sessions <url>`, `serve <url>` |
 
-Credentials are entered through a hidden prompt or `--key-stdin`, never as an argument. For
-scripts, `--json --non-interactive` returns data and `--yes` approves a change; agent changes are
-previewed with `--dry-run` and applied with the returned `--revision`. Exit status is `0` on
-success, `2` for invalid arguments, `1` for operation failures.
+Settings keys follow their dotted paths in `config.toml`, such as `local-api.port` and `notifications.enabled`. For credentials, use a hidden prompt or `--key-stdin`. In scripts, use `--json --non-interactive` for machine-readable output and `--yes` to approve a change. Use `--dry-run` to preview agent changes and the returned `--revision` to apply exactly that preview.
 
-`verify`, `sessions`, and `serve`
-work against any ACI service without a profile; `serve` refuses to start unless verification passes.
+Exit status is `0` on success, `2` for invalid arguments, and `1` on operation failure. The [CLI reference](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/apps/desktop/docs/cli.md) covers each command and its options.
 
 ## Troubleshooting
 
@@ -217,3 +205,5 @@ work against any ACI service without a profile; `serve` refuses to start unless 
 | An agent still uses its old provider | Confirm it shows **Connected**, that Protected is on, and restart the agent. |
 | A tool cannot reach `127.0.0.1:4180` | Confirm the backend is running and check Settings > Local API; inference requires verified protection. |
 | Settings look wrong after an update | Settings > Advanced > Reset settings. |
+
+For help with Private AI Proxy, email [support@redpill.ai](mailto:support@redpill.ai).
