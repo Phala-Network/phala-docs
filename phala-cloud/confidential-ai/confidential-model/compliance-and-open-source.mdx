@@ -48,7 +48,7 @@ Example only; these labels change with each release.
 }
 ```
 
-These are workload-declared inspection labels, not a trust root. Replay the measured event log to RTMR3, match `sha256(app_compose)` to the measured compose hash, and require an independently obtained compose allowlist for reviewed-release enforcement. Each production compose hash is published in a [`Dstack-TEE/private-ai-gateway` release](https://github.com/Dstack-TEE/private-ai-gateway/releases) tagged `gateway-prod-<date>` for Stable or `gateway-rapid-<date>` for Rapid. See the [release policy](/phala-cloud/confidential-ai/verify/verify-signature#release-policy) and [Verify Attestation](/phala-cloud/confidential-ai/verify/verify-attestation).
+These are workload-declared inspection labels, not a trust root. Replay the measured event log to RTMR3, match `sha256(app_compose)` to the measured compose hash, and require an independently obtained compose allowlist for reviewed-release enforcement. Each production compose hash is published in a [`Dstack-TEE/private-ai-gateway` release](https://github.com/Dstack-TEE/private-ai-gateway/releases) tagged `gateway-stable-<date>` for Stable (`gateway-prod-<date>` on earlier Stable releases) or `gateway-rapid-<date>` for Rapid. See the [release policy](/phala-cloud/confidential-ai/verify/verify-signature#release-policy) and [Verify Attestation](/phala-cloud/confidential-ai/verify/verify-attestation).
 
 ## Relevant Repositories
 
