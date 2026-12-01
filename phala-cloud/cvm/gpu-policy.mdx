@@ -4,7 +4,7 @@ description: Choose how a GPU CVM attests its GPUs, change the choice after the 
 ---
 
 <Info>
-  Needs dstack OS 0.6.0 or newer, and a GPU instance type. dstack OS 0.5.x does not support it: the request is rejected. The CLI commands on this page are unstable and need a Phala Cloud CLI release that includes `phala gpu-policy`.
+  Needs dstack OS 0.6.0 or newer, and a GPU instance type. dstack OS 0.5.x does not support it: the request is rejected. The CLI commands on this page need a Phala Cloud CLI release that includes `phala gpu-policy`.
 </Info>
 
 A GPU CVM normally proves that its GPUs are genuine and in confidential mode. At every boot, the CVM asks NVIDIA to check each GPU and puts the answer in its [attestation](/phala-cloud/attestation/overview). Anyone who verifies your app can read that answer.
