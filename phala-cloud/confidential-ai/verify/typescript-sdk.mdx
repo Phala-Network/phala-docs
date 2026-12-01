@@ -48,6 +48,9 @@ export when the application must bind model traffic to the attested TLS key.
 
 See the canonical [release policy](/phala-cloud/confidential-ai/verify/verify-signature#release-policy) for `policy.acceptedComposeHashes` and independent OS verification. See [release measurements](https://docs.redpill.ai/guides/release-measurements) for published values and notice policy.
 
+Use the Stable hostnames (such as `inference.phala.com` and `api.redpill.ai`) for at least 3 days' advance notice of measurement changes via `gateway-prod-<date>` prereleases in
+[Dstack-TEE/private-ai-gateway](https://github.com/Dstack-TEE/private-ai-gateway/releases), which publishes each Rapid update for `rapid.inference.phala.com` and `rapid.api.redpill.ai` as a `gateway-rapid-<date>` release at rollout without advance notice.
+
 For the complete API and security limits, see the
 [`@phala/aci-verifier` package documentation](https://github.com/Dstack-TEE/private-ai-gateway/tree/main/clients/verifier-ts).
 
