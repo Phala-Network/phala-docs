@@ -1,0 +1,211 @@
+---
+title: GPU Policy
+description: Choose how a GPU CVM attests its GPUs, change the choice after the CVM exists, and recover a CVM whose GPUs fail to start.
+---
+
+<Info>
+  Needs dstack OS 0.6.0 or newer, and a GPU instance type. dstack OS 0.5.x does not support it: the request is rejected. The CLI commands on this page are unstable and need a Phala Cloud CLI release that includes `phala gpu-policy`.
+</Info>
+
+A GPU CVM normally proves that its GPUs are genuine and in confidential mode. At every boot, the CVM asks NVIDIA to check each GPU and puts the answer in its [attestation](/phala-cloud/attestation/overview). Anyone who verifies your app can read that answer.
+
+The GPU policy tells the CVM how to treat its GPUs. With no policy, the CVM does the full check. Two other settings are available. One skips the GPU check. The other also lets you use profiling and debug tools on Blackwell GPUs.
+
+## How it works
+
+The policy is one field in your app compose:
+
+```json
+{ "requirements": { "gpu_policy": { "attest_gpu": false } } }
+```
+
+The CVM measures this object exactly as you sent it. It is part of the compose hash, and the attestation shows it. So changing the policy gives the CVM a new compose hash.
+
+You do not need to set a policy. Without one, GPU attestation is on.
+
+## Which configurations can I use?
+
+There are three.
+
+| Configuration | `gpu_policy` | GPU mode | What you get and what you give up |
+| --- | --- | --- | --- |
+| Default | none | Platform default | Full GPU attestation. |
+| Attestation off | `{"attest_gpu": false}` | Platform default | GPU memory stays protected. The attestation has no GPU evidence. Use it to recover from GPU attestation failures. |
+| DevTools | `{"allow_devtools": true, "attest_gpu": false}` | DevTools (B200 and B300 only) | Profiling and debug tools work. GPU memory is not confidential. The attestation has no GPU evidence. |
+
+The platform default mode is confidential computing on. An 8-GPU H200 machine uses protected PCIe instead. Only DevTools changes the GPU mode. Turning confidential computing off is not offered.
+
+Choose DevTools only for development and profiling. GPU memory is not confidential in this mode, so do not use it for data you need to keep private.
+
+The policy also accepts `allow_debug`, `allow_insecure_boot` and `rego`. We do not recommend them. With the current GPU attestation tool, `allow_debug` and `allow_insecure_boot` have no effect. Send these keys only through the API, or through the CLI with `--file` or `--stdin`.
+
+## Which CVMs can have a policy?
+
+Only CVMs on a GPU instance type, running dstack OS 0.6.0 or newer.
+
+- On a CPU-only CVM, a policy object is rejected with `ERR-03-075`. Sending `null` is always allowed, so you can clear a policy that was stored by mistake.
+- On a CVM that runs dstack OS 0.5.x, the field is rejected. If you change the OS image in the same request, the new image counts.
+
+A GPU CVM cannot change its GPU type or count, so a GPU CVM stays eligible for as long as it exists.
+
+## Set a policy when you create a CVM
+
+### CLI
+
+Add `--gpu-policy` to [`phala deploy`](/phala-cloud/phala-cloud-cli/deploy):
+
+```bash
+phala deploy -c docker-compose.yml --instance-type <gpu-instance-type> --gpu-policy attestation-off
+```
+
+Use `attestation-off` or `devtools`. To send a policy object you wrote yourself, use `--gpu-policy-file <path>`:
+
+```bash
+phala deploy -c docker-compose.yml --instance-type <gpu-instance-type> --gpu-policy-file gpu-policy.json
+```
+
+The flags cannot be combined with `--app-compose`. Put the policy in that file instead.
+
+### API
+
+Set the field in `compose_file.requirements` on the create request (`POST /cvms`):
+
+```json
+{
+  "compose_file": {
+    "requirements": { "gpu_policy": { "allow_devtools": true, "attest_gpu": false } }
+  }
+}
+```
+
+Send each value as a JSON boolean, without quotes. An unknown key is rejected with a 422 validation error. An empty `rego` is rejected too.
+
+## Change the policy of an existing CVM
+
+Send the whole policy with [`PATCH /cvms/{cvm_id}`](/phala-cloud/update/update-cvm-configuration). The three cases are:
+
+| You send | What happens |
+| --- | --- |
+| A policy object | It replaces the stored policy as a whole. Keys are not merged. |
+| `null` | The policy is removed. The CVM goes back to the default. |
+| Nothing for `gpu_policy` | The stored policy stays as it is. |
+
+Replacing is different from the rest of the compose, where an object merges key by key. Say you have stored `{"allow_devtools": true, "attest_gpu": false}` and you send `{"attest_gpu": false}`. The stored policy becomes `{"attest_gpu": false}`. `allow_devtools` is gone.
+
+Two bodies are rejected in a PATCH. `{}` is rejected: send `null` to go back to the default. `{"rego": null}` is rejected: leave `rego` out. A `rego` that is empty or only spaces is rejected everywhere.
+
+<CodeGroup>
+
+```bash CLI
+phala gpu-policy set attestation-off --cvm-id <cvm-name-or-id>
+```
+
+```json API
+{ "compose": { "requirements": { "gpu_policy": { "attest_gpu": false } } } }
+```
+
+</CodeGroup>
+
+To go back to the default:
+
+<CodeGroup>
+
+```bash CLI
+phala gpu-policy reset --cvm-id <cvm-name-or-id>
+```
+
+```json API
+{ "compose": { "requirements": { "gpu_policy": null } } }
+```
+
+</CodeGroup>
+
+`"requirements": null` removes every key under `requirements`, the GPU policy included.
+
+### What happens to my CVM?
+
+A running CVM restarts. The update stops it, writes the new compose and starts it again. A CVM that was stopped stays stopped and uses the new policy the next time you start it.
+
+If the policy you send is the same as the stored one, nothing changes and the CVM does not restart. The comparison includes the keys. `{"attest_gpu": false}` and `{"attest_gpu": false, "allow_devtools": false}` give different compose hashes, so the second one restarts the CVM.
+
+The new compose hash is also what a verifier sees. With Onchain KMS, add the new compose hash to your app contract first, as for any other compose change. See [What changes for a CVM on Onchain KMS?](/phala-cloud/update/update-cvm-configuration#what-changes-for-a-cvm-on-onchain-kms)
+
+### Can I change it together with other settings?
+
+Yes. Stage the policy with your other changes and apply them together. The CVM restarts once. See [How do I stage several changes and restart once?](/phala-cloud/update/update-cvm-configuration#how-do-i-stage-several-changes-and-restart-once)
+
+With the CLI, add `--stage` and then apply:
+
+```bash
+phala gpu-policy set devtools --cvm-id <cvm-name-or-id> --stage
+phala cvms draft apply <cvm-name-or-id>
+```
+
+If you stage several policies, the last one wins. A later `null` cancels an earlier policy object.
+
+### Update with `phala deploy`
+
+The same flags work on an existing CVM. They replace the stored policy:
+
+```bash
+phala deploy --cvm-id <cvm-name-or-id> -c docker-compose.yml --gpu-policy-file gpu-policy.json
+```
+
+To remove the policy, use `phala gpu-policy reset`. `phala deploy` has no flag for it.
+
+## See the current policy
+
+```bash
+phala gpu-policy show --cvm-id <cvm-name-or-id>
+```
+
+The output shows the stored policy and the configuration it matches. It shows the GPU mode Phala Cloud expects and the mode seen on each GPU. It also shows whether the OS image supports a GPU policy, and any staged change that sets the policy.
+
+Over the API, read `requirements.gpu_policy` in the CVM's compose. From API version `2026-11-11`, `GET /cvms/{cvm_id}` leaves out `compose_file` unless you add `include_compose=true`. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning).
+
+## What if my CVM's GPUs fail to start?
+
+Turn GPU attestation off, then start the CVM again.
+
+A GPU check that fails at boot leaves the CVM stopped. A stopped CVM accepts the policy update and stays stopped. So:
+
+```bash
+phala gpu-policy set attestation-off --cvm-id <cvm-name-or-id> --yes
+phala cvms start <cvm-name-or-id>
+```
+
+The CVM boots with GPU attestation off. Its GPU memory is still protected, but the attestation has no GPU evidence.
+
+If a start is still in progress, stop the CVM first with `phala cvms stop`, then run the two commands.
+
+With Onchain KMS, the new compose hash must be on your app contract before the CVM can start. The update tells you so if it is not.
+
+To get full GPU attestation back later, run `phala gpu-policy reset`.
+
+## Errors
+
+| Error | Why | What to do |
+| --- | --- | --- |
+| `ERR-03-075` | You sent a policy object for a CVM that has no GPU. | Use a GPU instance type, or send `null`. |
+| 422 | The policy has an unknown key or a value of the wrong type. It may also be `{}` in a PATCH, have `"rego": null`, or have an empty `rego`. | Fix the body. To go back to the default, send `null`. |
+| `ERR-03-053` | You applied staged changes after the compose changed in another way. | Discard the staged changes, or apply them against the current compose. See [update-cvm-configuration](/phala-cloud/update/update-cvm-configuration#how-do-i-stage-several-changes-and-restart-once). |
+
+A request for a CVM on dstack OS 0.5.x is also rejected. Use an OS image that runs dstack OS 0.6.0 or newer.
+
+## FAQ
+
+### Does attestation off keep my GPU memory confidential?
+
+Yes. The GPUs keep the platform's confidential mode, so GPU memory stays protected. What you lose is the GPU evidence in the attestation. A verifier can no longer confirm from the attestation alone that the GPUs are genuine and in confidential mode.
+
+### Does DevTools keep my GPU memory confidential?
+
+No. In DevTools mode, GPU memory is not confidential. Use it only for development and profiling, on B200 and B300 machines.
+
+### Can I turn confidential computing off?
+
+No. It is not offered.
+
+### Can I verify which policy a CVM uses?
+
+Yes. The policy is in the compose, so it is in the compose hash in the CVM's attestation. A verifier can read it.

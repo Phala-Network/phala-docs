@@ -88,11 +88,12 @@ You can send these keys in `compose`:
 | `requirements.platforms` | Attestation platforms the app accepts |
 | `requirements.tdx_measure_acpi_tables` | Whether TDX measures the ACPI tables |
 | `requirements.ephemeral_data_disk` | Start every boot with an empty data disk. See [Ephemeral Data Disk](/phala-cloud/cvm/ephemeral-data-disk) |
+| `requirements.gpu_policy` | How a GPU CVM attests its GPUs. See [GPU Policy](/phala-cloud/cvm/gpu-policy) |
 | `requirements.launch_token_hash` | Launch token check. See [Launch Token](/phala-cloud/cvm/launch-token) |
 
 The top-level fields such as `docker_compose_file`, `pre_launch_script`, `allowed_envs` and `public_logs` also change the compose. Send them at the top level, not inside `compose`.
 
-`requirements.gpu_policy` cannot be changed with this request. A patch keeps the stored value, even if you remove `requirements`.
+`requirements.gpu_policy` is the one exception to the key-by-key merge. A policy object you send replaces the stored policy as a whole, `null` removes it, and leaving it out keeps it. It needs a GPU instance type and dstack OS 0.6.0 or newer. See [GPU Policy](/phala-cloud/cvm/gpu-policy). Sending `"requirements": null` removes every requirements key, the GPU policy included.
 
 ## Which settings cannot change after create?
 
