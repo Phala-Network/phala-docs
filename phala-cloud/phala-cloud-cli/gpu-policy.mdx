@@ -1,0 +1,185 @@
+---
+title: "gpu-policy"
+description: "Show or change the GPU policy of a GPU CVM"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases. It needs a Phala Cloud CLI release that includes `phala gpu-policy`.
+</Note>
+
+## Command: `phala gpu-policy`
+
+### Syntax
+
+```
+phala gpu-policy <command> [options]
+```
+
+### Description
+
+Show or change the GPU policy of a GPU CVM. See [GPU Policy](/phala-cloud/cvm/gpu-policy) for what each configuration does and which CVMs support it. The policy needs a GPU instance type and dstack OS 0.6.0 or newer.
+
+Changing the policy changes the compose hash. A running CVM restarts. A stopped CVM stays stopped.
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `show` | Show the GPU policy, the configuration it maps to, GPU modes, and staged changes |
+| `set` | Replace the GPU policy with a preset (`attestation-off`, `devtools`) or a JSON object |
+| `reset` | Remove the GPU policy and return to the default policy |
+
+All three commands take the CVM from `--cvm-id`, `--interactive`, or the CVM ID in `phala.toml`.
+
+### Supported configurations
+
+| Configuration | Policy | GPU mode | Trade-off |
+| ------------- | ------ | -------- | --------- |
+| Default | none | Platform default | Full GPU attestation |
+| Attestation off | `{"attest_gpu": false}` | Platform default | GPU memory is still protected, but there is no GPU evidence. Use it to recover from GPU attestation failures |
+| DevTools | `{"allow_devtools": true, "attest_gpu": false}` | DevTools (B200, B300) | Profiling and debug tools work. GPU memory is not confidential and there is no GPU evidence |
+
+The platform default is confidential computing on. An 8-GPU H200 machine uses protected PCIe instead. Only DevTools changes the GPU mode.
+
+## Command: `phala gpu-policy show`
+
+### Syntax
+
+```
+phala gpu-policy show [options]
+```
+
+### Description
+
+Prints the stored policy (or "not set"), the configuration it maps to, the GPU mode Phala Cloud expects, the mode seen on each GPU, the OS image and whether it supports a GPU policy, and any staged change that sets the policy.
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
+| `-j, --json` | Output in JSON format |
+
+### Examples
+
+* Show the GPU policy
+
+```bash
+phala gpu-policy show --cvm-id my-cvm
+```
+
+## Command: `phala gpu-policy set`
+
+### Syntax
+
+```
+phala gpu-policy set [options] [<preset>]
+```
+
+### Description
+
+Replaces the whole policy. The request carries the full object, so nothing is merged with the stored policy.
+
+Give exactly one policy source:
+
+| Source | Sends |
+| ------ | ----- |
+| `attestation-off` | `{"attest_gpu": false}` |
+| `devtools` | `{"allow_devtools": true, "attest_gpu": false}` |
+| `--file <path>` | The JSON object in the file, exactly as written |
+| `--file -` or `--stdin` | The JSON object read from stdin. Needs `--yes`, because stdin is taken and the CLI cannot ask |
+
+The CLI checks a policy file before it sends anything. It must be a non-empty JSON object. It may use only `allow_debug`, `allow_devtools`, `allow_insecure_boot` and `attest_gpu` (all booleans), and `rego` (a non-empty string). No value may be `null`. `{}` and `null` are refused: use `phala gpu-policy reset` to return to the default policy. An explicit default such as `{"attest_gpu": true}` is sent as written, and it measures differently from no policy.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<preset>?` | `attestation-off` or `devtools` |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--file <path\|->` | Send the exact JSON policy object from a file, or from stdin with `-` |
+| `--stdin` | Read the JSON policy object from stdin. Needs `--yes` |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
+| `--yes` | Confirm the policy update. Required when the CLI cannot ask: no terminal, `--json`, or stdin carries the policy |
+| `--wait` | Wait for the update to complete, including on-chain finality when required |
+| `--stage` | Stage the change in the CVM draft instead of applying it. Apply it later with `phala cvms draft apply`. Cannot be combined with `--wait`, `--prepare-only`, `--compose-hash` or `--transaction-hash` |
+| `--prepare-only` | Onchain KMS: prepare the update and print the compose hash without signing |
+| `--compose-hash <value>` | Onchain KMS: confirm a prepared update. Use it with `--transaction-hash` and without a policy source |
+| `--transaction-hash <value>` | Transaction that registered the compose hash, or `already-registered` |
+| `--private-key <value>` | Private key for Onchain KMS (or set `PRIVATE_KEY`) |
+| `--rpc-url <value>` | RPC URL for Onchain KMS (or set `ETH_RPC_URL`) |
+
+If the stored policy already equals the one you send (same keys and values), the command prints "No change" and exits 0. The CVM does not restart. `{"attest_gpu": false}` and `{"attest_gpu": false, "allow_devtools": false}` count as different, so the second one restarts the CVM.
+
+### Examples
+
+* Turn GPU attestation off
+
+```bash
+phala gpu-policy set attestation-off --cvm-id my-cvm
+```
+
+* Allow profiling and debug tools (B200 and B300)
+
+```bash
+phala gpu-policy set devtools --cvm-id my-cvm --wait
+```
+
+* Send an exact policy object
+
+```bash
+phala gpu-policy set --file gpu-policy.json --cvm-id my-cvm
+```
+
+* Read the policy object from stdin
+
+```bash
+cat gpu-policy.json | phala gpu-policy set --stdin --yes --cvm-id my-cvm
+```
+
+* Stage the change and apply it with other staged changes
+
+```bash
+phala gpu-policy set devtools --cvm-id my-cvm --stage && phala cvms draft apply my-cvm
+```
+
+* Recover a CVM whose GPUs fail to start
+
+```bash
+phala gpu-policy set attestation-off --cvm-id my-cvm --yes && phala cvms start my-cvm
+```
+
+If a start is still in progress, stop the CVM first with `phala cvms stop`.
+
+## Command: `phala gpu-policy reset`
+
+### Syntax
+
+```
+phala gpu-policy reset [options]
+```
+
+### Description
+
+Removes the policy, so the CVM returns to the default policy (GPU attestation on). It takes the same options as `set`, except the policy sources (`<preset>`, `--file` and `--stdin`).
+
+### Examples
+
+* Return to the default policy
+
+```bash
+phala gpu-policy reset --cvm-id my-cvm
+```
+
+## Set the policy with `phala deploy`
+
+`phala deploy` sets the same policy when it creates or updates a CVM. See [deploy](/phala-cloud/phala-cloud-cli/deploy).
+
+```bash
+phala deploy --compose docker-compose.yml --instance-type <gpu-instance-type> --gpu-policy attestation-off
+phala deploy --cvm-id my-cvm --compose docker-compose.yml --gpu-policy-file gpu-policy.json
+```

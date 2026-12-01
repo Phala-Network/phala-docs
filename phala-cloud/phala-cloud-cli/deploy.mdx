@@ -61,6 +61,8 @@ Deploy new CVM or update existing one
 | `--launch-token-hash <value>` | Set requirements.launch_token_hash of an existing CVM to the hash printed by `phala apps launch-token set`; "" removes it. Update only. |
 | `--event-log-version <value>` | Event log digest format: 1 or 2 (dstack OS 0.6.0+) |
 | `--ephemeral-data-disk, --no-ephemeral-data-disk` | Format the data disk on every boot (dstack OS 0.6.3+). Turning it on for an existing CVM needs --confirm-data-wipe. |
+| `--gpu-policy <value>` | GPU CVMs: set requirements.gpu_policy to attestation-off or devtools. On update, replaces the stored policy. See [gpu-policy](/phala-cloud/phala-cloud-cli/gpu-policy). |
+| `--gpu-policy-file <value>` | GPU CVMs: set requirements.gpu_policy to the JSON object in the file, sent exactly as written. Cannot be combined with --gpu-policy. |
 | `--gateway, --no-gateway` | Route the CVM through the gateway (default: true) |
 | `--confirm-data-wipe` | Confirm an update that turns on docker_cleanup or --ephemeral-data-disk, which erase data on every boot. Update only. |
 | `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
