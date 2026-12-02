@@ -85,7 +85,7 @@ Each refresh asks for new readings. With Refresh set to 10s, the tab asks for ne
 
 The stored charts have 120 points across the selected range, so each point covers the range divided by 120. On 1h that is 30 seconds per point. On 7d it is 84 minutes per point. Use a short range to look at a recent change.
 
-GPU readings come from the last sample the guest agent took. The guest agent takes a new sample when it is asked, so the first reading after you open the tab can be old. An old reading is shown dimmed with "as of" and the time it was taken, and it is not drawn on the charts. The next refresh replaces it with a new one.
+GPU readings come from the last sample the guest agent took. The guest agent takes a new sample when it is asked, so the first reading after you open the tab can be old. An old reading is shown dimmed with "as of" and the time it was taken, and it is not drawn on the charts. The tab asks again a few seconds later, even with Refresh set to Off, and the new reading replaces the old one.
 
 ## Why does a value show "—" or a chart disappear?
 
