@@ -61,7 +61,7 @@ A slot that runs below its maximum speed or width is marked "Below maximum". The
 
 ### How are GPU memory and GPU utilization calculated?
 
-Both come from the NVIDIA driver in the CVM (NVML). In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. The charts show one line per GPU, so you can spot one busy GPU among idle ones.
+Both come from the NVIDIA driver in the CVM (NVML). In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. On a CVM with several GPUs, each chart has one row per GPU. All rows share the same scale, so you can spot one busy GPU among idle ones. With a single GPU, the chart is one line.
 
 ### What does "CC ready" mean?
 
