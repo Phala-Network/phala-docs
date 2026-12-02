@@ -38,7 +38,7 @@ prompt. Verification runs inside the TEE, produces an enforceable channel bindin
 if no eligible upstream verifies, the prompt is never forwarded.
 
 Use it when a prompt must not reach a provider whose execution environment you cannot check. The
-examples below use a confidential model; see
+examples below use a private model; see
 [List the models you can use](#list-the-models-you-can-use) to find one.
 
 Two levels of constraint are available:
@@ -144,7 +144,7 @@ Embedding models have their own catalog, which takes the same parameter:
 
 On an endpoint where the catalog filter is optional, `tee` accepts only `true`; any other value,
 including `false`, returns `400`. Omit the parameter for its full catalog. On a TEE-only endpoint,
-the filter is forced: any `tee` value, or omitting it, returns only TEE models.
+the filter is forced: any `tee` value, or omitting it, returns only private models.
 
 The independent `zdr` filter accepts only `true` on either endpoint type; omit it to leave retention
 unconstrained. `?zdr=true` composes with the endpoint’s TEE filter. TEE-only serving does not imply

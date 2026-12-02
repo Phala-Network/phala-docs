@@ -1,4 +1,4 @@
-A <a href={site.paths.models}>confidential model</a> is served by an upstream provider whose
+A <a href={site.paths.models}>private model</a> is served by an upstream provider whose
 enclave the gateway verifies before forwarding your prompt. Each provider produces an enforceable
 <a href={site.paths.upstreams + "#channel-binding"}>channel binding</a> and a set of
 <a href={site.paths.upstreams + "#claims"}>typed claims</a>. This page summarizes what each provider proves.
@@ -16,7 +16,7 @@ Availability changes; the catalog and each response's verified session remain au
 | --- | --- | --- |
 | `phala` | dstack TDX quote, nonce and signing-address/TLS-SPKI report-data binding, measured compose, and available GPU evidence; pins upstream TLS. | A Phala dstack model CVM. GPU claims are supplemental nonce-matched checks; the generic GPU path does not authenticate JWT signatures or GPU identity. |
 | `chutes` | Instance TDX evidence and a verified ML-KEM encryption key; forwarding uses that key. Newer gateway releases check TDX measurements against the Chutes feed and verify NVIDIA NRAS JWT signatures when GPU evidence is available. | Model instance. The GPU check is supplemental. Its result does not establish a hardware link to the serving CPU. |
-| `tinfoil` | The official verifier checks enclave evidence, release/code measurements, and router TLS SPKI. | The confidential model router. The gateway does not independently attest each model worker through this verifier. |
+| `tinfoil` | The official verifier checks enclave evidence, release/code measurements, and router TLS SPKI. | The private model router. The gateway does not independently attest each model worker through this verifier. |
 | `near-ai` | Nonce-bound gateway TDX evidence and TLS SPKI; pins the verified gateway channel. | The NEAR AI gateway. Newer gateway releases can also check a model signing key and its response signature for eligible buffered chat requests. |
 | `privatemode` | The official proxy is co-deployed in the gateway's measured compose. Its readiness follows initial Contrast verification and secret exchange; requests and successful responses use Privatemode OAE protection. | The measured proxy and its Contrast-attested secret path. The observed dynamic manifest is not bound to the active inference secret and is not proof of a particular serving manifest. |
 | `fortanix` | The `armet-ai` verifier checks nonce-bound TDX evidence, TLS SPKI, model-id/GPU-evidence report-data commitments, NRAS GPU verification, and an operator-pinned TD measurement profile. | The per-model Armet AI TD. Matching a configured measurement pin does not independently establish model-weight provenance. |
