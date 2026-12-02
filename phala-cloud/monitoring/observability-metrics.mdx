@@ -63,17 +63,13 @@ A slot that runs below its maximum speed or width is marked "Below maximum". The
 
 Both come from the NVIDIA driver in the CVM (NVML). In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. On a CVM with several GPUs, each chart has one row per GPU. All rows share the same scale, so you can spot one busy GPU among idle ones. With a single GPU, the chart is one line.
 
-### What does "CC ready" mean?
-
-The badge on the GPU utilization chart shows the confidential-computing ready state that the GPU reports. "CC ready" means the GPU reports it is ready. "CC not ready" means it reports it is not. If the GPU does not report a state, no badge is shown.
-
 ## Where do the numbers come from?
 
 There are two groups, and the difference matters on a confidential VM.
 
 The host measures CPU, Network and GPU PCIe link from outside the CVM. These do not need anything from inside your CVM.
 
-The CVM itself reports Memory, Disk, GPU memory, GPU utilization and the CC ready badge. Phala Cloud asks the [dstack guest agent](https://github.com/Dstack-TEE/dstack) inside the CVM for them. They need the CVM to be running and its guest agent to be answering.
+The CVM itself reports Memory, Disk, GPU memory and GPU utilization. Phala Cloud asks the [dstack guest agent](https://github.com/Dstack-TEE/dstack) inside the CVM for them. They need the CVM to be running and its guest agent to be answering.
 
 These readings keep working when only Phala Cloud can reach the guest agent, because Phala Cloud is the one asking for them. See [Guest Agent Access](/phala-cloud/networking/guest-agent-access).
 
