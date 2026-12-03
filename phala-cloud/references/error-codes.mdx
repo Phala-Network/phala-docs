@@ -128,7 +128,6 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-03-039` | This CVM is being deleted. |
 | `ERR-03-040` | (dynamic:  cannot be changed on an existing CVM....) |
 | `ERR-03-041` | tproxy_enabled cannot be set when creating a CVM. Use gateway_enabled instead. |
-| `ERR-03-042` | requirements.gpu_policy is not enabled for this account or workspace. |
 | `ERR-03-043` | requirements.launch_token_hash does not match this app's launch token. |
 | `ERR-03-044` | This app already has a different launch token. |
 | `ERR-03-045` | (dynamic:  is not enabled for this account or workspace....) |
@@ -145,6 +144,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-03-056` | This app_id is reserved and cannot be deployed |
 | `ERR-03-057` | This CVM is not reachable via its node right now. Retry in a moment, or contact support if it persists. |
 | `ERR-03-058` | Send either init_script or init_scripts, not both. |
+| `ERR-03-075` | requirements.gpu_policy needs a GPU instance type. |
 
 
 ## Module 04: Workspace
