@@ -3,10 +3,6 @@ title: "gpu-policy"
 description: "Show or change the GPU policy of a GPU CVM"
 ---
 
-<Note>
-This command needs a Phala Cloud CLI release that includes `phala gpu-policy`.
-</Note>
-
 ## Command: `phala gpu-policy`
 
 ### Syntax
@@ -17,9 +13,9 @@ phala gpu-policy <command> [options]
 
 ### Description
 
-Show or change the GPU policy of a GPU CVM. See [GPU Policy](/phala-cloud/cvm/gpu-policy) for what each configuration does and which CVMs support it. The policy needs a GPU instance type and dstack OS 0.6.0 or newer.
+Show or change the GPU policy of a GPU CVM. See [GPU Policy](/phala-cloud/cvm/gpu-policy) for what each configuration does and which CVMs support it. The GPU policy needs a GPU instance type and dstack OS 0.6.0 or newer. This command needs Phala Cloud CLI 1.3.0-beta.1 or newer.
 
-Changing the policy changes the compose hash. A running CVM restarts. A stopped CVM stays stopped.
+Changing the policy changes the compose hash. A running CVM restarts, which takes a few minutes. A stopped CVM stays stopped.
 
 ### Subcommands
 
@@ -33,13 +29,13 @@ All three commands take the CVM from `--cvm-id`, `--interactive`, or the CVM ID 
 
 ### Supported configurations
 
-| Configuration | Policy | GPU mode | Trade-off |
-| ------------- | ------ | -------- | --------- |
-| Default | none | Platform default | Full GPU attestation |
-| Attestation off | `{"attest_gpu": false}` | Platform default | GPU memory is still protected, but there is no GPU evidence. Use it to recover from GPU attestation failures |
-| DevTools | `{"allow_devtools": true, "attest_gpu": false}` | DevTools (B200, B300) | Profiling and debug tools work. GPU memory is not confidential and there is no GPU evidence |
+| Configuration | `gpu_policy` | GPU mode | What you get and what you give up |
+| ------------- | ------------ | -------- | --------------------------------- |
+| Default | none | Platform default | Full GPU attestation. |
+| Attestation off | `{"attest_gpu": false}` | Platform default | GPU memory stays protected. The attestation has no GPU evidence. Use it to recover from GPU attestation failures. |
+| DevTools | `{"allow_devtools": true, "attest_gpu": false}` | DevTools (B200 and B300 only) | Profiling and debug tools work. GPU memory is not confidential. The attestation has no GPU evidence. |
 
-The platform default is confidential computing on. An 8-GPU H200 machine uses protected PCIe instead. Only DevTools changes the GPU mode.
+The platform default GPU mode is confidential computing on. An 8-GPU H200 machine uses protected PCIe mode instead. Only DevTools changes the GPU mode. Turning confidential computing off is not offered.
 
 ## Command: `phala gpu-policy show`
 
