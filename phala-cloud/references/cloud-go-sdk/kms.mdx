@@ -29,7 +29,9 @@ for _, contract := range contracts.Items {
 }
 ```
 
-Each `KMSContract` includes the contract ID, slug, contract address, chain ID, node count, `K256Pubkey`, and `CAPubkey`. For the off-chain Phala KMS, the contract address is `"phala"` and the chain ID is `0`.
+Each `KMSContract` includes the contract ID, slug, contract address, chain ID, node count, `K256Pubkey`, and `CAPubkey`. The chain ID is `0` for a Cloud-managed KMS. Its contract address identifies the Cloud record; use the policy contract address to look up boot policy on-chain.
+
+Use `PolicyChainID` and `PolicyContractAddress` to find on-chain boot policy. Both are `nil` when no policy is on-chain or an older server omits the fields.
 
 ## GetKMSContract
 

@@ -126,7 +126,7 @@ Anyone in the cloud compute supply chain (cloud provider, network operator, data
 
 The dstack OS is built from the [meta-dstack](https://github.com/Dstack-TEE/meta-dstack) repository using Yocto. This means you can reproduce it from any specific git commit. The OS produces four measurements (MRTD, RTMR0-2) that cryptographically prove firmware, hardware config, kernel, and boot parameters.
 
-Only OS images with approved hashes can boot, enforced by the `DstackKms.allowedOsImages` smart contract.
+KMS boot policy controls which OS image hashes are approved. For on-chain policy, check the `DstackKms` policy contract for the root epoch in use.
 
 ### How to Verify
 
@@ -159,7 +159,7 @@ Use dstack-verifier to extract the key provider information from RTMR3 events au
 1. **Hardware verification**: Validate the KMS's TDX quote against Intel root CAs
 2. **OS integrity verification**: Verify the KMS's MRTD and RTMR0-2 match expected values for the dstack OS version
 3. **Source code verification**: Verify the KMS's compose hash matches known trustworthy KMS configurations
-4. **Governance verification**: Check the KMS's aggregated MR is whitelisted in the `DstackKms.kmsAllowedAggregatedMrs` smart contract
+4. **Governance verification**: Check that the KMS policy allows the aggregated MR. See [Platform governance](#platform-governance) to locate an on-chain policy and check its epoch.
 
 For production deployments, use [trust-center](https://github.com/Phala-Network/trust-center) which automates complete KMS verification including all reference value comparisons.
 
@@ -228,18 +228,24 @@ cast logs <DstackApp_ADDRESS> --event "ComposeHashAdded(bytes32,address)"
 
 #### Platform governance
 
-The `DstackKms` contract controls platform-level security:
+KMS app identity and boot policy can use different chains. In `GET /kms/{slug}`, use `policy_chain_id` and `policy_contract_address` to locate on-chain boot policy. This endpoint reports `chain_id: 0` for a Cloud-managed KMS even when it has an on-chain policy. The app's `GET /apps/{app_id}/kms` response includes these policy fields inside `kms`; `GET /apps/{app_id}/attestations` includes them inside `kms_info`.
+
+The public `GET /verification/kms/{slug}/reference-values` document includes `policy_contract` when an on-chain boot policy is configured. It names the policy's `chain_id` and `address`. If the chain has no configured block explorer, `explorer_url`, `finalized_block.url`, and the `added.block.url` and `added.tx.url` evidence links are `null`. Available block numbers and hashes are still reported.
+
+Before the first scan, `finalized_block` and `finalized_block_hash` are `null` and `history_may_be_incomplete` is `true`. When this flag is `true`, do not treat a missing entry as proof that it is not on-chain.
+
+For Cloud-managed KMS with on-chain boot policy, look inside `policy_contract` for the chain's `root_epochs` and `policy_epochs`. Before the first scan or if the policy index is unavailable, Phala Cloud returns both arrays empty, the finalized block and its hash as `null`, and `history_may_be_incomplete` as `true`. The top-level `as_of`, `root_epochs`, `policy_epochs`, and `replicas` still describe the Cloud-side evidence.
+
+For native on-chain KMS, the epoch lists remain at the top level and are not repeated in `policy_contract`. If the policy index is unavailable, the request fails rather than returning a fallback document. For a KMS without on-chain boot policy, `policy_contract` is absent.
+
+To check the contract directly, query the policy chain for the root epoch you are verifying:
 
 ```bash
-# Check allowed OS images
-cast call <DstackKms_ADDRESS> "allowedOsImages(bytes32)" <OS_IMAGE_HASH>
-
-# Check allowed KMS instances
-cast call <DstackKms_ADDRESS> "kmsAllowedAggregatedMrs(bytes32)" <AGGREGATED_MR_HASH>
-
-# Monitor governance changes
-cast logs <DstackKms_ADDRESS>
+cast call <POLICY_CONTRACT_ADDRESS> "allowedOsImagesAtEpoch(uint256,bytes32)(bool)" <ROOT_EPOCH> <OS_IMAGE_HASH> --rpc-url <POLICY_RPC_URL>
+cast call <POLICY_CONTRACT_ADDRESS> "kmsAllowedAggregatedMrsAtEpoch(uint256,bytes32)(bool)" <ROOT_EPOCH> <AGGREGATED_MR_HASH> --rpc-url <POLICY_RPC_URL>
 ```
+
+On epoch-aware contracts, the older `allowedOsImages` and `kmsAllowedAggregatedMrs` getters only read epoch 0.
 
 Understanding who controls these contracts and how they're governed is critical for assessing platform trustworthiness.
 
@@ -256,13 +262,13 @@ Verify the full platform integrity by checking each component:
 - [ ] OS version from `appInfo.tcb_info.os_version` is known
 - [ ] MRTD and RTMR0-2 match calculated values
 - [ ] VM config (CPU, memory, GPU) matches `appInfo.vm_config`
-- [ ] OS image hash is whitelisted in `DstackKms.allowedOsImages`
+- [ ] KMS boot policy allows the OS image hash for the root epoch in use
 - [ ] (Optional) OS built reproducibly from source
 
 **Key Management:**
 - [ ] KMS ID from RTMR3 `key-provider` event is known
 - [ ] KMS's own attestation quote is valid
-- [ ] KMS aggregated MR is whitelisted in `DstackKms.kmsAllowedAggregatedMrs`
+- [ ] KMS boot policy allows the KMS aggregated MR for the root epoch in use
 
 **Network Security:**
 - [ ] TLS certificate fingerprint matches served certificate
