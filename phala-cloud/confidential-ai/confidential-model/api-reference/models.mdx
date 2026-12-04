@@ -70,11 +70,14 @@ curl https://inference.phala.com/v1/models
 | `pricing.prompt` | Input token price per token; multiply by 1,000,000 for per-million-token pricing |
 | `pricing.completion` | Output token price per token; multiply by 1,000,000 for per-million-token pricing |
 | `pricing.input_cache_read` | Cached input price per token when the model exposes cache pricing |
+| `pricing.image_generation` | Price in USD per returned image for image generation models |
+| `pricing.audio_transcription` | Price in USD per second of input audio for transcription models, billed per started second |
 | `providers` | Provider identifiers for active deployments that can serve the model; confidentiality is described by `is_tee`, not by this field alone. |
 | `input_modalities` | Supported input types, such as `text` or `image` |
 | `output_modalities` | Supported output types, such as `text`, `embeddings`, or `decisions` |
 | `supported_parameters` | Request parameters accepted by the model |
 | `supported_features` | Higher-level capabilities declared by the model, such as `tools`, `reasoning`, or `structured_outputs` |
+| `reasoning` | Optional object describing whether reasoning is required (`mandatory`) or enabled by default (`default_enabled`), the supported and default effort levels (`supported_efforts`, `default_effort`), and token budget support (`supports_max_tokens`) |
 
 ## Decision models
 
