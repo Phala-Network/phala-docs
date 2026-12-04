@@ -35,13 +35,13 @@ List KMS contracts
 
 ### Examples
 
-* List KMS contracts
+* List KMS contracts. `CHAIN` and `CONTRACT_ADDRESS` identify the KMS. `POLICY_CHAIN` and `POLICY_CONTRACT_ADDRESS` show on-chain boot policy separately, or `-` when there is none.
 
 ```bash
 phala kms list
 ```
 
-* Output as JSON
+* Show `chain_id`, `contract_address`, `policy_chain_id`, and `policy_contract_address` as JSON. Cloud-managed KMS keeps `chain_id: 0` even with on-chain policy. Without on-chain policy, the API returns `null` for the policy fields.
 
 ```bash
 phala kms list --json
