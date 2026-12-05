@@ -105,7 +105,7 @@ description: "Common questions about the platform's attestation, receipts, confi
 
   <Accordion title="Does verified serving prove current firmware, GPU binding, and reviewed software and weights?" icon="certificate">
     These are separate claims, not an automatic consequence of verified serving. Inspect each claim's
-    status, source, and reason; `unknown` leaves that property unproven. Phala and Chutes GPU claims record supplemental nonce-matched checks whose JWT signatures are not verified by those paths; they do not authenticate GPU identity. ArmetAI uses a separate mandatory signed NRAS check tied to the CPU quote. No GPU claim alone proves continued use of that GPU for your request.
+    status, source, and reason; `unknown` leaves that property unproven. `no_unattested_accelerators` asks whether a GPU or NVSwitch outside a verified attestation could see your plaintext. Phala direct asserts it from dstack OS's boot-time attestation of every GPU; other providers leave it `unknown`. It does not show which GPU served your request.
 
     Apply your own policy to TCB freshness, serving-software integrity, and model-weight provenance.
     See [Claims](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#claims) for what each claim establishes and how to

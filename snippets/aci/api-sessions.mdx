@@ -43,8 +43,8 @@ GET /v1/aci/sessions?upstream_name={upstream_name}&model={model}
 
 Each claim carries a `status` (`asserted` / `refuted` / `unknown`). Claims that are not `unknown`
 also carry a `source` (`hardware_proven` / `verifier_derived` / `provider_asserted` /
-`operator_asserted`) and a `reason`. The claim set: `tee_attested`, `tcb_up_to_date`, `os_known_good`, `serving_software_known_good`,
-`gpu_attested`, `model_weights_provenance`, plus provider-specific entries in `extra`. See
+`operator_asserted`) and a `reason`. The claim set: `tee_attested`, `no_unattested_accelerators`, `tcb_up_to_date`, `os_known_good`,
+`serving_software_known_good`, `model_weights_provenance`, plus provider-specific entries in `extra`. See
 <a href={site.paths.upstreams + "#claims"}>Claims</a>.
 
 ```json
@@ -60,8 +60,8 @@ also carry a `source` (`hardware_proven` / `verifier_derived` / `provider_assert
   ],
   "claims": {
     "tee_attested": { "status": "asserted", "source": "hardware_proven", "reason": "verified TDX quote" },
-    "tcb_up_to_date": { "status": "asserted", "source": "hardware_proven", "reason": "platform TCB status UpToDate" },
-    "gpu_attested": { "status": "unknown" }
+    "no_unattested_accelerators": { "status": "unknown" },
+    "tcb_up_to_date": { "status": "asserted", "source": "hardware_proven", "reason": "platform TCB status UpToDate" }
   },
   "evidence": { "digest": "sha256:…", "data": "data:application/json;base64,…" }
 }
