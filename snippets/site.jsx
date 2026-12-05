@@ -3,6 +3,10 @@ export const site = {
   brand: "Phala",
   baseUrl: "https://inference.phala.com/v1",
   keyEnv: "PHALA_AI_API_KEY",
+  privateAiProxy: {
+    installOrigin: "https://phala.com",
+    provider: "phala",
+  },
   paths: {
     attestation: "/phala-cloud/confidential-ai/verify/verify-attestation",
     receipts: "/phala-cloud/confidential-ai/confidential-model/receipts-and-sessions",
@@ -21,5 +25,7 @@ export const site = {
     measurements: "https://docs.redpill.ai/guides/release-measurements",
     dashboard: "https://cloud.phala.com/dashboard",
     proxy: "/phala-cloud/confidential-ai/agents/private-ai-proxy",
+    proxyCliInstall: "#command-line-tool",
+    cline: "/phala-cloud/confidential-ai/agents/cline",
   },
 };

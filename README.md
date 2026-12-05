@@ -59,6 +59,8 @@ RedPill owns the shared ACI topics in
 [redpill-ai/redpill-docs](https://github.com/redpill-ai/redpill-docs/tree/main/snippets/aci).
 Edit those topics in RedPill and regenerate its manifest. Phala owns the page frontmatter,
 navigation, and `snippets/site.jsx`, including the inference hostname and API key variable.
+Private AI Proxy uses the shared snippets for installation and usage instructions. Phala owns
+its desktop download links, account setup, and screenshots.
 
 RedPill's sync workflow mirrors `snippets/aci/` and records the source commit in
 `snippets/aci/SOURCE`. It opens or updates the `sync/aci-snippets` pull request, waits for

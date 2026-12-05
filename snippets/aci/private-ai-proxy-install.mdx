@@ -1,0 +1,51 @@
+export const PrivateAiProxyInstallCommands = ({ site }) => (
+  <CodeGroup>
+    <CodeBlock filename="macOS and Linux" language="bash">{`curl -fsSL ${site.privateAiProxy.installOrigin}/private-ai-proxy/install.sh | sh`}</CodeBlock>
+    <CodeBlock filename="Windows" language="powershell">{`irm ${site.privateAiProxy.installOrigin}/private-ai-proxy/install.ps1 | iex`}</CodeBlock>
+  </CodeGroup>
+);
+
+The recommended install scripts detect your OS and CPU, check the release archive against `SHA256SUMS`, and install `pap` with the aliases `private-ai-proxy` and `aci`. The standalone Linux CLI is a static build that runs on both glibc and musl distributions, including Alpine.
+
+<PrivateAiProxyInstallCommands site={site} />
+
+The standalone CLI is also available through the [Homebrew formula](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew), [npm](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#npm), and portable archives on [GitHub Releases](https://github.com/Dstack-TEE/private-ai-gateway/releases). Keep npm's optional dependencies enabled so it can install the native CLI.
+
+The Homebrew tap tracks stable releases. On Homebrew 6 or newer, the fully qualified install
+commands trust only the formula or cask you install. See the
+[Homebrew guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#homebrew)
+to trust the tap for short commands.
+
+### Linux package repositories
+
+Both the desktop app (`private-ai-proxy`) and the standalone CLI (`private-ai-proxy-cli`) are available from the signed package repositories at `pkg.redpill.ai`. See the install guide for [APT on Debian and Ubuntu](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#apt-on-debian-and-ubuntu), [DNF and Zypper](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#dnf-and-zypper), or [pacman on Arch Linux](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#pacman-on-arch-linux). The pacman repository at `pkg.redpill.ai/arch` offers stable and beta packages for x86_64 and aarch64.
+
+After installing the CLI, run `pap --version` and `pap doctor` to check it. The [install guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md) covers additional setup and verification, including how to verify OpenPGP-signed checksums before running a pinned installer.
+
+## Update
+
+If your desktop install supports in-app updates, the app downloads and verifies them in the
+background. To check manually, select **Check for Updates** under **Settings > About**.
+**Restart to Update** appears in the app and tray when a verified update is ready. If the update can
+install without administrator approval, **Stop Background Service and Quit…** also installs it
+and leaves the app closed. For the Mac App Store build, use the App Store.
+
+If you installed from a package repository, update with your package manager. For system updates,
+run `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade`, `sudo zypper update`, or
+`sudo pacman -Syu`. When a Private AI Proxy update is available, `pap update` and
+**Settings > About** show the command for your installation. For pacman repositories,
+these prompts require Private AI Proxy 0.13.0 or later. On 0.12.2, `pap update`
+uses the verified `pacman -U` flow.
+
+Run `pap update` for a CLI script install. It verifies the OpenPGP signature on the release's
+`SHA256SUMS` and checks the installer against that list before running it. On macOS and Linux,
+connected agents keep their Local API settings while the background service restarts and protection
+resumes after verification. If a script upgrade reports that the background service could not
+restart and protection is down, run `pap start`. For older script installs and other channels,
+see [updates by installation method](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#update).
+
+## Uninstall
+
+Use the [uninstall instructions](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#uninstall) for your installation method. If your installer or package has no removal hook, follow the guide's cleanup steps before removing the CLI so Private AI Proxy can stop the background service and restore your agent settings.
+
+On Arch Linux, the [pacman instructions](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/private-ai-proxy-install.md#pacman-on-arch-linux) also cover removing the repository and its signing key.
