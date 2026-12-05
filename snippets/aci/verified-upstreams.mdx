@@ -157,8 +157,8 @@ confidential-computing mode or the CVM has no GPUs. Every other provider leaves 
 the [gateway's claim derivation](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/attested-session-system.md#accelerators)
 gives each reason. Their GPU check results, such as `gpu_verified`, stay in `extra`.
 
-An asserted claim does not show which GPU served a request. Without TEE-I/O, the link between the
-accelerators and the CPU TEE comes from software the quote covers, not from hardware. Older gateway
+For Phala direct, the claim rests on a boot-time attestation: measured code inside the CVM attests
+every attached GPU before the workload starts, and the quote covers the result. Older gateway
 releases emit `gpu_attested` in place of this claim. It recorded that a GPU check passed, not that
 every attached accelerator is attested.
 
