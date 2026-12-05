@@ -119,10 +119,10 @@ a `source` and a `reason`, so a hardware-proven fact and an operator's assertion
 | Claim | Asks |
 | --- | --- |
 | `tee_attested` | Is a TEE identity bound to the channel, directly or through a measured proxy? Inspect the source. |
+| `no_unattested_accelerators` | Is every GPU or NVSwitch attached to a TEE that sees the plaintext covered by a verified confidential-computing attestation? |
 | `tcb_up_to_date` | Is the platform's Trusted Computing Base current? |
 | `os_known_good` | Does the OS or platform image map to reviewed source? |
 | `serving_software_known_good` | Does the serving software meet this verifier’s software acceptance policy? |
-| `gpu_attested` | Which provider-specific GPU checks were accepted, and what do they establish? |
 | `model_weights_provenance` | Are the served weights and quantization what they claim to be? |
 
 Privatemode reports `tee_attested: asserted` with `source: verifier_derived` under
@@ -137,18 +137,36 @@ it, another reported status refutes it, and an absent status leaves it `unknown`
 exception: its verifier requires an up-to-date TCB but exposes no separate status, so a verified
 result asserts the claim with source `verifier_derived`.
 
-### GPU attestation
+### Accelerators
 
-GPU assurance depends on the provider and gateway release. Chutes and Phala record supplemental
-nonce-matched GPU checks. The newer Chutes verifier authenticates NRAS platform JWTs. Phala's
-generic path decodes tokens without checking their signatures. ArmetAI requires signed NRAS
-verification and commits the GPU evidence into the CPU quote's report data.
-Apply the [provider-specific policy](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/providers/README.md)
-to decide what the result establishes about the serving workload.
+`no_unattested_accelerators` asks whether a GPU or NVSwitch outside a verified
+confidential-computing attestation could see your plaintext. It covers every TEE that sees the
+plaintext: for a router or aggregator, that includes each TEE it forwards your request to, not only
+the router's own machine. NVSwitches on the host, outside the TEE, are acceptable only when NVLink
+traffic between the attested GPUs is encrypted. NVSwitches passed into the TEE must be attested
+themselves.
+
+The claim is `asserted` when every such accelerator is attested, or when the attested configuration
+attaches none and cannot attach one after boot. It is `refuted` when one is known to be unattested,
+and `unknown` when the evidence cannot settle either. Whether the upstream has a GPU at all is not a
+claim but a fact in `extra`, such as `num_gpus`.
+
+A Phala-direct session asserts it as `hardware_proven` when the attested VM configuration passes in
+no NVSwitches and turns PCI hotplug off, and dstack OS attested every GPU at boot in per-GPU
+confidential-computing mode or the CVM has no GPUs. Every other provider leaves it `unknown`, and
+the [gateway's claim derivation](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/attested-session-system.md#accelerators)
+gives each reason. Their GPU check results, such as `gpu_verified`, stay in `extra`.
+
+An asserted claim does not show which GPU served a request. Without TEE-I/O, the link between the
+accelerators and the CPU TEE comes from software the quote covers, not from hardware. Older gateway
+releases emit `gpu_attested` in place of this claim. It recorded that a GPU check passed, not that
+every attached accelerator is attested.
 
 If your policy requires direct hardware proof, require `tee_attested: asserted` with source
-`hardware_proven`. Evaluate software, TCB, GPU, and model-weight claims independently.
-See <a href={site.paths.providers}>Confidential providers</a> for the coverage of each adapter.
+`hardware_proven`. To keep your prompt away from unattested accelerators, also require
+`no_unattested_accelerators: asserted`. Evaluate software, TCB, and model-weight claims
+independently. See <a href={site.paths.providers}>Confidential providers</a> for the coverage of
+each adapter.
 
 ### Fields to check in `extra`
 
@@ -163,7 +181,7 @@ For a Phala-direct session:
 | `production_os_image` | `true` | |
 | `compose_hash_verified` | `true` | The measured compose matches what was declared |
 | `report_data_nonce_matched` | `true` | The upstream evidence matches the upstream verifier's challenge; this is separate from your gateway-attestation nonce |
-| `gpu_evidence_nonce_matched` | `true` when GPU evidence is present | Supplemental check reports a nonce match; not authenticated GPU identity or CPU binding |
+| `gpu_boot_attestation` | `cc_mode` `on` on a GPU CVM; `null` on a CPU-only CVM | dstack OS's boot-time attestation of every GPU, covered by the quote. `ppcie` (Protected PCIe mode) leaves `no_unattested_accelerators` unknown |
 | `tls_spki_from_report_data` | `true` | The TLS channel binding comes from hardware measurement, not a spoken claim |
 | `trust_boundary` | `phala-dstack-cvm` | |
 
