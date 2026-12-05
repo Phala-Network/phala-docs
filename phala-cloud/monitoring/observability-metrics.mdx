@@ -1,0 +1,106 @@
+---
+description: What each number and chart on the Observability tab of a CVM instance measures, where it comes from, and why a value can be missing.
+title: Observability metrics
+---
+
+The Observability tab of a CVM instance shows how much CPU, memory, disk, network and GPU the CVM is using. Some numbers are measured by the host from outside the CVM. Others are read from inside the CVM. This page explains which is which, so you know what a number means before you resize, debug, or report a problem.
+
+To open it, go to your app in the [Phala Cloud dashboard](https://cloud.phala.com), open the CVM instance, and select **Observability**.
+
+## What is on the tab?
+
+At the top, a **Refresh** control sets how often the tab asks for new data: Off, 10s, 30s, or 1m. A dot pulses when a refresh starts, and the time of the last update is shown next to it. Refreshing pauses while the browser tab is in the background.
+
+Below that is a panel of current values: CPU, Memory, Disk and Network. On a GPU CVM it also shows GPU memory and GPU utilization.
+
+Below the panel is one group of charts: CPU, Memory, Network, GPU utilization, GPU memory and GPU PCIe link. The GPU charts appear only on GPU CVMs. A **Range** control (1h, 6h, 24h, 7d) sets the time span of the charts that have a stored history: CPU, Network and GPU PCIe link.
+
+## What does each number mean?
+
+Sizes use 1024-based units, so 1 GB on this tab is 1,024 MB.
+
+| Metric | What it measures | Where it is read | History |
+| --- | --- | --- | --- |
+| CPU | Share of your allocated vCPUs that are busy | Host, outside the CVM | Stored, follows Range |
+| Memory | Memory in use inside the CVM | Inside the CVM | Since you opened the page |
+| Disk | Space in use on the CVM's filesystem | Inside the CVM | Current value only |
+| Network | Bytes sent and received per second | Host, outside the CVM | Stored, follows Range |
+| GPU PCIe link | Capacity of the link to each GPU | Host, outside the CVM | Stored, follows Range |
+| GPU memory | GPU memory in use | Inside the CVM | Since you opened the page |
+| GPU utilization | How busy each GPU is | Inside the CVM | Since you opened the page |
+
+### How is CPU calculated?
+
+CPU is the share of your allocated vCPUs that are busy. 100% means every allocated vCPU is fully busy. The panel also shows "vCPUs in use", which is that percentage multiplied by your vCPU count. For example, 50% of 4 vCPUs is 2 vCPUs in use.
+
+If you are close to 100% for long stretches, the CVM has no spare CPU. Consider [resizing it](/phala-cloud/update/resize-resource).
+
+### How is Memory calculated?
+
+Memory used is the total memory minus the memory that is available. Available memory includes cache that Linux can release when programs need it. So cache does not count as used.
+
+The total is the memory the CVM's operating system sees.
+
+### How is Disk calculated?
+
+Disk used is the total size minus the available space on the filesystem. If the CVM reports more than one filesystem, each one is listed with its mount path.
+
+### How is Network calculated?
+
+Network shows bytes per second. Each point on the chart is an average over a short window, so a brief burst looks smaller than its peak. The panel shows the latest sent rate.
+
+### Why is Received missing on the Network chart?
+
+With user-mode networking, the host can see only the bytes your CVM sends. It cannot see inbound bytes, so the chart shows Sent only and a note says so. CVMs with other network setups show both lines.
+
+### What does the GPU PCIe link chart show?
+
+It shows how fast the connection to each GPU is, not how much data moves over it. For each GPU slot, the chart plots the link speed (in GT/s) times the link width, divided by 8, in GB/s. A dashed line marks the full capability of all slots together.
+
+A slot that runs below its maximum speed or width is marked "Below maximum". The numbers are the link's capacity, so a quiet GPU still shows a full link.
+
+### How are GPU memory and GPU utilization calculated?
+
+Both come from the NVIDIA driver in the CVM (NVML). In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. On a CVM with several GPUs, each chart has one row per GPU. All rows share the same scale, so you can spot one busy GPU among idle ones. With a single GPU, the chart is one line.
+
+## Where do the numbers come from?
+
+There are two groups, and the difference matters on a confidential VM.
+
+The host measures CPU, Network and GPU PCIe link from outside the CVM. These do not need anything from inside your CVM.
+
+The CVM itself reports Memory, Disk, GPU memory and GPU utilization. Phala Cloud asks the [dstack guest agent](https://github.com/Dstack-TEE/dstack) inside the CVM for them. They need the CVM to be running and its guest agent to be answering.
+
+These readings keep working when only Phala Cloud can reach the guest agent, because Phala Cloud is the one asking for them. See [Guest Agent Access](/phala-cloud/networking/guest-agent-access).
+
+## Why do some charts go back 7 days and others start when I open the page?
+
+Phala Cloud stores a history for CPU, Network and GPU PCIe link, so the Range control can show up to 7 days. It does not store a history yet for Memory and the GPU readings.
+
+The Memory and GPU charts are drawn from the readings the tab has taken since you opened it. Their header says "since" and the time of the first reading. They hold up to the last 30 minutes. They start over when you reload the page. Where no reading was taken, for example while the browser tab was in the background, the line has a gap.
+
+## How fresh are the numbers?
+
+Each refresh asks for new readings. With Refresh set to 10s, the tab asks for new readings every 10 seconds. If you set Refresh to Off, the tab stops asking on a timer.
+
+The stored charts have 120 points across the selected range, so each point covers the range divided by 120. On 1h that is 30 seconds per point. On 7d it is 84 minutes per point. Use a short range to look at a recent change.
+
+GPU readings come from the last sample the guest agent took. The guest agent takes a new sample when it is asked, so the first reading after you open the tab can be old. An old reading is shown dimmed with "as of" and the time it was taken, and it is not drawn on the charts. The tab asks again a few seconds later, even with Refresh set to Off, and the new reading replaces the old one.
+
+## Why does a value show "—" or a chart disappear?
+
+| What you see | Why |
+| --- | --- |
+| Every current value shows "—" with a note, and the Memory and GPU charts are absent | The CVM is not running. Start it to see current values. CPU, Network and PCIe link charts stay, but they show no new data. |
+| "Memory and disk readings are unavailable." | The CVM is running, but its guest agent did not answer. Memory and Disk need it. |
+| GPU cells and charts are missing | The CVM has no GPU. |
+| The GPU memory cell shows a reason such as "GPU usage requires dstack OS 0.6.0 or later" | GPU readings need dstack OS 0.6.0 or later. Use a CVM on that OS version or later to see them. |
+| "Unable to load metrics." with a Retry button | The stored charts could not be loaded. Try again in a moment. |
+
+If a value still looks wrong after you check these causes, contact [support](/phala-cloud/support) and include the CVM name and the time you saw it.
+
+## Next steps
+
+- [View container and VM logs](/phala-cloud/monitoring/public-logs)
+- [Send metrics to Datadog](/phala-cloud/monitoring/datadog-integration)
+- [Resize a CVM](/phala-cloud/update/resize-resource)
