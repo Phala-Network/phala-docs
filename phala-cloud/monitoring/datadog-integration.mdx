@@ -7,6 +7,8 @@ title: Datadog Integration
 
 Phala Cloud CVMs expose Prometheus-compatible `/metrics` endpoints from two sources: the built-in `dstack-guest-agent` (system-level metrics on port `8090`) and individual services like `dstack-kms` (business metrics on their own ports). You can integrate Datadog by adding a Datadog Agent container as a sidecar in your Docker Compose file. No application code changes are needed.
 
+If you only want to look at your CVM's CPU, memory, disk, network and GPU usage, the dashboard already shows them. See [Observability metrics](/phala-cloud/monitoring/observability-metrics). Use Datadog when you want your own history, dashboards or alerts.
+
 This guide covers the guest-agent integration (CPU, memory, disk) first, then shows how to extend the pattern to any service that exposes Prometheus metrics, using `dstack-kms` as a concrete example.
 
 ## Prerequisites
