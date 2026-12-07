@@ -1,19 +1,31 @@
 ---
-description: Learn how to get CVM attestation on Phala Cloud using dashboard or dstack SDK.
+description: Get a CPU attestation from your CVM on Phala Cloud. Read it in the dashboard, or request it from your code with the dstack SDK.
 title: Get Attestation
 ---
 
-Get attestation reports from your CVM to prove it's running in genuine TEE hardware. You can check the dashboard for quick verification, or use the dstack SDK to generate quotes programmatically with custom data.
+An attestation is a signed report from the CPU that shows your CVM runs in genuine TEE hardware. You can read the default one in the dashboard. To attach your own data, such as a nonce, request a new one from your code with the dstack SDK.
 
-## View Attestation Report on Dashboard
+This page covers the CPU report. For the GPU report, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
 
-Open the **Attestation** tab in your CVM dashboard. Click **Check Attestation** to verify the default report generated during bootstrap.
+## How do I see an attestation in the dashboard?
 
-## Generate Attestation Programmatically
+Open your app, then go to **Attestations** and **Verify** in the left sidebar. The **Instances running now** tab lists every running instance. For each one, it shows:
 
-### Prerequisites: Configure Docker Compose
+- Where it runs (node and TCB status).
+- Instance ID, OS image hash, compose hash and key provider.
+- The measurements: MRTD, RTMR0 to RTMR3 and MR_CONFIG_ID.
+- Device ID.
+- The quote, with download links for `quote.bin` and `event_log.json`.
 
-Your application needs access to the dstack service to generate attestation quotes. Mount the dstack socket into your container:
+<Frame caption="The Instances running now tab on the Verify page">
+  <img src="/images/cloud-attestation-page.png" alt="The Instances running now tab of the Verify page, listing each running instance with its OS image hash, compose hash, MRTD, RTMR0 to RTMR3, quote, and download links for quote.bin and event_log.json" />
+</Frame>
+
+The dashboard does not show the GPU report. To get it, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
+
+## How do I request an attestation from my code?
+
+Your app talks to the dstack guest agent over a Unix socket. Mount the socket into your container:
 
 ```yaml
 version: '3'
@@ -27,22 +39,15 @@ services:
       - /var/run/dstack.sock:/var/run/dstack.sock
 ```
 
-### Using dstack SDK
-
-The dstack SDK connects to `/var/run/dstack.sock` automatically. Install for your language:
+Then install the SDK for your language:
 
 - **JavaScript/TypeScript:** [@phala/dstack-sdk](https://www.npmjs.com/package/@phala/dstack-sdk)
 - **Python:** [dstack-sdk](https://pypi.org/project/dstack-sdk/)
 - **Go:** [github.com/Dstack-TEE/dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/go)
 
-### Attaching Custom Data (reportData)
+The SDK connects to `/var/run/dstack.sock` on its own. SDK 0.6 and the guest agent API it uses (v1) need dstack OS 0.6.0 or newer. An older OS answers with a 404. If your CVM runs an older OS, see [What if my CVM runs dstack OS 0.5.x?](#what-if-my-cvm-runs-dstack-os-05x).
 
-The attestation quote includes a 64-byte `reportData` field for your custom data. **Important:** The SDK throws an error if you exceed 64 bytes—it does not auto-hash.
-
-**Two patterns:**
-
-1. **Short data (≤64 bytes)**: Nonces, small challenges, or hashes—pass directly
-2. **Long data (>64 bytes)**: Any arbitrary data—hash it first with SHA256 (produces 32 bytes)
+`attest()` takes your report data and returns the attestation:
 
 <CodeGroup>
 ```javascript TypeScript
@@ -51,26 +56,82 @@ import crypto from 'crypto';
 
 const client = new DstackClient();
 
-// Pattern 1: Short data (≤64 bytes) - pass directly
-// Example: 32-byte nonce for challenge-response
 const nonce = crypto.randomBytes(32);
-const quote1 = await client.getQuote(nonce);
+const { attestation } = await client.attest(nonce);
+// attestation is a Uint8Array
+```
 
-// Pattern 2: Long data (>64 bytes) - hash it first
-// Example: JSON with arbitrary data
+```python Python
+import secrets
+from dstack_sdk import DstackClient
+
+client = DstackClient()
+
+nonce = secrets.token_bytes(32)
+result = client.attest(nonce)
+# result.attestation is bytes
+```
+</CodeGroup>
+
+The report data must be bytes, not a string. It must be 1 to 64 bytes long. An empty value fails.
+
+## How do I get the quote and event log out of an attestation?
+
+The attestation already holds the TDX quote and the event log. Version 0.6 of the SDK has no `getQuote()`, because `attest()` replaces it.
+
+The attestation is a MessagePack map. The quote and the event log are in `platform.data`, and your report data is in `stack.data.report_data`. Decode the map with any MessagePack library:
+
+<CodeGroup>
+```javascript TypeScript
+import { decode } from '@msgpack/msgpack';
+
+const doc = decode(attestation) as {
+  platform: { kind: string; data: { quote: number[]; event_log: unknown[] } };
+};
+const quote = Buffer.from(doc.platform.data.quote);
+const eventLog = doc.platform.data.event_log;
+```
+
+```python Python
+import msgpack
+
+doc = msgpack.unpackb(result.attestation)
+quote = bytes(doc["platform"]["data"]["quote"])
+event_log = doc["platform"]["data"]["event_log"]
+```
+</CodeGroup>
+
+The quote comes out of the map as a list of byte values, so the code turns it into bytes. On Phala Cloud, `platform.kind` is `tdx`. You do not have to decode the attestation to verify it. A verifier such as `dstack-verifier` takes the attestation as is, in hex.
+
+## How do I attach my own data (reportData)?
+
+The quote has a 64-byte `reportData` field. Whatever you pass to `attest()` is signed into it. This proves the quote was made for your request, so an old quote cannot be replayed.
+
+The SDK throws an error above 64 bytes. It does not hash for you. Use one of two patterns:
+
+1. **64 bytes or less:** Pass the data as is. A 32-byte nonce is a common choice.
+2. **More than 64 bytes:** Hash the data with SHA-256 first. The hash is 32 bytes.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClient } from '@phala/dstack-sdk';
+import crypto from 'crypto';
+
+const client = new DstackClient();
+
+// Pattern 1: short data, passed as is
+const nonce = crypto.randomBytes(32);
+const first = await client.attest(nonce);
+
+// Pattern 2: long data, hashed first
 const userData = JSON.stringify({
   version: '1.0.0',
   timestamp: Date.now(),
   user_id: 'alice',
   public_key: '0x1234...'
 });
-
-// Hash to fit in 64 bytes (SHA256 produces 32 bytes)
 const hash = crypto.createHash('sha256').update(userData).digest();
-const quote2 = await client.getQuote(hash);
-
-console.log('Quote:', quote2.quote);
-console.log('Event Log:', quote2.event_log);
+const second = await client.attest(hash);
 ```
 
 ```python Python
@@ -82,38 +143,27 @@ from dstack_sdk import DstackClient
 
 client = DstackClient()
 
-# Pattern 1: Short data (≤64 bytes) - pass directly
-# Example: 32-byte nonce for challenge-response
+# Pattern 1: short data, passed as is
 nonce = secrets.token_bytes(32)
-quote1 = client.get_quote(nonce)
+first = client.attest(nonce)
 
-# Pattern 2: Long data (>64 bytes) - hash it first
-# Example: JSON with arbitrary data
+# Pattern 2: long data, hashed first
 user_data = json.dumps({
     "version": "1.0.0",
     "timestamp": time.time(),
     "user_id": "alice",
     "public_key": "0x1234..."
 })
-
-# Hash to fit in 64 bytes (SHA256 produces 32 bytes)
 data_hash = hashlib.sha256(user_data.encode()).digest()
-quote2 = client.get_quote(data_hash)
-
-print('Quote:', quote2.quote)
-print('Event Log:', quote2.event_log)
+second = client.attest(data_hash)
 ```
 </CodeGroup>
 
-<Note>
-**reportData Parameter Required**
+If you do not need custom data, pass any non-empty bytes, for example one zero byte.
 
-The `getQuote()` method requires a reportData parameter. If you don't need custom data, pass an empty value: `''` in TypeScript or `b''` in Python. Calling `getQuote()` without any parameter will fail.
-</Note>
+## How do I expose attestation through my API?
 
-### Exposing Attestation via API
-
-Expose attestation endpoints so external verifiers can validate your CVM. The `/attestation` endpoint provides the quote for hardware verification, while `/info` provides the application configuration for code verification:
+Serve the attestation from your app so outside verifiers can check your CVM. The `/attestation` route gives the attestation in hex for hardware verification. The `/info` route gives the app compose for code verification:
 
 <CodeGroup>
 ```javascript TypeScript
@@ -123,54 +173,106 @@ import { DstackClient } from '@phala/dstack-sdk';
 const app = express();
 const client = new DstackClient();
 
+// The caller sends a hex nonce, for example /attestation?reportData=<64 hex chars>
 app.get('/attestation', async (req, res) => {
-  const result = await client.getQuote('');
+  const nonce = Buffer.from(String(req.query.reportData ?? ''), 'hex');
+  if (nonce.length < 1 || nonce.length > 64) {
+    return res.status(400).json({ error: 'reportData must be 1 to 64 bytes in hex' });
+  }
+  const { attestation } = await client.attest(nonce);
   res.json({
-    quote: result.quote,
-    event_log: result.event_log,
-    vm_config: result.vm_config  // Required by dstack-verifier
+    attestation: Buffer.from(attestation).toString('hex'),
+    report_data: nonce.toString('hex'),
   });
 });
 
 app.get('/info', async (req, res) => {
   const info = await client.info();
-  res.json(info);
+  res.json({
+    app_compose: info.app_compose,
+    compose_hash: Buffer.from(info.compose_hash).toString('hex'),
+  });
 });
 
 app.listen(8080);
 ```
 
 ```python Python
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from dstack_sdk import DstackClient
 
 app = Flask(__name__)
 client = DstackClient()
 
+# The caller sends a hex nonce, for example /attestation?reportData=<64 hex chars>
 @app.route('/attestation')
 def get_attestation():
-    result = client.get_quote(b'')
+    try:
+        nonce = bytes.fromhex(request.args.get('reportData', ''))
+    except ValueError:
+        nonce = b''
+    if not 1 <= len(nonce) <= 64:
+        return jsonify({'error': 'reportData must be 1 to 64 bytes in hex'}), 400
+    result = client.attest(nonce)
     return jsonify({
-        'quote': result.quote,
-        'event_log': result.event_log,
-        'vm_config': result.vm_config  # Required by dstack-verifier
+        'attestation': result.attestation.hex(),
+        'report_data': nonce.hex(),
     })
 
 @app.route('/info')
 def get_info():
     info = client.info()
-    return jsonify(info)
+    return jsonify({
+        'app_compose': info.app_compose,
+        'compose_hash': info.compose_hash.hex(),
+    })
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8080)
 ```
 </CodeGroup>
 
-These endpoints allow external verifiers to fetch attestation data and verify your CVM. See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for how verifiers use these endpoints.
+The caller picks the nonce and checks that it comes back inside the attestation. That proves the attestation is fresh. See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for how verifiers use these routes.
+
+## What if my CVM runs dstack OS 0.5.x?
+
+SDK 0.6 cannot talk to dstack OS 0.5.x. You have two choices:
+
+- **Upgrade the OS** to 0.6.0 or newer, then use `attest()` as shown above.
+- **Stay on the old API.** Pin the SDK to a 0.5 release, or import the old client by name. It still has `getQuote()` and `get_quote()`.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClientV0 } from '@phala/dstack-sdk';
+
+const client = new DstackClientV0();
+const quote = await client.getQuote(nonce);
+console.log(quote.quote, quote.event_log);
+```
+
+```python Python
+from dstack_sdk import DstackClientV0
+
+client = DstackClientV0()
+quote = client.get_quote(nonce)
+print(quote.quote, quote.event_log)
+```
+</CodeGroup>
+
+`DstackClientV0` is frozen and gets no new features. It also derives different keys than the new client for the same name, so do not switch an app that already uses keys from it.
 
 ## Next Steps
 
 <CardGroup cols={2}>
+  <Card
+    icon="microchip"
+    href="/phala-cloud/attestation/get-gpu-attestation"
+    title="Get GPU Attestation"
+    arrow="true"
+  >
+    Get the GPU report of a GPU CVM
+  </Card>
+
   <Card
     icon="code"
     href="/phala-cloud/attestation/verify-your-application"

@@ -5,28 +5,28 @@ title: Quickstart
 
 Get your first attestation proof using just the dashboard. No code required.
 
-## Step 1: Open Attestation Tab
+## Step 1: Open the Verify page
 
-Open your CVM in the [Phala Cloud dashboard](https://cloud.phala.com). Click **View Details** on your CVM card.
+Open your app in the [Phala Cloud dashboard](https://cloud.phala.com). In the left sidebar, go to **Attestations** and then **Verify**.
 
-Navigate to the **Attestations** tab. You'll see the default attestation quote that was generated during CVM bootstrap.
+## Step 2: Read the attestation of a running instance
 
-## Step 2: Check Attestation
+Open the **Instances running now** tab. Each running instance shows its measurements (MRTD, RTMR0 to RTMR3 and MR_CONFIG_ID), its quote, and download links for `quote.bin` and `event_log.json`.
 
-Click the **Check Attestation** button in the certificate chain section.
+<Frame caption="The Instances running now tab on the Verify page">
+  <img src="/images/cloud-attestation-page.png" alt="The Instances running now tab of the Verify page, listing each running instance with its OS image hash, compose hash, MRTD, RTMR0 to RTMR3, quote, and download links for quote.bin and event_log.json" />
+</Frame>
 
-This automatically opens the [TEE Attestation Explorer](https://proof.t16z.com/) in a new tab with your quote already loaded and verified.
-
-You'll see verification results showing:
-- ✓ Hardware signature is valid (genuine Intel TDX)
-- ✓ Quote measurements (MRTD, RTMR0-3)
-- ✓ Security status (TCB level, no known vulnerabilities)
+Select the **Quote** row. In the panel that opens, select **Open in proof.t16z.com**. The [TEE Attestation Explorer](https://proof.t16z.com/) checks the quote and shows:
+- Whether the hardware signature is valid (genuine Intel TDX)
+- The quote measurements (MRTD, RTMR0-3)
+- The security status (TCB level)
 
 ## You're Done!
 
-You just verified your CVM runs in genuine TEE hardware. The cryptographic proof shows Intel TDX signed your quote, making it impossible to fake.
+You just got the proof that your CVM runs in genuine TEE hardware. Intel TDX signed the quote, so it cannot be faked.
 
-You can share the proof URL with anyone who needs to verify your CVM's security.
+To check the quote on your own machine instead, download `quote.bin` and run `dcap-qvl verify quote.bin` with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl). You can share the quote with anyone who needs to verify your CVM's security.
 
 ## What You Verified
 
@@ -50,7 +50,7 @@ See [Get Attestation](/phala-cloud/attestation/get-attestation) for SDK examples
 
 **Attach challenges, public keys, or nonces** to your quotes. This proves freshness and prevents replay attacks.
 
-See [Get Attestation: Attaching Custom Data](/phala-cloud/attestation/get-attestation#attaching-custom-data-reportdata) for reportData patterns.
+See [Get Attestation: Attaching Custom Data](/phala-cloud/attestation/get-attestation#how-do-i-attach-my-own-data-reportdata) for reportData patterns.
 
 ### Want to Verify Your Application Code?
 

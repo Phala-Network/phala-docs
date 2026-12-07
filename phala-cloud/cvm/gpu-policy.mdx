@@ -4,10 +4,12 @@ description: Choose how a GPU CVM handles GPU attestation. Set a policy in the d
 ---
 
 <Info>
-  A GPU policy needs a GPU instance type and dstack OS 0.6.0 or newer. The `phala gpu-policy` command needs Phala Cloud CLI 1.3.0-beta.1 or newer.
+  A GPU policy needs a GPU instance type and dstack OS 0.6.0 or newer. The `phala gpu-policy` command needs Phala Cloud CLI 1.3.0 or newer.
 </Info>
 
 By default, a GPU CVM checks its GPUs with NVIDIA on every boot. It adds the result to its [attestation](/phala-cloud/attestation/overview). A GPU policy changes that. You can skip the GPU check on any GPU CVM, including H200. On B200 and B300 GPUs, you can also turn on profiling and debugging tools.
+
+To read the GPU evidence from your app, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
 
 ## How does a GPU policy work?
 

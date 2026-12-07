@@ -26,41 +26,55 @@ This code runs on the **verifier side** (end users or auditors checking your CVM
 
 Your application must expose attestation endpoints. See [Get Attestation](/phala-cloud/attestation/get-attestation) for how to set this up inside your CVM.
 
-Fetch all required data from your CVM:
+Fetch the attestation and the app config from your CVM. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote, the runtime events and the report data:
 
 <CodeGroup>
 ```javascript TypeScript
-// Fetch attestation quote
+import { decode } from '@msgpack/msgpack';
+
+// Fetch the attestation (hex) and decode it
 const attestResponse = await fetch('https://your-app.example.com/attestation');
 const attestData = await attestResponse.json();
+const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
+  platform: { data: { quote: number[]; event_log: unknown[] } };
+  stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
+};
 
-const quote = attestData.quote;
-const eventLog = attestData.event_log;
-const reportData = attestData.report_data;
+// The quote is an array of integers after decoding
+const quote = Buffer.from(doc.platform.data.quote);
+const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
+const runtimeEvents = doc.stack.data.runtime_events;
 
 // Fetch application configuration
 const infoResponse = await fetch('https://your-app.example.com/info');
 const appInfo = await infoResponse.json();
-const appComposeConfig = appInfo.tcb_info.app_compose;
+const appComposeConfig = appInfo.app_compose;
 ```
 
 ```python Python
+import msgpack
 import requests
 
-# Fetch attestation quote
+# Fetch the attestation (hex) and decode it
 attest_response = requests.get('https://your-app.example.com/attestation')
 attest_data = attest_response.json()
+doc = msgpack.unpackb(bytes.fromhex(attest_data['attestation']))
 
-quote = attest_data['quote']
-event_log = attest_data['event_log']
-report_data = attest_data['report_data']
+# The quote is a list of integers after decoding
+quote = bytes(doc['platform']['data']['quote'])
+report_data = bytes(doc['stack']['data']['report_data']).hex()
+runtime_events = doc['stack']['data']['runtime_events']
 
 # Fetch application configuration
 info_response = requests.get('https://your-app.example.com/info')
 app_info = info_response.json()
-app_compose_config = app_info['tcb_info']['app_compose']
+app_compose_config = app_info['app_compose']
 ```
 </CodeGroup>
+
+Read `reportData` from the decoded attestation, not from the `report_data` field of the JSON. Only the decoded value is signed by the hardware. The agent pads your report data with zeros to 64 bytes.
+
+If you would rather not decode anything, post the hex `attestation` to a [dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.7/dstack/verifier/README.md) with `POST /verify` and the body `{"attestation": "<hex>"}`. It checks the quote and the event log for you.
 
 ### Step 1: Verify reportData
 
@@ -96,10 +110,9 @@ const calculatedHash = createHash('sha256')
   .update(appComposeConfig)
   .digest('hex');
 
-// Extract attested hash from RTMR3 event log
-const events = JSON.parse(eventLog);
-const composeEvent = events.find(e => e.event === 'compose-hash');
-const attestedHash = composeEvent.event_payload;
+// Extract attested hash from the runtime events (bytes after decoding)
+const composeEvent = runtimeEvents.find(e => e.event === 'compose-hash');
+const attestedHash = Buffer.from(composeEvent.payload).toString('hex');
 
 // Verify hashes match
 assert.strictEqual(calculatedHash, attestedHash, 'compose-hash mismatch');
@@ -107,15 +120,13 @@ assert.strictEqual(calculatedHash, attestedHash, 'compose-hash mismatch');
 
 ```python Python
 import hashlib
-import json
 
 # Calculate SHA-256 hash of app-compose
 calculated_hash = hashlib.sha256(app_compose_config.encode()).hexdigest()
 
-# Extract attested hash from RTMR3 event log
-events = json.loads(event_log)
-compose_event = next(e for e in events if e['event'] == 'compose-hash')
-attested_hash = compose_event['event_payload']
+# Extract attested hash from the runtime events (bytes after decoding)
+compose_event = next(e for e in runtime_events if e['event'] == 'compose-hash')
+attested_hash = bytes(compose_event['payload']).hex()
 
 # Verify hashes match
 assert calculated_hash == attested_hash, 'compose-hash mismatch'
@@ -133,7 +144,7 @@ import assert from 'assert';
 const verifyResponse = await fetch('https://cloud-api.phala.com/api/v1/attestations/verify', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ hex: quote })
+  body: JSON.stringify({ hex: quote.toString('hex') })
 });
 
 const result = await verifyResponse.json();
@@ -145,7 +156,7 @@ import requests
 
 verify_response = requests.post(
     'https://cloud-api.phala.com/api/v1/attestations/verify',
-    json={'hex': quote}
+    json={'hex': quote.hex()}
 )
 
 result = verify_response.json()
@@ -169,7 +180,7 @@ All verification steps **must run outside the CVM**. Only verification that happ
 
 ### Prerequisites
 
-Complete [Basic Verification](#basic-verification) first. You'll need the same data (quote, event_log, app_compose, calculated hash).
+Complete [Basic Verification](#basic-verification) first. You'll need the same data: the decoded attestation (quote, event log, runtime events), `app_compose` and the calculated hash.
 
 ### Step 1: Verify RTMR3 event log replay
 
@@ -182,7 +193,7 @@ The hash chain mechanism ensures no one can modify the event log without breakin
 
 To verify this:
 
-1. Parse the event log and extract all RTMR3 events (where `imr === 3`)
+1. Take the event log from the decoded attestation (`platform.data.event_log`) and extract all RTMR3 events (where `imr` is 3). Each entry has `imr`, `event_type`, `digest`, `event` and `event_payload`, and `digest` and `event_payload` are bytes
 2. Start with initial RTMR3 value (48 zero bytes)
 3. For each event digest in order:
    - Pad digest to 48 bytes if needed

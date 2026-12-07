@@ -1,0 +1,183 @@
+---
+description: Get the GPU attestation of a GPU CVM on Phala Cloud. Read the report the machine checked at boot, or collect a fresh one, and learn how to verify each.
+title: Get GPU Attestation
+---
+
+Every GPU on Phala Cloud is a TEE GPU. It runs in NVIDIA confidential computing mode, so its memory is protected. A GPU attestation is NVIDIA's signed evidence that a GPU is genuine and runs in that mode.
+
+You can get two kinds of GPU evidence. This page shows how to get each one with the dstack SDK or curl, and how to verify it.
+
+## What GPU evidence can I get?
+
+There are two kinds. They answer different questions.
+
+| Call | What it returns | What it answers |
+| --- | --- | --- |
+| `attest()` with boot-time GPU evidence on | The NVIDIA report the machine checked at boot, next to a normal attestation | What did the GPUs look like when the machine booted? |
+| `attestGpu()` (Python: `attest_gpu()`) | A fresh NVIDIA report, made now for a nonce you choose | Is the GPU I can reach right now a genuine GPU in confidential mode? |
+
+By default, a GPU CVM checks its GPUs with NVIDIA on every boot. The first call hands you the result of that check. The check ran with its own nonce, so your report data does not bind it.
+
+The second call is raw vendor evidence, not a verdict. You verify it yourself. It does not by itself prove the GPU belongs to this CVM.
+
+Both calls need dstack OS 0.6.0 or newer and SDK 0.6 or newer. See [Get Attestation](/phala-cloud/attestation/get-attestation) for the setup, including the socket mount.
+
+## How do I get the boot-time GPU evidence?
+
+Pass `true` as the second argument of `attest()`. The report data is bytes, 1 to 64 bytes long.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClient } from '@phala/dstack-sdk';
+import crypto from 'crypto';
+
+const client = new DstackClient();
+
+const { attestation, boottime_gpu_evidence } = await client.attest(
+  crypto.randomBytes(32),
+  true,
+);
+
+for (const bundle of boottime_gpu_evidence) {
+  console.log(bundle.vendor, bundle.format);
+  // bundle.evidence is a Uint8Array with the exact bytes of the NVIDIA report
+}
+```
+
+```python Python
+import secrets
+from dstack_sdk import DstackClient
+
+client = DstackClient()
+
+result = client.attest(secrets.token_bytes(32), include_boottime_gpu_evidence=True)
+
+for bundle in result.boottime_gpu_evidence:
+    print(bundle.vendor, bundle.format)
+    # bundle.evidence is bytes with the exact bytes of the NVIDIA report
+```
+
+```bash curl
+curl --unix-socket /var/run/dstack.sock -X POST \
+  http://dstack/v1/Attest \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "report_data": "1234deadbeaf",
+    "include_boottime_gpu_evidence": true
+  }'
+```
+</CodeGroup>
+
+Each bundle has `vendor` (`nvidia`), `format` (`nvidia-nvattest-boottime-json-v1`) and `evidence`. Over HTTP, `attestation` and `evidence` are hex strings.
+
+The list is empty if you leave the flag off, or if the machine has no boot-time GPU evidence. See [What do Attestation off and DevTools change?](#what-do-attestation-off-and-devtools-change).
+
+## How do I verify the boot-time GPU evidence?
+
+The evidence is not signed into your report data. It is tied to the boot instead. Check these steps in order:
+
+1. Verify the TDX quote in `attestation`.
+2. Replay the event log to the quote's RTMR3. A verifier such as `dstack-verifier` does steps 1 and 2 for you.
+3. Find the `gpu-attestation` event in the log. Its payload has an `evidence_sha256` value.
+4. Compute SHA-256 over the exact `evidence` bytes you received. The two hashes must match.
+5. Check the NVIDIA report itself with NVIDIA's [attestation tools](https://docs.nvidia.com/attestation/index.html).
+
+Step 4 only works on the original bytes. Do not parse the JSON and write it out again. That changes the key order and spacing, and so the hash.
+
+```python
+import hashlib
+
+actual = hashlib.sha256(bundle.evidence).hexdigest()
+# compare with evidence_sha256 from the gpu-attestation event
+```
+
+This evidence says what the boot looked like. It does not prove the GPU is still attached now.
+
+## How do I get a fresh GPU report?
+
+Call `attestGpu()` with a nonce of exactly 32 bytes. The nonce goes to the GPU unchanged and comes back inside the evidence. A longer challenge must be hashed to 32 bytes first.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClient } from '@phala/dstack-sdk';
+import crypto from 'crypto';
+
+// GPU evidence can take a while. The default timeout is 30 seconds.
+const client = new DstackClient(undefined, { timeoutMs: 300_000 });
+
+const nonce = crypto.randomBytes(32);
+const { bundles } = await client.attestGpu(nonce);
+
+for (const bundle of bundles) {
+  console.log(bundle.vendor, bundle.format);
+}
+```
+
+```python Python
+import os
+from dstack_sdk import DstackClient
+
+# GPU evidence can take a while. The default timeout is 3 seconds.
+client = DstackClient(timeout=300)
+
+nonce = os.urandom(32)
+result = client.attest_gpu(nonce)
+
+for bundle in result.bundles:
+    print(bundle.vendor, bundle.format)
+```
+
+```bash curl
+# The nonce is 32 bytes in hex, which is 64 characters.
+curl --unix-socket /var/run/dstack.sock -X POST \
+  http://dstack/v1/AttestGpu \
+  -H 'Content-Type: application/json' \
+  -d '{"nonce": "abababababababababababababababababababababababababababababababab"}'
+```
+</CodeGroup>
+
+Each bundle has `vendor` (`nvidia`), `format` (`nvidia-nvattest-collect-evidence-json-v1`) and `evidence`. The `evidence` is raw NVIDIA data. Do not assume it is UTF-8 or JSON.
+
+An image without GPU attestation answers `501`. Retrying does not help. A nonce that is not 32 bytes gives `400`.
+
+## How do I verify a fresh GPU report?
+
+The CVM does not judge this evidence for you. Pick a verifier by `vendor` and `format`, such as [NVIDIA attestation](https://docs.nvidia.com/attestation/index.html). Check the signature, the certificate chain, the measurements and the nonce inside the evidence. The nonce must be the one you sent.
+
+A genuine report shows that a genuine GPU in confidential mode answered your nonce. It does not show which machine that GPU is attached to. The boot-time evidence is different: the quote ties it to this CVM's boot. Use both when you need both answers.
+
+## What do Attestation off and DevTools change?
+
+With the GPU policy **Attestation off** or **DevTools**, the machine does not check its GPUs at boot. So there is no boot-time GPU evidence, and `boottime_gpu_evidence` is empty. See [Which policy should I choose?](/phala-cloud/cvm/gpu-policy#which-policy-should-i-choose).
+
+With Attestation off, the GPUs stay in confidential mode. With DevTools, GPU memory is not confidential, on B200 and B300 only.
+
+To see or change the policy, open the instance and look at the **Overview** page. A GPU instance has a **GPU policy** card.
+
+<Frame caption="The GPU policy card on the instance Overview page">
+  <img src="/images/cloud-gpu-policy-instance-card.png" alt="GPU policy card on the instance Overview page with Default selected" />
+</Frame>
+
+Changing the policy restarts the instance. The new policy changes the compose hash, so a verifier can check it. See [GPU Policy](/phala-cloud/cvm/gpu-policy) for all steps.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card
+    icon="microchip"
+    href="/phala-cloud/cvm/gpu-policy"
+    title="GPU Policy"
+    arrow="true"
+  >
+    Choose how a GPU CVM handles GPU attestation
+  </Card>
+
+  <Card
+    icon="shield-check"
+    href="/phala-cloud/attestation/get-attestation"
+    title="Get Attestation"
+    arrow="true"
+  >
+    Get the CPU attestation of a CVM
+  </Card>
+</CardGroup>
