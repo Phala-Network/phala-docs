@@ -14,8 +14,8 @@ Refer to the [**Hardware Requirements**](/dstack/hardware-requirements) for rele
 - Rust toolchain (for building the simulator)
 - Git
 - One of the following development environments:
-    - Node.js 16+ (for JavaScript SDK)
-    - Python 3.7+ (for Python SDK)
+    - Node.js 18+ (for JavaScript SDK)
+    - Python 3.10+ (for Python SDK)
     - Go 1.16+ (for Go SDK)
     - Rust 1.70+ (for Rust SDK)
 
@@ -40,7 +40,7 @@ cd dstack/sdk/simulator
 ./dstack-simulator
 
 # The simulator will create the following socket files:
-#   dstack.sock  // Current TEE service interface (v0.5+)
+#   dstack.sock  // Current TEE service interface: v1 API under /v1, frozen v0 API under /v0 and /
 #   tappd.sock   // Legacy TEE service interface (v0.3)
 #   external.sock
 #   guest.sock
@@ -66,33 +66,35 @@ ls *.sock
 echo $DSTACK_SIMULATOR_ENDPOINT
 ```
 
+The simulator serves the v1 API (`/v1/Attest` and the other v1 methods) on `dstack.sock`, so the examples below run against it. The quote it returns comes from a stored sample and is only patched with your report data, so it will not pass real quote verification. Use it to develop your code, not to test verification.
+
 ## dstack API
 
 The dstack API provides the basic abstraction of the TEE functionalities. In general, it provides the following functions:
 
-- **Get Key**: Generate a cryptographic key from the specified key path and returns it along with its certificate chain.
-- **Get TDX Quote**: Generate a TDX quote with report data. This can be further verified in our [TEE Attestation Explorer](https://proof.t16z.com/) to prove your application and data are in TEE.
-- **Get TDX Information**: Retrieve worker information, one example response is like
+- **Get Key**: Derive a cryptographic key from a domain string and an algorithm (`secp256k1` or `ed25519`), and return it along with its signature chain.
+- **Attest**: Generate an attestation over your report data. The attestation holds the TDX quote and the event log. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for how to read them and how to verify.
+- **Get Info**: Retrieve the identity and configuration of the app, one example response is like
     ```json
     {
         "app_id": "<hex-encoded-app-id>",
-        "instance_id": "<hex-encoded-instance-id>",
-        "app_cert": "<certificate-string>",
-        "tcb_info": "<tcb-info-string>",
         "app_name": "my-app",
-        "public_logs": true,
-        "public_sysinfo": true,
+        "compose_hash": "<hex-encoded-compose-hash>",
+        "app_compose": "<app-compose-string>",
+        "instance_id": "<hex-encoded-instance-id>",
         "device_id": "<hex-encoded-device-id>",
-        "mr_aggregated": "<hex-encoded-mr-aggregated>",
         "os_image_hash": "<hex-encoded-os-image-hash>",
+        "mr_aggregated": "<hex-encoded-mr-aggregated>",
+        "vm_config": "<vm-config-string>",
         "key_provider_info": "<key-provider-info-string>",
-        "compose_hash": "<hex-encoded-compose-hash>"
+        "cloud_vendor": "<cloud-vendor>",
+        "cloud_product": "<cloud-product>"
     }
     ```
 
-The `dstack.sock` is the current TEE RPC API (v0.5+). For more detailed documents, check the [SDK documentation](https://github.com/Dstack-TEE/dstack/tree/master/sdk).
+The `dstack.sock` serves the current API (v1) under `/v1`, which needs dstack OS 0.6.0 or newer. The older API (v0) stays available under `/v0` and `/` for dstack OS 0.5.x. For more detailed documents, check the [SDK documentation](https://github.com/Dstack-TEE/dstack/tree/master/sdk).
 
-> **Note**: If you're upgrading from dstack v0.3, see the [Migration Guide](/phala-cloud/references/migration-from-dstack-v03) for breaking changes.
+> **Note**: If you're upgrading from dstack v0.3, see the [Migration Guide](/phala-cloud/references/migration-from-dstack-v03) for breaking changes. Examples on this page use SDK 0.6, which needs dstack OS 0.6.0 or newer. For dstack OS 0.5.x, import `DstackClientV0` (JavaScript and Python) instead of `DstackClient`.
 
 ## Programming Language Support
 
@@ -110,33 +112,36 @@ npm install @phala/dstack-sdk
 
 ```js
 import { DstackClient } from '@phala/dstack-sdk';
+import { decode } from '@msgpack/msgpack';
 import crypto from 'crypto';
 
 const client = new DstackClient();
 
-// Check if service is reachable (500ms timeout, never throws)
-const isReachable = await client.isReachable();
-if (!isReachable) {
-  console.log('dstack service is not available');
-  return;
-}
+// Check that the agent serves the v1 API (an older agent answers with HTTP 404)
+console.log((await client.version()).version);
 
 // Get the information of the Base Image.
-await client.info();
+const info = await client.info();
+console.log(Buffer.from(info.app_id).toString('hex'));
 
-// Get a deterministic key with path
-const keyResult = await client.getKey('my-app/encryption/v1');
+// Get a deterministic key from a domain and an algorithm
+const keyResult = await client.getKey('my-app/encryption/v1', 'secp256k1');
 console.log(keyResult.key); // Uint8Array(32) - already a Uint8Array
 console.log(keyResult.signature_chain); // Signature chain
 
-// Generate TDX quote (manually hash data if > 64 bytes)
+// Request an attestation (report data is 1 to 64 bytes, hash longer data first)
 const data = 'some-data';
 const hash = crypto.createHash('sha256').update(data).digest();
-const quoteResult = await client.getQuote(hash.slice(0, 32));
-console.log(quoteResult.quote); // TDX quote in hex format
-console.log(quoteResult.event_log); // Event log
-const rtmrs = quoteResult.replayRtmrs(); // Replay RTMRs
+const { attestation } = await client.attest(hash);
+
+// The attestation holds the TDX quote and the event log
+const doc = decode(attestation);
+const quote = Buffer.from(doc.platform.data.quote); // TDX quote
+console.log(quote.toString('hex'));
+console.log(doc.platform.data.event_log); // Event log
 ```
+
+The report data must be bytes, not a string. `@msgpack/msgpack` is a separate package, installed with `npm install @msgpack/msgpack`.
 
 ### Python
 
@@ -153,6 +158,7 @@ pip install dstack-sdk
 ```python
 from dstack_sdk import DstackClient
 import hashlib
+import msgpack
 
 # Synchronous client
 client = DstackClient()
@@ -162,24 +168,27 @@ http_client = DstackClient('http://localhost:8000')
 
 # Get the information of the Base Image.
 info = client.info()
-print(info.app_id)  # Application ID
-print(info.tcb_info.mrtd)  # Access TCB info directly
-print(info.tcb_info.event_log[0].event)  # Access event log entries
+print(info.app_id.hex())  # Application ID (bytes)
+print(info.app_compose)  # The deployed app-compose
 
-# Get a deterministic key with path
-key_result = client.get_key('my-app/encryption/v1')
-print(key_result.key)  # Hex string
+# Get a deterministic key from a domain and an algorithm
+key_result = client.get_key('my-app/encryption/v1', 'secp256k1')
+print(key_result.key.hex())  # 32 bytes
 print(key_result.signature_chain)  # Signature chain
-key_bytes = key_result.decode_key()  # Decode to bytes (32 bytes)
 
-# Generate TDX quote (manually hash data if > 64 bytes)
+# Request an attestation (report data is 1 to 64 bytes, hash longer data first)
 data = b'some-data'
 hash_value = hashlib.sha256(data).digest()
-quote_result = client.get_quote(hash_value[:32])
-print(quote_result.quote)  # TDX quote in hex format
-print(quote_result.event_log)  # Event log
-rtmrs = quote_result.replay_rtmrs()  # Replay RTMRs
+result = client.attest(hash_value)
+
+# The attestation holds the TDX quote and the event log
+doc = msgpack.unpackb(result.attestation)
+quote = bytes(doc['platform']['data']['quote'])  # TDX quote
+print(quote.hex())
+print(doc['platform']['data']['event_log'])  # Event log
 ```
+
+The report data must be bytes, not a string. `msgpack` is a separate package, installed with `pip install msgpack`.
 
 ### Golang
 
@@ -188,7 +197,7 @@ Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/m
 #### Installation
 
 ```bash
-go get github.com/Dstack-TEE/dstack/sdk/go
+go get github.com/Dstack-TEE/dstack/sdk/go/dstack
 ```
 
 #### Basic Usage
@@ -198,8 +207,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
-	"log/slog"
 
 	"github.com/Dstack-TEE/dstack/sdk/go/dstack"
 )
@@ -207,44 +217,35 @@ import (
 func main() {
 	client := dstack.NewDstackClient(
 		// dstack.WithEndpoint("http://localhost"),
-		// dstack.WithLogger(slog.Default()),
 	)
+	ctx := context.Background()
 
 	// Get information about the dstack client instance
-	info, err := client.Info(context.Background())
+	info, err := client.Info(ctx)
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println(info.AppID)  // Application ID
-	fmt.Println(info.TcbInfo.Mrtd)  // Access TCB info directly
-	fmt.Println(info.TcbInfo.EventLog[0].Event)  // Access event log entries
+	fmt.Printf("App ID: %x\n", info.AppID) // Application ID
+	fmt.Println("App name:", info.AppName)
 
-	path := "/test"
-	purpose := "test" // or leave empty
-
-	// Derive a key with optional path and purpose
-	deriveKeyResp, err := client.GetKey(context.Background(), path, purpose)
+	// Derive a key from a domain and an algorithm
+	deriveKeyResp, err := client.GetKey(ctx, "/test", "secp256k1")
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println(deriveKeyResp.Key)
+	fmt.Println(hex.EncodeToString(deriveKeyResp.Key))
 
-	// Generate TDX quote
-	tdxQuoteResp, err := client.GetQuote(context.Background(), []byte("test"))
+	// Request an attestation (report data is 1 to 64 bytes, hash longer data first)
+	digest := sha256.Sum256([]byte("test"))
+	attestation, err := client.Attest(ctx, digest[:], false)
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println(tdxQuoteResp.Quote)  // 0x0000000000000000000 ...
-
-	rtmrs, err := tdxQuoteResp.ReplayRTMRs()
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println(rtmrs)  // map[0:00000000000000000 ...
+	// The attestation holds the TDX quote and the event log
+	fmt.Println(hex.EncodeToString(attestation.Attestation))
 }
 ```
 
@@ -256,13 +257,13 @@ Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/m
 
 ```toml
 [dependencies]
-dstack-rust = { git = "https://github.com/Dstack-TEE/dstack.git", package = "dstack-rust" }
+dstack-sdk = { git = "https://github.com/Dstack-TEE/dstack.git" }
 ```
 
 #### Basic Usage
 
 ```rust
-use dstack_sdk::DstackClient;
+use dstack_sdk::{dstack_client_v1::GetKeyConfig, DstackClient};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -270,21 +271,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get system info
     let info = client.info().await?;
-    println!("Instance ID: {}", info.instance_id);
+    println!("App name: {}", info.app_name);
 
-    // Derive a key
-    let key_resp = client.get_key(Some("my-app".to_string()), None).await?;
-    println!("Key: {}", key_resp.key);
-    println!("Signature Chain: {:?}", key_resp.signature_chain);
+    // Derive a key from a domain and an algorithm
+    let config = GetKeyConfig::builder()
+        .domain("my-app")
+        .algorithm("secp256k1")
+        .build();
+    let key_resp = client.get_key(config).await?;
+    println!("Public key bytes: {}", key_resp.public_key.len());
+    println!("Signature chain links: {}", key_resp.signature_chain.len());
 
-    // Generate TDX quote
-    let quote_resp = client.get_quote(b"test-data".to_vec()).await?;
-    println!("Quote: {}", quote_resp.quote);
-    let rtmrs = quote_resp.replay_rtmrs()?;
-    println!("Replayed RTMRs: {:?}", rtmrs);
-
-    // Emit an event
-    client.emit_event("BootComplete".to_string(), b"payload-data".to_vec()).await?;
+    // Request an attestation (report data is 1 to 64 bytes, hash longer data first)
+    let result = client.attest(b"test-data".to_vec(), false).await?;
+    println!("Attestation bytes: {}", result.attestation.len());
 
     Ok(())
 }

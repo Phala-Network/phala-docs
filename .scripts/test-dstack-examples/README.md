@@ -1,11 +1,11 @@
-# Dstack v0.5 API Tests
+# dstack SDK 0.6 API Tests
 
-This directory contains test scripts to validate the dstack v0.5 SDK examples in our documentation.
+This directory contains test scripts to validate the dstack SDK 0.6 examples in our documentation. They call the guest agent API v1 (`/v1/...`), which needs dstack OS 0.6.0 or newer on the CVM that runs the proxy.
 
 ## Architecture
 
 1. **Nginx Proxy** (`docker-compose.yml`) - Deploys to Phala Cloud to expose `/var/run/dstack.sock` as HTTP
-2. **Test Scripts** - Run locally to verify all v0.5 API patterns work correctly
+2. **Test Scripts** - Run locally to verify all v1 API patterns work correctly
 
 ## Step 1: Deploy the Proxy to Phala Cloud
 
@@ -68,22 +68,24 @@ python test-py.py
 
 ### Curl (`test-curl.sh`)
 
-- ✅ `GetKey` - Derive deterministic 32-byte key
-- ✅ `GetQuote` - Generate TDX quote with report data
+- ✅ `/v1/GetKey` - Derive deterministic 32-byte key (needs `domain` and `algorithm`)
+- ✅ `/v1/Attest` - Generate an attestation with report data
 - ✅ Deterministic key derivation
 
 ### JavaScript (`test-js.mjs`)
 
-- ✅ `info()` - Get TEE information (app_id, tcb_info)
+- ✅ `info()` - Get TEE information (app_id, compose_hash)
 - ✅ `getKey()` - Derive deterministic 32-byte key
-- ✅ `getQuote()` - Generate TDX quote with manual SHA256 hashing
+- ✅ `attest()` - Generate an attestation, decode it, and check the quote, the event log and the report data
+- ✅ `attest()` - Generate an attestation over a SHA256 hash
 - ✅ Deterministic key derivation
 
 ### Python (`test-py.py`)
 
-- ✅ `info()` - Get TEE information (app_id, tcb_info)
+- ✅ `info()` - Get TEE information (app_id, compose_hash)
 - ✅ `get_key()` - Derive deterministic 32-byte key
-- ✅ `get_quote()` - Generate TDX quote with manual SHA256 hashing
+- ✅ `attest()` - Generate an attestation, decode it, and check the quote, the event log and the report data
+- ✅ `attest()` - Generate an attestation over a SHA256 hash
 - ✅ Deterministic key derivation
 
 ## Expected Output
@@ -94,7 +96,7 @@ python test-py.py
 🔗 Testing: https://abc123-80.dstack-prod7.phala.network
 
 ✅ GetKey
-✅ GetQuote
+✅ Attest
 ✅ GetKey - deterministic
 
 📊 3 passed, 0 failed
@@ -107,10 +109,11 @@ python test-py.py
 
 ✅ info()
 ✅ getKey()
-✅ getQuote()
+✅ attest() - quote, event log and report data
+✅ attest() - hashed data
 ✅ getKey() - deterministic
 
-📊 4 passed, 0 failed
+📊 5 passed, 0 failed
 ```
 
 ## Troubleshooting
@@ -129,15 +132,16 @@ python test-py.py
 
 **Error: Missing signature_chain**
 
-- This indicates the API response structure doesn't match v0.5
-- Check if the SDK version is correct: `@phala/dstack-sdk@latest`
+- This indicates the API response structure doesn't match v1
+- Check that the SDK is version 0.6 or newer: `@phala/dstack-sdk@latest`
+- A 404 on `/v1/...` means the CVM runs dstack OS 0.5.x. Use OS 0.6.0 or newer
 
 ## Files
 
 - `docker-compose.yml` - Single-file nginx proxy (deploy this to Phala Cloud)
 - `test-js.mjs` - JavaScript test suite
 - `test-py.py` - Python test suite
-- `package.json` - JavaScript dependencies
+- `package.json` - JavaScript dependencies (run `npm install` to refresh `package-lock.json`, which still pins SDK 0.5.7)
 - `requirements.txt` - Python dependencies
 
 ## Cleanup

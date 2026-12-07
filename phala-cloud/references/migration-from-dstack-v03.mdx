@@ -167,6 +167,10 @@ hash_value = hashlib.sha256(large_data).digest()
 quote = client.get_quote(hash_value[:32])
 ```
 
+<Note>
+This guide covers the move from v0.3 to v0.5. In SDK 0.6, `getQuote()` and `get_quote()` live only on the older `DstackClientV0` client, and `DstackClient` uses `attest()` instead. For new code on dstack OS 0.6.0 or newer, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation).
+</Note>
+
 ## New Features in v0.5.x
 
 ### Event Emission (Advanced)
