@@ -7,6 +7,10 @@ The Observability tab of a CVM instance shows how much CPU, memory, disk, networ
 
 To open it, go to your app in the [Phala Cloud dashboard](https://cloud.phala.com), open the CVM instance, and select **Observability**.
 
+<Frame caption="The Observability tab of a CVM with two GPUs">
+  <img src="/images/cloud-observability-tab.png" alt="Observability tab with Refresh and Range controls, a row of current values, and charts for CPU, Memory, Network, GPU utilization, GPU memory and GPU PCIe link" />
+</Frame>
+
 ## What is on the tab?
 
 At the top, a **Refresh** control sets how often the tab asks for new data: Off, 10s, 30s, or 1m. It is set to 10s by default. A dot pulses when a refresh starts, and an "Updated" time shows when the last update arrived. Refreshing pauses while the browser tab is in the background. An **About these metrics** link next to it opens this page.
@@ -31,7 +35,7 @@ Sizes use 1024-based units, so 1 GB on this tab is 1,024 MB.
 
 ### How is CPU calculated?
 
-CPU is the share of your allocated vCPUs that are busy. 100% means every allocated vCPU is fully busy. The current value shows how many vCPUs are in use, which is that percentage multiplied by your vCPU count. A second line reads like "50% of 4 vCPUs", so 50% of 4 vCPUs is 2 vCPUs in use. If Phala Cloud does not know your vCPU count, the current value shows only the percentage.
+CPU is the share of your allocated vCPUs that are busy. 100% means every allocated vCPU is fully busy. The current value shows how many vCPUs are in use: that percentage multiplied by your vCPU count. The line below it gives the percentage, for example "50% of 4 vCPUs", which is 2 vCPUs in use. If Phala Cloud does not know your vCPU count, the current value shows only the percentage.
 
 If you are close to 100% for long stretches, the CVM has no spare CPU. Consider [resizing it](/phala-cloud/update/resize-resource).
 
@@ -60,6 +64,10 @@ It shows how fast the connection to each GPU is, not how much data moves over it
 A slot that runs below its maximum speed or width is marked "Below maximum". The numbers are the link's capacity, so a quiet GPU still shows a full link.
 
 Under the chart is a list of the current slots. Each slot shows its full PCI address on the host. In this list, each slot also shows the same GPU number as the GPU utilization and GPU memory charts (GPU 0, GPU 1, and so on) when Phala Cloud can match them. Otherwise, the list shows only the PCI address. The history lines and chart tooltips always use the PCI address.
+
+<Frame caption="GPU PCIe link chart with the slot list below it">
+  <img src="/images/cloud-observability-gpu-pcie-link.png" alt="GPU PCIe link chart at full capability, with two slots listed below as GPU 1 and GPU 0, each next to its PCI address and link speed and width" />
+</Frame>
 
 ### How are GPU memory and GPU utilization calculated?
 
