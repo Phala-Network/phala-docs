@@ -45,44 +45,52 @@ Select **Check again** on a row to check its DNS again. The domain name is a lin
 
 Select the red **DNS records need attention** pill. A dialog lists the records for that domain, with a **Cloudflare** tab and an **Other DNS providers** tab.
 
-There are exactly two records:
+Add the TXT record first. Then select **Check again**. The CNAME comes next, after that check passes.
 
 | Type | Name | Value |
 | --- | --- | --- |
-| CNAME | `<your domain>` | `gateway.<gateway base domain>` |
 | TXT | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
+| CNAME | `<your domain>` | `gateway.<gateway base domain>` |
 
-The CNAME sends visitors to the dstack gateway. The TXT record tells the gateway which app and port the domain belongs to. The dialog fills in the real values and has a copy button for each one.
+The TXT record tells the gateway which app and port the domain belongs to. The CNAME sends visitors to the dstack gateway. Add them in that order. If visitors reach the domain before the TXT record exists, some networks cache the failed lookup. That cache lasts up to the zone's negative-cache time, often 30 to 60 minutes. HTTPS can fail until the cache expires.
+
+The dialog fills in the real values and has a copy button for each one. Some apps do not need the TXT record. In that case the dialog only shows the CNAME.
+
+<Note>
+The screenshots below still list the CNAME above the TXT record. The live dialog lists TXT first, then CNAME.
+</Note>
 
 <Tabs>
   <Tab title="Cloudflare">
     <Frame caption="DNS records dialog, Cloudflare tab">
-      <img src="/images/custom-domain-dns-cloudflare.png" alt="DNS records dialog for api.example.com on the Cloudflare tab, listing a CNAME and a TXT record with an Open Cloudflare DNS button" />
+      <img src="/images/custom-domain-dns-cloudflare.png" alt="DNS records dialog for api.example.com on the Cloudflare tab. The screenshot is outdated: it lists CNAME above TXT. The live dialog lists TXT first." />
     </Frame>
 
     1. Select **Open Cloudflare DNS**.
-    2. Select **Add record** for each row. Copy the type, name and value from the dialog. You can paste the full name, because Cloudflare removes your domain from the end.
-    3. For the CNAME record, turn the proxy off so **Proxy status** reads **DNS only**.
-    4. Select **Save**, go back to the dashboard and select **Check again**.
+    2. Add the TXT record. Copy the type, name and value from the dialog. You can paste the full name, because Cloudflare removes your domain from the end.
+    3. Select **Save**, go back to the dashboard and select **Check again**.
+    4. When the dialog shows the CNAME, add it. Turn the proxy off so **Proxy status** reads **DNS only**.
+    5. Select **Save**, then **Check again**.
 
     The proxy must be off because your app serves its own HTTPS certificate. Visitors have to reach the app directly, not through Cloudflare.
 
-    If you plan to use **Set up HTTPS** in the next section, you can skip this. It creates these records in Cloudflare for you.
+    If you plan to use **Set up HTTPS** in the next section, you can skip this. It creates these records in Cloudflare for you. Still add the TXT record first if the dialog asks for it.
   </Tab>
 
   <Tab title="Other DNS providers">
     <Frame caption="DNS records dialog, Other DNS providers tab">
-      <img src="/images/custom-domain-dns-other.png" alt="DNS records dialog for api.example.com on the Other DNS providers tab, listing a CNAME and a TXT record" />
+      <img src="/images/custom-domain-dns-other.png" alt="DNS records dialog for api.example.com on the Other DNS providers tab. The screenshot is outdated: it lists CNAME above TXT. The live dialog lists TXT first." />
     </Frame>
 
     1. Sign in where your domain's DNS is hosted. This is often the company you bought the domain from.
-    2. Add a record for each row. If your provider adds your domain to the end of the name, paste the name without it.
-    3. If your provider offers a proxy or CDN for the CNAME record, turn it off.
-    4. Save, go back to the dashboard and select **Check again**.
+    2. Add the TXT record. If your provider adds your domain to the end of the name, paste the name without it.
+    3. Save, go back to the dashboard and select **Check again**.
+    4. When the dialog shows the CNAME, add it. If your provider offers a proxy or CDN for the CNAME, turn it off.
+    5. Save, then **Check again**.
   </Tab>
 </Tabs>
 
-DNS checks are fastest when the records exist before you add the domain or select **Check again**. DNS changes can take a few minutes to show up. Wait, then select **Check again**.
+DNS changes can take a few minutes to show up. Wait, then select **Check again**.
 
 ## Set up HTTPS
 
