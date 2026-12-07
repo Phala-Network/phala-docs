@@ -24,7 +24,7 @@ This code runs on the **verifier side** (end users or auditors checking your CVM
 
 ### Prerequisites
 
-Your application must expose attestation endpoints. See [Get Attestation](/phala-cloud/attestation/get-attestation) for how to set this up inside your CVM.
+Your application must expose attestation endpoints. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for how to set this up inside your CVM.
 
 Fetch the attestation and the app config from your CVM. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote, the runtime events and the report data:
 

@@ -13,7 +13,7 @@ Every CVM attestation verification follows three steps: get an attestation from 
 
 ## Step 1: Get the attestation
 
-Your CVM must expose attestation endpoints. If you haven't set this up yet, see [Get Attestation](/phala-cloud/attestation/get-attestation) for the dstack SDK setup.
+Your CVM must expose attestation endpoints. If you haven't set this up yet, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for the dstack SDK setup.
 
 Fetch the attestation with a fresh challenge nonce to prevent replay attacks. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote and the runtime events. Your route must take the nonce from the `reportData` query parameter and pass it to `attest()` as bytes.
 
