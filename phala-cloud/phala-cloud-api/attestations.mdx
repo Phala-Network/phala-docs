@@ -131,7 +131,7 @@ print(f"Checksum: {result['checksum']}")
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `success` | boolean | The request was processed. Read `verified` for the verdict |
+| `success` | boolean | Same as `verified`; mirrors the cryptographic and TCB verification verdict (kept for clients that read `success`) |
 | `verified` | boolean | `true` only when the quote passes full DCAP verification and its TCB status is `UpToDate` |
 | `verified_at` | string | ISO 8601 timestamp when `verified` was computed |
 | `proof_of_cloud` | boolean | The quote comes from a known cloud TEE platform. Reported only for verified quotes |
@@ -153,7 +153,7 @@ print(f"Checksum: {result['checksum']}")
 | 422 | Invalid quote | Wrong file type, corrupted data, missing certificates |
 | 500 | Server error | Service unavailable, Intel PCS issues |
 
-A quote that parses but fails signature or TCB checks is not an error: the response is `200` with `verified: false`.
+A quote that parses but fails signature or TCB checks is not an error: the response is `200` with `success: false` and `verified: false`.
 
 ---
 
