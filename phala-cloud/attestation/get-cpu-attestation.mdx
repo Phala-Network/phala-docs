@@ -1,0 +1,311 @@
+---
+description: Get a CPU attestation from your CVM on Phala Cloud. Read it in the dashboard, or request it from your code with the dstack SDK.
+title: Get CPU Attestation
+---
+
+An attestation is a signed report from the CPU that shows your CVM runs in genuine TEE hardware. You can read the default one in the dashboard. To attach your own data, such as a nonce, request a new one from your code with the dstack SDK.
+
+This page covers the CPU report. For the GPU report, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
+
+## How do I see an attestation in the dashboard?
+
+Open your app, then go to **Attestations** and **Verify** in the left sidebar. The **Instances running now** tab lists every running instance. For each one, it shows:
+
+- Where it runs (node and TCB status).
+- Instance ID, OS image hash, compose hash and key provider.
+- The measurements: MRTD, RTMR0 to RTMR3 and MR_CONFIG_ID.
+- Device ID.
+- The quote, with download links for `quote.bin` and `event_log.json`.
+
+<Frame caption="The Instances running now tab on the Verify page">
+  <img src="/images/cloud-attestation-page.png" alt="The Instances running now tab of the Verify page, listing each running instance with its OS image hash, compose hash, MRTD, RTMR0 to RTMR3, quote, and download links for quote.bin and event_log.json" />
+</Frame>
+
+The dashboard does not show the GPU report. To get it, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
+
+## How do I request an attestation from my code?
+
+Your app talks to the dstack guest agent over a Unix socket. Mount the socket into your container:
+
+```yaml
+version: '3'
+services:
+  app:
+    image: your-app-image
+    ports:
+      - 8080:8080
+    volumes:
+      # Mount dstack socket for TEE operations
+      - /var/run/dstack.sock:/var/run/dstack.sock
+```
+
+Then install the SDK for your language:
+
+- **JavaScript/TypeScript:** [@phala/dstack-sdk](https://www.npmjs.com/package/@phala/dstack-sdk)
+- **Python:** [dstack-sdk](https://pypi.org/project/dstack-sdk/)
+- **Go:** [github.com/Dstack-TEE/dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/go)
+
+The SDK connects to `/var/run/dstack.sock` on its own. SDK 0.6 and the guest agent API it uses (v1) need dstack OS 0.6.0 or newer. An older OS answers with a 404. If your CVM runs an older OS, see [What if my CVM runs dstack OS 0.5.x?](#what-if-my-cvm-runs-dstack-os-05x).
+
+`attest()` takes your report data and returns the attestation:
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClient } from '@phala/dstack-sdk';
+import crypto from 'crypto';
+
+const client = new DstackClient();
+
+const nonce = crypto.randomBytes(32);
+const { attestation } = await client.attest(nonce);
+// attestation is a Uint8Array
+```
+
+```python Python
+import secrets
+from dstack_sdk import DstackClient
+
+client = DstackClient()
+
+nonce = secrets.token_bytes(32)
+result = client.attest(nonce)
+# result.attestation is bytes
+```
+</CodeGroup>
+
+The report data must be bytes, not a string. It must be 1 to 64 bytes long. An empty value fails.
+
+## How do I get the quote and event log out of an attestation?
+
+The attestation already holds the TDX quote and the event log. Version 0.6 of the SDK has no `getQuote()`, because `attest()` replaces it.
+
+The attestation is a MessagePack map. The quote and the event log are in `platform.data`, and your report data is in `stack.data.report_data`. Decode the map with any MessagePack library:
+
+<CodeGroup>
+```javascript TypeScript
+import { decode } from '@msgpack/msgpack';
+
+const doc = decode(attestation) as {
+  platform: { kind: string; data: { quote: number[]; event_log: unknown[] } };
+};
+const quote = Buffer.from(doc.platform.data.quote);
+const eventLog = doc.platform.data.event_log;
+```
+
+```python Python
+import msgpack
+
+doc = msgpack.unpackb(result.attestation)
+quote = bytes(doc["platform"]["data"]["quote"])
+event_log = doc["platform"]["data"]["event_log"]
+```
+</CodeGroup>
+
+The quote comes out of the map as a list of byte values, so the code turns it into bytes. On Phala Cloud, `platform.kind` is `tdx`. You do not have to decode the attestation to verify it. A verifier such as `dstack-verifier` takes the attestation as is, in hex.
+
+## How do I attach my own data (reportData)?
+
+The quote has a 64-byte `reportData` field. Whatever you pass to `attest()` is signed into it. This proves the quote was made for your request, so an old quote cannot be replayed.
+
+The SDK throws an error above 64 bytes. It does not hash for you. Use one of two patterns:
+
+1. **64 bytes or less:** Pass the data as is. A 32-byte nonce is a common choice.
+2. **More than 64 bytes:** Hash the data with SHA-256 first. The hash is 32 bytes.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClient } from '@phala/dstack-sdk';
+import crypto from 'crypto';
+
+const client = new DstackClient();
+
+// Pattern 1: short data, passed as is
+const nonce = crypto.randomBytes(32);
+const first = await client.attest(nonce);
+
+// Pattern 2: long data, hashed first
+const userData = JSON.stringify({
+  version: '1.0.0',
+  timestamp: Date.now(),
+  user_id: 'alice',
+  public_key: '0x1234...'
+});
+const hash = crypto.createHash('sha256').update(userData).digest();
+const second = await client.attest(hash);
+```
+
+```python Python
+import json
+import time
+import hashlib
+import secrets
+from dstack_sdk import DstackClient
+
+client = DstackClient()
+
+# Pattern 1: short data, passed as is
+nonce = secrets.token_bytes(32)
+first = client.attest(nonce)
+
+# Pattern 2: long data, hashed first
+user_data = json.dumps({
+    "version": "1.0.0",
+    "timestamp": time.time(),
+    "user_id": "alice",
+    "public_key": "0x1234..."
+})
+data_hash = hashlib.sha256(user_data.encode()).digest()
+second = client.attest(data_hash)
+```
+</CodeGroup>
+
+If you do not need custom data, pass any non-empty bytes, for example one zero byte.
+
+## How do I expose attestation through my API?
+
+Serve the attestation from your app so outside verifiers can check your CVM. The `/attestation` route gives the attestation in hex for hardware verification. The `/info` route gives the app compose for code verification:
+
+<CodeGroup>
+```javascript TypeScript
+import express from 'express';
+import { DstackClient } from '@phala/dstack-sdk';
+
+const app = express();
+const client = new DstackClient();
+
+// The caller sends a hex nonce, for example /attestation?reportData=<64 hex chars>
+app.get('/attestation', async (req, res) => {
+  const nonce = Buffer.from(String(req.query.reportData ?? ''), 'hex');
+  if (nonce.length < 1 || nonce.length > 64) {
+    return res.status(400).json({ error: 'reportData must be 1 to 64 bytes in hex' });
+  }
+  const { attestation } = await client.attest(nonce);
+  res.json({
+    attestation: Buffer.from(attestation).toString('hex'),
+    report_data: nonce.toString('hex'),
+  });
+});
+
+app.get('/info', async (req, res) => {
+  const info = await client.info();
+  res.json({
+    app_compose: info.app_compose,
+    compose_hash: Buffer.from(info.compose_hash).toString('hex'),
+  });
+});
+
+app.listen(8080);
+```
+
+```python Python
+from flask import Flask, jsonify, request
+from dstack_sdk import DstackClient
+
+app = Flask(__name__)
+client = DstackClient()
+
+# The caller sends a hex nonce, for example /attestation?reportData=<64 hex chars>
+@app.route('/attestation')
+def get_attestation():
+    try:
+        nonce = bytes.fromhex(request.args.get('reportData', ''))
+    except ValueError:
+        nonce = b''
+    if not 1 <= len(nonce) <= 64:
+        return jsonify({'error': 'reportData must be 1 to 64 bytes in hex'}), 400
+    result = client.attest(nonce)
+    return jsonify({
+        'attestation': result.attestation.hex(),
+        'report_data': nonce.hex(),
+    })
+
+@app.route('/info')
+def get_info():
+    info = client.info()
+    return jsonify({
+        'app_compose': info.app_compose,
+        'compose_hash': info.compose_hash.hex(),
+    })
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=8080)
+```
+</CodeGroup>
+
+The caller picks the nonce and checks that it comes back inside the attestation. That proves the attestation is fresh. See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for how verifiers use these routes.
+
+## What if my CVM runs dstack OS 0.5.x?
+
+SDK 0.6 cannot talk to dstack OS 0.5.x. You have two choices:
+
+- **Upgrade the OS** to 0.6.0 or newer, then use `attest()` as shown above.
+- **Stay on the old API.** Pin the SDK to a 0.5 release, or import the old client by name. It still has `getQuote()` and `get_quote()`.
+
+<CodeGroup>
+```javascript TypeScript
+import { DstackClientV0 } from '@phala/dstack-sdk';
+
+const client = new DstackClientV0();
+const quote = await client.getQuote(nonce);
+console.log(quote.quote, quote.event_log);
+```
+
+```python Python
+from dstack_sdk import DstackClientV0
+
+client = DstackClientV0()
+quote = client.get_quote(nonce)
+print(quote.quote, quote.event_log)
+```
+</CodeGroup>
+
+`DstackClientV0` is frozen and gets no new features. It also derives different keys than the new client for the same name, so do not switch an app that already uses keys from it.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card
+    icon="microchip"
+    href="/phala-cloud/attestation/get-gpu-attestation"
+    title="Get GPU Attestation"
+    arrow="true"
+  >
+    Get the GPU report of a GPU CVM
+  </Card>
+
+  <Card
+    icon="code"
+    href="/phala-cloud/attestation/verify-your-application"
+    title="Verify Your Application"
+    arrow="true"
+  >
+    Prove your exact code is running
+  </Card>
+
+  <Card
+    icon="server"
+    href="/phala-cloud/attestation/verify-the-platform"
+    title="Verify the Platform"
+    arrow="true"
+  >
+    Verify OS, KMS, and infrastructure
+  </Card>
+
+  <Card
+    icon="book"
+    href="/phala-cloud/attestation/attestation-fields"
+    title="Field Reference"
+    arrow="true"
+  >
+    Understand what each field in the quote means
+  </Card>
+
+  <Card
+    icon="list-check"
+    href="/phala-cloud/attestation/chain-of-trust"
+    title="Complete Security Checklist"
+    arrow="true"
+  >
+    Complete verification with no trust assumptions
+  </Card>
+</CardGroup>

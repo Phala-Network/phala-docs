@@ -9,26 +9,16 @@ Remote Attestation (RA) lets a remote verifier confirm that an application runs 
 
 ### How to Get the Attestation Report
 
-Navigate to **Attestations** in your CVM's sidebar to view the full Remote Attestation report.
+Open your app, then go to **Attestations** and **Verify** in the left sidebar. The **Instances running now** tab shows each running instance with its measurements, its quote, and download links for `quote.bin` and `event_log.json`.
 
-<Frame caption="Attestation Report">
-    <img src="/images/getting-started/attestation-01.png" alt="Phala Cloud attestation page showing TEE proof and remote attestation report" />
+<Frame caption="The Instances running now tab on the Verify page">
+    <img src="/images/cloud-attestation-page.png" alt="The Instances running now tab of the Verify page, listing each running instance with its OS image hash, compose hash, MRTD, RTMR0 to RTMR3, quote, and download links for quote.bin and event_log.json" />
 </Frame>
 
 ## How to Verify Attestation
 
-Scroll down to the **Certificate Chain** section and click the **Check Attestation** button next to **App Cert**.
+Select the **Quote** row, then **Open in proof.t16z.com**. The [TEE Attestation Explorer](https://proof.t16z.com/) checks the quote. To check it on your own machine, download `quote.bin` and run `dcap-qvl verify quote.bin` with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl). You can share the quote with anyone as proof that your application is running inside a genuine TEE.
 
-<Frame caption="Check Attestation">
-    <img src="/images/getting-started/attestation-02.png" alt="Certificate chain section with Check Attestation button highlighted for App Cert verification" />
-</Frame>
-
-This opens the [TEE Attestation Explorer](https://proof.t16z.com/) where you can verify the attestation quote. You can share this quote with anyone as proof that your application is running inside a genuine TEE.
-
-<Frame caption="Attestation Verification Report">
-    <img src="/images/getting-started/attestation-03.png" alt="TEE Attestation Explorer showing verified attestation status with detailed verification report" />
-</Frame>
-
-You can also request customized Remote Attestation reports programmatically via API: [Generate Remote Attestation](/phala-cloud/attestation/get-attestation).
+You can also request customized Remote Attestation reports programmatically via API: [Generate Remote Attestation](/phala-cloud/attestation/get-cpu-attestation). For GPU CVMs, see [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation).
 
 For more details, see [how dstack attestation works](https://github.com/Dstack-TEE/dstack/blob/next/docs/attestation-tdx.md).

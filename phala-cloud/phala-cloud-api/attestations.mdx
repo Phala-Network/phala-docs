@@ -545,17 +545,22 @@ echo "Verification report: https://proof.t16z.com/reports/$checksum"
 **Hex Data from dstack SDK:**
 ```javascript
 import crypto from 'crypto';
+import { decode } from '@msgpack/msgpack';
+import { DstackClient } from '@phala/dstack-sdk';
 
 // 1. Generate and upload quote
 const client = new DstackClient(endpoint);
-// Manually hash data if > 64 bytes
+// Report data is 1 to 64 bytes. Hash longer data first.
 const data = 'challenge';
 const hash = crypto.createHash('sha256').update(data).digest();
-const quoteResult = await client.getQuote(hash.slice(0, 32));
+const { attestation } = await client.attest(hash);
+// The quote sits inside the attestation, as a list of byte values
+const doc = decode(attestation);
+const quote = Buffer.from(doc.platform.data.quote);
 const response = await fetch('$API_BASE/verify', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ hex: quoteResult.quote })
+  body: JSON.stringify({ hex: quote.toString('hex') })
 });
 const { checksum, quote: result } = await response.json();
 
@@ -563,6 +568,8 @@ const { checksum, quote: result } = await response.json();
 console.log('Verified:', result.verified);
 console.log('Report:', `https://proof.t16z.com/reports/${checksum}`);
 ```
+
+The SDK 0.6 `attest()` call needs dstack OS 0.6.0 or newer. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for how to read the quote and what to do on dstack OS 0.5.x.
 
 **Hex String Conversion:**
 ```bash

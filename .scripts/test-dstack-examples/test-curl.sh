@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test dstack v0.5 curl API examples
+# Test dstack curl API examples (guest agent API v1, needs dstack OS 0.6.0+)
 # Usage: export DSTACK_ENDPOINT=https://your-endpoint && ./test-curl.sh
 
 ENDPOINT="${DSTACK_ENDPOINT:-http://localhost}"
@@ -26,14 +26,14 @@ test_api() {
 }
 
 # Test GetKey
-test_api "GetKey" "/GetKey" '{"path": "my-app/encryption/v1"}'
+test_api "GetKey" "/v1/GetKey" '{"domain": "my-app/encryption/v1", "algorithm": "secp256k1"}'
 
-# Test GetQuote
-test_api "GetQuote" "/GetQuote" '{"reportData": "0x1234deadbeef00000000000000000000000000000000000000000000000000"}'
+# Test Attest (report_data is hex, 1 to 64 bytes)
+test_api "Attest" "/v1/Attest" '{"report_data": "1234deadbeef"}'
 
 # Test deterministic keys
-key1=$(curl -sf -X POST "${ENDPOINT}/GetKey" -H 'Content-Type: application/json' -d '{"path": "test/v1"}' | jq -r .key)
-key2=$(curl -sf -X POST "${ENDPOINT}/GetKey" -H 'Content-Type: application/json' -d '{"path": "test/v1"}' | jq -r .key)
+key1=$(curl -sf -X POST "${ENDPOINT}/v1/GetKey" -H 'Content-Type: application/json' -d '{"domain": "test/v1", "algorithm": "secp256k1"}' | jq -r .key)
+key2=$(curl -sf -X POST "${ENDPOINT}/v1/GetKey" -H 'Content-Type: application/json' -d '{"domain": "test/v1", "algorithm": "secp256k1"}' | jq -r .key)
 
 if [[ "$key1" == "$key2" && -n "$key1" ]]; then
     echo "✅ GetKey - deterministic"

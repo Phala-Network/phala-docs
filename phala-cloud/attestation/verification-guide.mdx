@@ -9,17 +9,18 @@ If you're new to attestation, start with the [Quickstart](/phala-cloud/attestati
 
 ## The verification flow
 
-Every CVM attestation verification follows three steps: get a quote from your running CVM, verify the quote's hardware signature, and check that the measurements match your expected application. The entire process runs in seconds from anywhere outside the CVM.
+Every CVM attestation verification follows three steps: get an attestation from your running CVM, verify the quote's hardware signature, and check that the measurements match your expected application. The entire process runs in seconds from anywhere outside the CVM.
 
-## Step 1: Get the attestation quote
+## Step 1: Get the attestation
 
-Your CVM must expose attestation endpoints. If you haven't set this up yet, see [Get Attestation](/phala-cloud/attestation/get-attestation) for the dstack SDK setup.
+Your CVM must expose attestation endpoints. If you haven't set this up yet, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for the dstack SDK setup.
 
-Fetch the quote with a fresh challenge nonce to prevent replay attacks.
+Fetch the attestation with a fresh challenge nonce to prevent replay attacks. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote and the runtime events. Your route must take the nonce from the `reportData` query parameter and pass it to `attest()` as bytes.
 
 <CodeGroup>
 ```typescript TypeScript
 import crypto from 'crypto';
+import { decode } from '@msgpack/msgpack';
 
 const CVM_URL = 'https://your-app.example.com';
 
@@ -30,16 +31,26 @@ const nonce = crypto.randomBytes(32).toString('hex');
 const attestResponse = await fetch(`${CVM_URL}/attestation?reportData=${nonce}`);
 const attestData = await attestResponse.json();
 
+// Decode the hex attestation (MessagePack)
+const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
+  platform: { data: { quote: number[] } };
+  stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
+};
+
+// The quote is an array of integers after decoding
+const quote = Buffer.from(doc.platform.data.quote);
+
 // Fetch application info for compose verification
 const infoResponse = await fetch(`${CVM_URL}/info`);
 const appInfo = await infoResponse.json();
 
-console.log('Quote length:', attestData.quote.length);
-console.log('Event log events:', JSON.parse(attestData.event_log).length);
+console.log('Quote length:', quote.length);
+console.log('Runtime events:', doc.stack.data.runtime_events.length);
 ```
 
 ```python Python
 import secrets
+import msgpack
 import requests
 
 CVM_URL = "https://your-app.example.com"
@@ -51,11 +62,18 @@ nonce = secrets.token_hex(32)
 attest_response = requests.get(f"{CVM_URL}/attestation?reportData={nonce}")
 attest_data = attest_response.json()
 
+# Decode the hex attestation (MessagePack)
+doc = msgpack.unpackb(bytes.fromhex(attest_data["attestation"]))
+
+# The quote is a list of integers after decoding
+quote = bytes(doc["platform"]["data"]["quote"])
+
 # Fetch application info for compose verification
 info_response = requests.get(f"{CVM_URL}/info")
 app_info = info_response.json()
 
-print(f"Quote length: {len(attest_data['quote'])}")
+print(f"Quote length: {len(quote)}")
+print(f"Runtime events: {len(doc['stack']['data']['runtime_events'])}")
 ```
 
 ```go Go
@@ -85,7 +103,8 @@ func main() {
     var attestData map[string]interface{}
     json.Unmarshal(body, &attestData)
 
-    fmt.Printf("Quote length: %d\n", len(attestData["quote"].(string)))
+    // The attestation is hex-encoded MessagePack. Decode it with a MessagePack library.
+    fmt.Printf("Attestation length: %d\n", len(attestData["attestation"].(string)))
 }
 ```
 </CodeGroup>
@@ -109,7 +128,7 @@ const verifyResponse = await fetch(
   {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ hex: attestData.quote }),
+    body: JSON.stringify({ hex: quote.toString('hex') }),
   }
 );
 
@@ -126,7 +145,7 @@ console.log('TDX version:', result.quote.body.tee_tcb_svn);
 ```python Python
 verify_response = requests.post(
     "https://cloud-api.phala.com/api/v1/attestations/verify",
-    json={"hex": attest_data["quote"]}
+    json={"hex": quote.hex()}
 )
 result = verify_response.json()
 
@@ -155,6 +174,18 @@ cargo install dcap-qvl
 dcap-qvl verify --quote-hex "YOUR_QUOTE_HEX"
 ```
 
+### Option C: dstack-verifier
+
+A [dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.7/dstack/verifier/README.md) takes the hex attestation as is. You do not decode anything. Post it to `/verify`:
+
+```bash
+curl -s -X POST http://localhost:8080/verify \
+  -H "Content-Type: application/json" \
+  -d '{"attestation": "<hex attestation from /attestation>"}'
+```
+
+It checks the quote, replays the event log and checks the OS image together. Run your own copy of the verifier.
+
 You can also paste your quote into the [TEE Attestation Explorer](https://proof.t16z.com/) for an interactive visual breakdown of all quote fields.
 
 ## Step 3: Verify your application code
@@ -166,17 +197,16 @@ Hardware verification proves the TEE is genuine. Now verify that your specific a
 import { createHash } from 'crypto';
 
 // Calculate the compose hash from the app info
-const appCompose = appInfo.tcb_info.app_compose;
+const appCompose = appInfo.app_compose;
 const calculatedHash = createHash('sha256')
   .update(appCompose)
   .digest('hex');
 
-// Extract the attested hash from the RTMR3 event log
-const events = JSON.parse(attestData.event_log);
-const composeEvent = events.find(
-  (e: { event: string }) => e.event === 'compose-hash'
-);
-const attestedHash = composeEvent.event_payload;
+// Extract the attested hash from the runtime events (bytes after decoding)
+const composeEvent = doc.stack.data.runtime_events.find(
+  (e) => e.event === 'compose-hash'
+)!;
+const attestedHash = Buffer.from(composeEvent.payload).toString('hex');
 
 if (calculatedHash !== attestedHash) {
   throw new Error(
@@ -190,16 +220,15 @@ console.log('Compose hash:', calculatedHash);
 
 ```python Python
 import hashlib
-import json
 
 # Calculate the compose hash from the app info
-app_compose = app_info["tcb_info"]["app_compose"]
+app_compose = app_info["app_compose"]
 calculated_hash = hashlib.sha256(app_compose.encode()).hexdigest()
 
-# Extract the attested hash from the RTMR3 event log
-events = json.loads(attest_data["event_log"])
+# Extract the attested hash from the runtime events (bytes after decoding)
+events = doc["stack"]["data"]["runtime_events"]
 compose_event = next(e for e in events if e["event"] == "compose-hash")
-attested_hash = compose_event["event_payload"]
+attested_hash = bytes(compose_event["payload"]).hex()
 
 assert calculated_hash == attested_hash, (
     f"Compose hash mismatch: expected {calculated_hash}, got {attested_hash}"
@@ -216,8 +245,9 @@ Confirm that the quote contains your original nonce. This proves the attestation
 
 <CodeGroup>
 ```typescript TypeScript
-// The reportData field in the quote should start with your nonce
-const reportData = attestData.report_data;
+// The attested report data should start with your nonce.
+// Read it from the decoded attestation, not from the JSON field.
+const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
 if (!reportData.startsWith(nonce)) {
   throw new Error('Nonce mismatch: possible replay attack');
 }
@@ -225,7 +255,9 @@ console.log('Freshness: verified');
 ```
 
 ```python Python
-report_data = attest_data["report_data"]
+# The attested report data should start with your nonce.
+# Read it from the decoded attestation, not from the JSON field.
+report_data = bytes(doc["stack"]["data"]["report_data"]).hex()
 assert report_data.startswith(nonce), "Nonce mismatch: possible replay attack"
 print("Freshness: verified")
 ```
@@ -239,6 +271,7 @@ Here's everything combined into a single script you can drop into your project.
 ```typescript TypeScript
 import crypto from 'crypto';
 import { createHash } from 'crypto';
+import { decode } from '@msgpack/msgpack';
 
 async function verifyCVM(cvmUrl: string): Promise<boolean> {
   // 1. Generate fresh nonce
@@ -251,6 +284,11 @@ async function verifyCVM(cvmUrl: string): Promise<boolean> {
   ]);
   const attestData = await attestRes.json();
   const appInfo = await infoRes.json();
+  const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
+    platform: { data: { quote: number[] } };
+    stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
+  };
+  const quote = Buffer.from(doc.platform.data.quote);
 
   // 3. Verify hardware signature
   const verifyRes = await fetch(
@@ -258,7 +296,7 @@ async function verifyCVM(cvmUrl: string): Promise<boolean> {
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hex: attestData.quote }),
+      body: JSON.stringify({ hex: quote.toString('hex') }),
     }
   );
   const verifyResult = await verifyRes.json();
@@ -268,19 +306,19 @@ async function verifyCVM(cvmUrl: string): Promise<boolean> {
   }
 
   // 4. Verify compose hash
-  const appCompose = appInfo.tcb_info.app_compose;
+  const appCompose = appInfo.app_compose;
   const calculatedHash = createHash('sha256').update(appCompose).digest('hex');
-  const events = JSON.parse(attestData.event_log);
-  const composeEvent = events.find(
-    (e: { event: string }) => e.event === 'compose-hash'
+  const composeEvent = doc.stack.data.runtime_events.find(
+    (e) => e.event === 'compose-hash'
   );
-  if (calculatedHash !== composeEvent.event_payload) {
+  if (!composeEvent || calculatedHash !== Buffer.from(composeEvent.payload).toString('hex')) {
     console.error('Compose hash mismatch');
     return false;
   }
 
   // 5. Verify nonce freshness
-  if (!attestData.report_data.startsWith(nonce)) {
+  const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
+  if (!reportData.startsWith(nonce)) {
     console.error('Nonce mismatch');
     return false;
   }
@@ -295,8 +333,8 @@ verifyCVM('https://your-app.example.com').then(console.log);
 
 ```python Python
 import hashlib
-import json
 import secrets
+import msgpack
 import requests
 
 
@@ -309,27 +347,30 @@ def verify_cvm(cvm_url: str) -> bool:
         f"{cvm_url}/attestation?reportData={nonce}"
     ).json()
     app_info = requests.get(f"{cvm_url}/info").json()
+    doc = msgpack.unpackb(bytes.fromhex(attest_data["attestation"]))
+    quote = bytes(doc["platform"]["data"]["quote"])
 
     # 3. Verify hardware signature
     verify_result = requests.post(
         "https://cloud-api.phala.com/api/v1/attestations/verify",
-        json={"hex": attest_data["quote"]},
+        json={"hex": quote.hex()},
     ).json()
     if not verify_result["quote"]["verified"]:
         print("Hardware verification failed")
         return False
 
     # 4. Verify compose hash
-    app_compose = app_info["tcb_info"]["app_compose"]
+    app_compose = app_info["app_compose"]
     calculated_hash = hashlib.sha256(app_compose.encode()).hexdigest()
-    events = json.loads(attest_data["event_log"])
+    events = doc["stack"]["data"]["runtime_events"]
     compose_event = next(e for e in events if e["event"] == "compose-hash")
-    if calculated_hash != compose_event["event_payload"]:
+    if calculated_hash != bytes(compose_event["payload"]).hex():
         print("Compose hash mismatch")
         return False
 
     # 5. Verify nonce freshness
-    if not attest_data["report_data"].startswith(nonce):
+    report_data = bytes(doc["stack"]["data"]["report_data"]).hex()
+    if not report_data.startswith(nonce):
         print("Nonce mismatch")
         return False
 

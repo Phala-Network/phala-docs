@@ -130,20 +130,21 @@ client = DstackClient()
 
 # Get TEE environment info
 info = client.info()
-print(f"App ID: {info.app_id}")
-print(f"MRTD: {info.tcb_info.mrtd}")
+print(f"App ID: {info.app_id.hex()}")
+print(f"Compose hash: {info.compose_hash.hex()}")
 
 # Derive a deterministic key
-key_result = client.get_key("my-app/encryption/v1")
-key_bytes = key_result.decode_key()  # 32 bytes
-print(f"Derived key (hex): {key_result.key[:32]}...")
+key_result = client.get_key("my-app/encryption/v1", "secp256k1")
+print(f"Derived key length: {len(key_result.key)} bytes")
 
-# Generate a TDX attestation quote
+# Generate a TDX attestation, which carries the quote
 data = b"data-to-attest"
 hash_value = hashlib.sha256(data).digest()
-quote_result = client.get_quote(hash_value[:32])
-print(f"Quote: {quote_result.quote[:64]}...")
+result = client.attest(hash_value)
+print(f"Attestation size: {len(result.attestation)} bytes")
 ```
+
+The attestation holds the TDX quote and the event log. To read them, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation). The notebook calls the guest agent API v1, which needs dstack OS 0.6.0 or newer.
 
 Generate blockchain wallet addresses using TEE-derived keys. In a new cell, install the additional dependencies:
 
@@ -154,9 +155,10 @@ Generate blockchain wallet addresses using TEE-derived keys. In a new cell, inst
 Then in another cell:
 
 ```python
-from dstack_sdk import DstackClient, ethereum, solana
+from dstack_sdk import DstackClientV0, ethereum, solana
 
-client = DstackClient()
+# The wallet helpers take the response of the older client
+client = DstackClientV0()
 
 # Derive Ethereum account
 eth_key = client.get_key("ethereum/main")
