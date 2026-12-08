@@ -62,16 +62,18 @@ While Protected is on, the app serves an OpenAI-compatible API on your machine:
 Any tool that accepts an OpenAI-compatible endpoint can use it, for example
 <a href={site.paths.cline}>Cline</a>. The Local API is plain HTTP on loopback by default; send
 ordinary request bodies. It rejects end-to-end encryption headers because the app already owns the
-verified channel. The listener runs with the background service and requires verified protection
-for inference. Rotate the Local API token in **Settings > Local API** or with `token rotate`.
+verified channel. It also relays `POST /v1/embeddings` through the verified connection, with receipt
+checks and usage recorded as for other requests. The listener runs with the background service and
+requires verified protection for inference. Embeddings are available only to the `local-tools` token.
+Rotate the Local API token in **Settings > Local API** or with `token rotate`.
 
 ## Usage
 
-Responses stream to the agent immediately. The app fetches the signed receipt for each response
-afterwards and verifies it against the attestation. **Usage** records every request with the agent,
-model, tokens, estimated cost, and the verification result. The agent may already have received
-the response by the time a verification failure is recorded. The Overview screen shows the
-current session's totals. Usage can be filtered, exported to CSV, and cleared.
+Response bytes stream immediately. The app fetches the signed receipt for each response afterwards
+and verifies it against the attestation. **Usage** records every request with the agent, model,
+tokens, estimated cost, and the verification result. The agent may already have received the
+response by the time a verification failure is recorded. The Overview screen shows the current
+session's totals. Usage can be filtered, exported to CSV, and cleared.
 
 ## Settings
 

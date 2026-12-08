@@ -30,12 +30,23 @@ background. To check manually, select **Check for Updates** under **Settings > A
 install without administrator approval, **Stop Background Service and Quit…** also installs it
 and leaves the app closed. For the Mac App Store build, use the App Store.
 
+From 0.14.0, an app left open across an update shows **Restart required** with a **Restart App**
+button. Restart and update actions are disabled until the app is reopened.
+
 If you installed from a package repository, update with your package manager. For system updates,
 run `sudo apt update && sudo apt upgrade`, `sudo dnf upgrade`, `sudo zypper update`, or
 `sudo pacman -Syu`. When a Private AI Proxy update is available, `pap update` and
 **Settings > About** show the command for your installation. For pacman repositories,
 these prompts require Private AI Proxy 0.13.0 or later. On 0.12.2, `pap update`
 uses the verified `pacman -U` flow.
+
+From 0.14.0, an APT, DNF, or pacman upgrade restarts a running systemd user service while keeping
+the protection session and connected agents. A stopped service stays stopped. Reopen an open
+desktop app to load the new version. A background service started outside systemd keeps its old
+build until you run `pap service restart`.
+
+Switching between the desktop and CLI packages with APT or DNF stops protection and restores agent
+settings. Afterwards run `pap start` or choose **Start Protection**, then reconnect your agents.
 
 Run `pap update` for a CLI script install. It verifies the OpenPGP signature on the release's
 `SHA256SUMS` and checks the installer against that list before running it. On macOS and Linux,
