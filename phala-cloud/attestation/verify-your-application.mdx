@@ -267,15 +267,23 @@ docker inspect nginx:latest | grep -A 1 RepoDigests
 
 ### Step 3: Verify on-chain governance (optional)
 
-If your application uses on-chain governance, verify the compose-hash is whitelisted. This ensures only authorized application versions can boot:
+If your application uses on-chain governance, check that your app contract allows the compose hash. Only allowed application versions can boot. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
 
 ```bash
-# Check if compose-hash is authorized in DstackApp contract
-cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)" <COMPOSE_HASH>
-# Returns true if whitelisted, false otherwise
+# Check if compose-hash is authorized in DstackApp contract. Returns true or false.
+# Epoch-capable contract (dstack 0.6.4 or newer): read the current epoch, then check the hash at that epoch
+EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)")
+cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" $EPOCH <COMPOSE_HASH>
+
+# Legacy contract (dstack 0.6.3 or older)
+cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" <COMPOSE_HASH>
 
 # Monitor for new authorized versions
-cast logs <DstackApp_ADDRESS> --event "ComposeHashAdded(bytes32,address)"
+# Legacy contract, or epoch 0 on an epoch-capable contract
+cast logs --address <DstackApp_ADDRESS> "ComposeHashAdded(bytes32)"
+
+# Epoch-capable contract, epochs other than 0
+cast logs --address <DstackApp_ADDRESS> "EpochPolicyChanged(bytes32,bytes32,uint256,bool)"
 ```
 
 ### Step 4: Verify source code provenance

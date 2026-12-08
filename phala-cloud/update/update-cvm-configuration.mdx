@@ -163,12 +163,16 @@ Phala Cloud keeps these URLs. Later updates send them instead of the URLs Phala 
 With Onchain KMS, your app contract decides which composes may run. Any change to the compose gives it a new compose hash, and that hash must be added to the contract before the CVM can boot it. So the update takes two requests:
 
 1. Send the `PATCH` as usual. If the new hash is not on the contract yet, the API answers HTTP `465` (`ERR-01-005`). The error's `details` list carries `compose_hash`, `app_id`, `device_id` and `kms_info`.
-2. Call `addComposeHash` on your app contract with that hash.
-3. Send the `PATCH` again with an empty body and two headers: `X-Compose-Hash` with the hash and `X-Transaction-Hash` with the transaction hash. The API checks the transaction and starts the update.
+2. Allow that hash on your app contract. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
+   - On an epoch-capable contract (dstack 0.6.4 or newer), call `addComposeHashAtEpochs(current, current + 1, hash)`. Read `current` with `currentAppEpoch()`.
+   - On a legacy contract (dstack 0.6.3 or older), call `addComposeHash(hash)`.
+
+   If `device_id` is new to the app, allow it as well. See [Device Management](/phala-cloud/key-management/device-management).
+3. Send the `PATCH` again with an empty body and two headers: `X-Compose-Hash` with the hash and `X-Transaction-Hash` with the hash of the compose hash transaction from step 2. The API checks the transaction and starts the update.
 
 If the hash is already on the contract, the first request starts the update right away.
 
-When someone else signs the transaction, such as a Safe or a timelock, add the header `X-Prepare-Only: true` to the first request. The `465` answer then also carries `commit_token`, `commit_url` and `api_commit_url`. Anyone with the token can finish the update with `POST /cvms/{cvm_id}/commit-update` after the hash is on the contract. [Multisig and Governance](/phala-cloud/key-management/multisig-governance) walks through this flow.
+When someone else signs the transaction, such as a Safe or a Timelock, add the header `X-Prepare-Only: true` to the first request. The `465` answer then also carries `commit_token`, `commit_url` and `api_commit_url`. Anyone with the token can finish the update with `POST /cvms/{cvm_id}/commit-update` after the hash is on the contract. [Multisig and Governance](/phala-cloud/key-management/multisig-governance) walks through this flow.
 
 The prepared update is kept for 14 days. After that, the second request fails with `ERR-01-006` and you start again. [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) covers the CLI path and the other error codes.
 

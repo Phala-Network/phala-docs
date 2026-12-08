@@ -118,9 +118,9 @@ You can also use `app_id`, `uuid`, or `instance_id` in place of `name`. See [pha
 
 If the configuration, compose file, and environment variables match what is already deployed, the job succeeds right away. The CVM is not restarted.
 
-## What if the CVM uses on-chain KMS?
+## What if the CVM uses Onchain KMS?
 
-An update to a CVM that uses on-chain KMS must be approved on-chain before it takes effect. The job does not fail in this case. It ends with `status=pending_approval`, prints the compose hash as a warning, and sets `compose-hash` and `commit-token`. Approve the update in the dashboard. Do not treat this status as a finished deployment.
+An update to a CVM that uses Onchain KMS must be approved on chain before it takes effect. The job does not fail in this case. It ends with `status=pending_approval`, prints the compose hash as a warning, and sets `compose-hash` and `commit-token`. Approve the new compose hash under **Key Provider** → **Compose hashes** in the dashboard, or follow [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms). Do not treat this status as a finished deployment.
 
 ```yaml
       - uses: Phala-Network/phala-deploy-action@v3

@@ -1,104 +1,145 @@
 ---
 title: Understanding Onchain KMS
-description: The mental model behind Onchain KMS — which contracts exist, who signs what, and how the KMS verifies your CVM at boot time.
+description: How Onchain KMS works. Which contracts exist, who signs what, the two versions of the app contract, and how the KMS checks your CVM at boot.
 ---
 
-Onchain KMS puts a smart contract in the critical path between your CVM and the keys it needs to run. The contract decides which code is allowed, which hardware is allowed, and who can change either list. Phala Cloud can read the contract, but it cannot write to it — every authorization change originates from your wallet.
+With Onchain KMS, a smart contract stands between your CVM and its keys. The contract decides which code may run, which machines may run it, and who can change those lists. Phala Cloud can read the contract, but it cannot change it. Every change comes from your wallet.
 
-This page is the conceptual reference. Read it once before your first deploy so the rest of the Onchain KMS docs click into place. If you already have the mental model and want to ship, go straight to [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms).
+Read this page once before your first deploy. The rest of the Onchain KMS docs build on it. To ship right away, go to [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms).
 
-For the higher-level "should I use Cloud KMS or Onchain KMS?" comparison, see [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms). For the underlying protocol and threat model, see [What is KMS](/phala-cloud/key-management/key-management-protocol).
+To choose between Phala KMS and Onchain KMS, see [Phala KMS vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms). For the protocol and threat model, see [What is KMS](/phala-cloud/key-management/key-management-protocol).
 
-## Two Contracts
+## Which contracts are involved?
 
-Two contracts cooperate to authorize your CVM.
+Two contracts work together.
 
-**KmsAuth** is a shared contract that Phala operates, one per chain. There is a single KmsAuth deployment on Ethereum and a separate one on Base. It knows the identity of the KMS nodes running inside TEE, keeps a list of approved dstack OS images, and exposes a factory method that mints a new per-application contract. You interact with KmsAuth exactly once per application, when you deploy a new app.
+**DstackKms** is a shared contract that Phala runs for Onchain KMS, on Ethereum and on Base. Your app uses the one on the chain you pick. Phala KMS has its own, separate DstackKms on Ethereum. The DstackKms for Onchain KMS knows which KMS nodes are trusted, keeps the list of allowed dstack OS images, and creates a new app contract for each app. You call it once per app, when you deploy.
 
-**DstackApp** is a per-application contract that you deploy through the KmsAuth factory. Each CVM is bound to one DstackApp. It stores three things that matter for the rest of these docs:
+**DstackApp** is your app's own contract. DstackKms creates it for you, and every CVM of the app is bound to it. It stores:
 
-- `owner` — the address that can add or remove allowlisted code and devices. Initially this is the wallet that deployed the DstackApp. You can transfer it to a Safe, a timelock, or any contract.
-- `allowedComposeHashes` — the set of compose hashes that are allowed to run under this application identity. Detailed in [What the compose hash is](#what-the-compose-hash-is) below.
-- `allowedDeviceIds` — the set of TDX device identities that are allowed to host this application. Detailed in [Device Management](/phala-cloud/key-management/device-management).
+- The owner, the address that can change the lists below. At first it is the wallet that deployed the app. You can hand it to a Safe, a timelock, or any contract.
+- The compose hashes allowed to run. See [What is the compose hash?](#what-is-the-compose-hash)
+- The devices (machines) allowed to run the app. See [Device Management](/phala-cloud/key-management/device-management).
 
-The critical property is that **Phala Cloud's backend does not send any transaction on your behalf.** Deploying the DstackApp, adding a compose hash, and adding a device are all writes initiated by either the CLI (which signs with `--private-key`) or a browser wallet connected through the dashboard. The backend only reads the chain afterwards to verify that the state it expects is actually there.
+Phala Cloud never sends a transaction for you. Deploying the app contract, allowing a compose hash, and allowing a device are all signed by you, through the CLI (`--private-key`) or a browser wallet in the dashboard. Phala Cloud only reads the chain afterwards to check the result.
 
-Contract addresses for each chain are listed under the `Ethereum` and `Base` accordions in [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms#ethereum-vs-base).
+The DstackKms addresses for each chain are in [Which chain should I use for Onchain KMS?](/phala-cloud/key-management/cloud-vs-onchain-kms#which-chain-should-i-use-for-onchain-kms).
 
-## Who Writes What, and When
+## Who signs what?
 
-It helps to keep a mental table of who signs which transaction:
-
-| Operation | Contract | Who signs |
+| Action | Where | Who signs |
 | --- | --- | --- |
-| First deploy (creates DstackApp + registers first compose hash + first device) | `KmsAuth.deployAndRegisterApp` | Your wallet (CLI `--private-key` or browser wallet) |
-| Add a new compose hash (update the running code) | `DstackApp.addComposeHash` | The DstackApp owner |
-| Add a new device (allow a new node to host the CVM) | `DstackApp.addDevice` | The DstackApp owner |
-| Transfer ownership to a Safe / timelock / DAO | `DstackApp.transferOwnership` | The current DstackApp owner |
+| First deploy: create the app contract and allow the first compose hash and device | `DstackKms.deployAndRegisterApp` | Your wallet (CLI `--private-key` or browser wallet) |
+| Allow a new compose hash (update the code) | Your DstackApp | The DstackApp owner |
+| Allow a new device (let a new machine run the app) | Your DstackApp | The DstackApp owner |
+| Hand ownership to a Safe, timelock, or DAO | `DstackApp.transferOwnership`, then `acceptOwnership` (dstack 0.6.0 or newer) by the new owner | The current owner, then the new owner |
 
-Phala Cloud's backend appears nowhere in that table. It offers to compute `compose_hash` and `device_id` for you during provisioning, but neither value is a secret — both are deterministic functions of inputs you control, so you can compute and verify them yourself if you want. The backend never writes to the chain.
+The function names for the two middle rows depend on your contract version. See [Which version is my app contract?](#which-version-is-my-app-contract)
 
-## What the Compose Hash Is
+Phala Cloud does not appear in the table. It computes the compose hash and device ID for you, but neither is a secret. You can compute and check both yourself.
 
-The `compose_hash` is the SHA-256 of a canonicalized JSON document called **`app-compose.json`**, not a hash of `docker-compose.yml` by itself. `app-compose.json` is the dstack manifest for your application and includes all of the following fields — any one of which, if changed, changes the hash:
+## Which version is my app contract?
+
+There are two versions of DstackApp, and they take different calls.
+
+- An **epoch-capable contract** comes from dstack 0.6.4 or newer. It stores its allow lists per app epoch. It has no `addComposeHash`, `addDevice`, or `removeDevice`. Calling them fails. See [What is an app epoch?](#what-is-an-app-epoch)
+- A **legacy contract** comes from dstack 0.6.3 or older. It stores one plain list per kind.
+
+To check yours, ask the contract. Open it on Basescan or Etherscan, go to **Read as Proxy**, and call `supportsInterface` with `0x8c0524c4`. It returns `true` on an epoch-capable contract and `false` on a legacy one. Do not rely on `version()`, because it returns `2` on both.
+
+The CLI can tell you too. `phala allow-devices list <app_id>` prints a line such as `App epoch: 0 (epoch-aware contract)` when the contract is epoch-capable. A legacy contract prints no such line.
+
+The CLI and the dashboard check the version for you and send the right call. You only need the table below when you submit a call yourself, for example from a Safe.
+
+| Action | Legacy contract | Epoch-capable contract |
+| --- | --- | --- |
+| Allow a compose hash | `addComposeHash(hash)` | `addComposeHashAtEpochs(current, current + 1, hash)` |
+| Remove a compose hash | `removeComposeHash(hash)` | `removeComposeHashAtEpochs(0, current + 1, hash)` |
+| Allow a device | `addDevice(deviceId)` | `addDeviceAtEpochs(current, current + 1, deviceId)` |
+| Remove a device | `removeDevice(deviceId)` | `removeDeviceAtEpochs(0, current + 1, deviceId)` |
+| Allow any device | `setAllowAnyDevice(bool)` | `setAllowAnyDevice(bool)`, for every epoch |
+| Check a compose hash | `allowedComposeHashes(hash)` | `allowedComposeHashesAtEpoch(epoch, hash)` |
+| Check a device | `allowedDeviceIds(deviceId)` | `allowedDeviceIdsAtEpoch(epoch, deviceId)` |
+
+`current` is the value of `currentAppEpoch()` on your contract. Read it right before you build the call.
+
+### What is an app epoch?
+
+An app epoch is a version number for your app's keys. It starts at 0. When the owner calls `advanceAppEpoch`, the number goes up by one and the app gets new keys. This lets you rotate your app's keys without touching any other app.
+
+Each epoch has its own allow lists, and nothing carries over. A CVM asks for the current epoch's keys by default, and the KMS checks that epoch's lists. A CVM can also ask for an older epoch's keys, for example to move data to the new keys. Then the KMS checks the older epoch's lists.
+
+This explains the ranges in the table above:
+
+- To allow something, write it for the current epoch and the next one. It keeps working if the epoch moves up once. You cannot write more than one epoch ahead.
+- To remove something, remove it from every epoch, starting at 0. If you remove it from the current epoch only, it can still get older keys.
+- The plain getters, such as `allowedComposeHashes`, only show epoch 0. After the epoch moves up, use the `AtEpoch` getters.
+
+To rotate keys, first allow the compose hashes and devices you still need in the next epoch. Then call `advanceAppEpoch(current)`. CVMs that restart after that get the new keys.
+
+`setAllowAnyDevice` is the one setting that covers every epoch.
+
+## What is the compose hash?
+
+The compose hash is the SHA-256 of a JSON document called `app-compose.json`. It is not a hash of `docker-compose.yml` alone. `app-compose.json` is the dstack manifest for your app. A change to any of these fields changes the hash:
 
 - `manifest_version`
 - `name`
-- `runner` — `docker-compose`, `bash`, etc.
-- `docker_compose_file` — the full compose file contents embedded as a string (for `runner: docker-compose`)
-- `bash_script` — the script contents (for `runner: bash`)
-- `pre_launch_script` — optional
+- `runner`, for example `docker-compose` or `bash`
+- `docker_compose_file`, the full compose file as a string (for `runner: docker-compose`)
+- `bash_script`, the script (for `runner: bash`)
+- `pre_launch_script`, optional
 - `kms_enabled`, `gateway_enabled`, `local_key_provider_enabled`, `key_provider`, `key_provider_id`
-- `allowed_envs` — whitelist of environment variable names your workload may read
+- `allowed_envs`, the environment variable names your app may read
 - `public_logs`, `public_sysinfo`, `public_tcbinfo`
 - `no_instance_id`, `secure_time`, `storage_fs`, `swap_size`
 
-See the [`AppCompose` definition in dstack-types](https://github.com/Dstack-TEE/dstack/blob/next/dstack/dstack-types/src/lib.rs) for the authoritative list of fields.
+The [`AppCompose` definition in dstack-types](https://github.com/Dstack-TEE/dstack/blob/next/dstack/dstack-types/src/lib.rs) has the full list.
 
-Canonicalization sorts the object keys alphabetically and serializes with a specific JSON variant so that the hash is deterministic regardless of which tool produced it. The CLI exports [`getComposeHash()`](https://github.com/Phala-Network/phala-cloud/blob/main/js/src/utils/get_compose_hash.ts) from `@phala/cloud` if you want to compute the hash in your own code and compare it against what the backend or the contract reports.
+Before hashing, the keys are sorted and the JSON is written in a fixed form, so every tool gets the same hash. To compute it in your own code, use [`getComposeHash()`](https://github.com/Phala-Network/phala-cloud/blob/main/js/src/utils/get_compose_hash.ts) from `@phala/cloud`.
 
-Two consequences worth keeping in mind:
+Two things follow:
 
-- **Any change to `app-compose.json` — not just the compose file inside it, but any field — produces a new compose hash.** Toggling `public_logs`, adding an entry to `allowed_envs`, or bumping the `runner` all change the hash. Each change requires a new on-chain `addComposeHash` call before the CVM can start.
-- **Bumping a Docker image tag inside `docker_compose_file` changes the embedded string, which changes the compose hash.** You cannot sneak a new image under an old allowlisted hash.
+- Any change to `app-compose.json` gives a new compose hash, not only changes to the compose file. Turning on `public_logs` or adding an entry to `allowed_envs` counts. Each new hash must be allowed on your app contract before the CVM can start it.
+- A new Docker image tag changes the compose file, so it changes the hash. Nobody can slip a new image in under an old hash.
 
-## What the Device ID Is
+## What is the device ID?
 
-The `device_id` is a derivation of the TDX platform identifier (PPID) for the node where the CVM is scheduled. If the scheduler places your CVM on a new node, the device ID will be different, and the DstackApp has to allowlist it before the KMS will release keys on that node. [Device Management](/phala-cloud/key-management/device-management) covers the derivation, drift, and recovery scenarios in detail. For the rest of these onchain KMS guides, you only need to know that the CLI and dashboard add the current node's device ID to the allowlist for you during the first deploy.
+The device ID comes from the hardware ID of the machine that runs the CVM. The device ID changes if your CVM moves to another machine, or after a BIOS or firmware update on the same machine. The owner must allow the new one before the KMS releases keys there. [Device Management](/phala-cloud/key-management/device-management) covers how it is derived, why it can change, and how to recover. On the first deploy, the CLI and the dashboard allow the current machine's device ID for you.
 
-## Boot-Time Verification Flow
-
-When a CVM starts and asks the KMS for keys, the sequence is:
+## What happens when a CVM boots?
 
 ```
-CVM boots inside TDX
+CVM boots inside the TEE
     |
     v
-Worker generates a TDX quote bound to the running compose hash + device ID
+The TEE produces an attestation of the compose hash and device ID
     |
     v
-KMS verifies the TDX quote against Intel's attestation roots
+The KMS checks the attestation against the hardware vendor's roots
     |
     v
-KMS reads the DstackApp contract:
-    - DstackApp.allowedComposeHashes(composeHash) == true ?
-    - DstackApp.allowedDeviceIds(deviceId) == true
-      (or DstackApp.allowAnyDevice() == true)
+The KMS asks your DstackApp, for the requested app epoch
+(the current one unless the CVM asks for an older one):
+    - Is the compose hash allowed in that epoch?
+    - Is the device allowed in that epoch, or is any device allowed?
     |
     v
 Both checks pass
     |
     v
-KMS releases derived application keys over an attested channel
+The KMS releases the app's keys over an attested channel
 ```
 
-Every gate in this flow is either a hardware attestation check or a contract read. There is no Phala-operated allowlist in the middle. If the DstackApp rejects the CVM, the CVM never sees its keys, regardless of what the Phala Cloud backend believes. That is the chain of trust Onchain KMS buys you: the policy enforcement lives in code that thousands of blockchain nodes agree on, not on a server you have to trust.
+Every step is a hardware check or a contract read. No list kept by Phala sits in between. If your DstackApp says no, the CVM gets no keys, whatever Phala Cloud believes.
 
-The implication for threat modeling is concrete. If Phala Cloud's backend were compromised and an attacker tried to push a new compose hash to your CVM without your consent, they could not do it — the KMS would check the DstackApp, see that the new hash is not in `allowedComposeHashes`, and refuse to release keys. The only way to get a new compose hash past the KMS is to convince your wallet (or your Safe, or your DAO) to sign `addComposeHash`. See [What is KMS](/phala-cloud/key-management/key-management-protocol) for the full threat model, including why "every operation involving key authorization changes must be initiated onchain" is a design principle.
+## Can Phala Cloud change my app without my approval?
 
-## Next Steps
+No. Every change to your app contract comes from its owner, and the KMS follows the contract. Suppose an attacker took over Phala Cloud and tried to push new code to your CVM. The KMS would ask your DstackApp, find the new hash missing, and refuse the keys. The only way to get a new hash past the KMS is for your wallet, Safe, or DAO to allow it. See [What is KMS](/phala-cloud/key-management/key-management-protocol) for the full threat model.
 
-- [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms) — the first-deploy walkthrough via the dashboard or the CLI, with a worked example and verification steps.
-- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) — how to roll a new compose file when the DstackApp owner is a plain wallet you control.
-- [Device Management](/phala-cloud/key-management/device-management) — PPID, device_id derivation, HA allowlist patterns, and recovering from hardware drift.
-- [Multisig and Governance](/phala-cloud/key-management/multisig-governance) — the prepare-and-commit flow when the DstackApp owner is a Safe, timelock, or DAO contract.
+## Next steps
+
+- [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms): the first deploy, from the dashboard or the CLI.
+- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms): updating the code when one wallet owns the app.
+- [Device Management](/phala-cloud/key-management/device-management): device IDs, high availability, and recovering from hardware changes.
+- [Multisig and Governance](/phala-cloud/key-management/multisig-governance): updates when a Safe, timelock, or DAO owns the app.
