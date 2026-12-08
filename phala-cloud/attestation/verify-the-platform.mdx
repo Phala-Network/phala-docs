@@ -163,6 +163,8 @@ Use dstack-verifier to extract the key provider information from RTMR3 events au
 
 For production deployments, use [trust-center](https://github.com/Phala-Network/trust-center) which automates complete KMS verification including all reference value comparisons.
 
+If your app uses Phala KMS, its allowed KMS builds, machines, and OS images are on chain too. They are in the Phala KMS DstackKms contract on Ethereum, [0x47ab4ae883632e73b3374b8d90e664412015db3a](https://etherscan.io/address/0x47ab4ae883632e73b3374b8d90e664412015db3a). The [Phala KMS reference values](https://cloud.phala.com/reference-values/kms/phala) page lists the same values for each root key epoch, each with its transaction, and the attestation of each live KMS replica. See [How can I check what Phala KMS allows?](/phala-cloud/key-management/cloud-vs-onchain-kms#how-can-i-check-what-phala-kms-allows)
+
 **Implementation details**: See [`decode_app_info` method](https://github.com/Dstack-TEE/dstack/blob/next/dstack/verifier/src/verification.rs) in verifier/src/verification.rs for key provider extraction logic.
 
 ## 4. Network Security Verification
@@ -210,20 +212,29 @@ Without governance verification, a malicious developer could update the applicat
 
 ### How It's Secured
 
-The `DstackApp` and `DstackKms` contracts define which compose hashes (application versions), OS images (system versions), and KMS instances are allowed. Code updates pushed to Phala Cloud must pass contract authorization. The new compose-hash must be whitelisted on-chain before deployment.
+The `DstackApp` and `DstackKms` contracts define which compose hashes (application versions), OS images (system versions), and KMS instances are allowed. On Onchain KMS, code updates pushed to Phala Cloud must pass contract authorization. The new compose hash must be allowed on chain before deployment. On Phala KMS, the DstackKms contract holds the OS images and KMS instances, and Phala Cloud decides which compose hashes an app may run.
 
 ### How to Verify
 
 #### Application governance
 
-Check which application versions are authorized:
+Check which application versions are authorized. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
 
 ```bash
-# Check if your app's compose-hash is whitelisted
-cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)" <COMPOSE_HASH>
+# Check if your app's compose-hash is allowed. Returns true or false.
+# Epoch-capable contract (dstack 0.6.4 or newer): read the current epoch, then check the hash at that epoch
+EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)")
+cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" $EPOCH <COMPOSE_HASH>
+
+# Legacy contract (dstack 0.6.3 or older)
+cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" <COMPOSE_HASH>
 
 # Monitor for new authorized versions
-cast logs <DstackApp_ADDRESS> --event "ComposeHashAdded(bytes32,address)"
+# Legacy contract, or epoch 0 on an epoch-capable contract
+cast logs --address <DstackApp_ADDRESS> "ComposeHashAdded(bytes32)"
+
+# Epoch-capable contract, epochs other than 0
+cast logs --address <DstackApp_ADDRESS> "EpochPolicyChanged(bytes32,bytes32,uint256,bool)"
 ```
 
 #### Platform governance
