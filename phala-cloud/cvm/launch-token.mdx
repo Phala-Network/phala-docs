@@ -17,6 +17,10 @@ The token does not change your app's keys, app ID or instance ID. It only decide
 
 The token does not hide anything from the host. Phala Cloud passes the token to the CVM through its user config, which Phala Cloud and the node operator can read. Do not treat it as a secret the host cannot see.
 
+## How is it different from a launch ticket?
+
+A launch token answers "may this CVM start my app?" The guest OS checks it at boot. A [launch ticket](/phala-cloud/key-management/launch-ticket) answers "did Phala Cloud launch the CVM that is asking for keys?" It is checked before the KMS releases keys.
+
 ## How do I create a CVM with a launch token?
 
 Add one of these fields to the create request (`POST /cvms`):

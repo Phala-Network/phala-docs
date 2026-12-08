@@ -1,0 +1,196 @@
+---
+title: Launch Ticket
+description: A dstack 0.6.5 feature that lets the KMS release keys only to CVMs Phala Cloud launched. How it works on Phala KMS and Onchain KMS, which versions support it, and what it does not cover.
+---
+
+A launch ticket is a secret that Phala Cloud gives to each CVM it launches. When the CVM asks the KMS for its keys, it shows the ticket. A request without the right ticket gets no keys, even when its attestation looks valid. Attestation proves what a CVM runs. The ticket proves that Phala Cloud launched it.
+
+Who knows the ticket:
+
+- Phala Cloud creates and stores it.
+- The node that runs your CVM keeps it and hands it to the CVM at every boot.
+- Your CVM can read it from its system config.
+- The KMS receives it with each key request and checks only its hash.
+
+You never see it. The dashboard and the API show only its hash. On Onchain KMS, your app contract stores only the hash.
+
+Launch tickets are a dstack feature, added in dstack 0.6.5. To start using them on Phala Cloud, your CVMs need dstack OS 0.6.7 or newer.
+
+## Do I need to do anything?
+
+On Phala KMS, no. Phala Cloud decides whether a ticket is required, and your app starts using one at a later boot on dstack OS 0.6.7 or newer. See [How do I start using a launch ticket on Phala KMS?](#how-do-i-start-using-a-launch-ticket-on-phala-kms)
+
+On Onchain KMS, yes. Your app contract (DstackApp) decides whether a ticket is required, and it does not require one until you turn it on. To use one, create a ticket, add its hash to the contract and require it. See [How do I start using a launch ticket on Onchain KMS?](#how-do-i-start-using-a-launch-ticket-on-onchain-kms)
+
+## What does a launch ticket protect against?
+
+It stops other people from getting your app's keys with a copy of your app.
+
+To let your users verify your app, you publish its compose and app ID, so they can recompute the compose hash. That also makes your app easy to copy. You can hide the compose, but then your users cannot check what runs. The ticket removes this trade-off: a copy can have everything except the ticket.
+
+Before the KMS releases keys, it checks the CVM's attestation: a real TEE, an allowed OS image, your app ID and an allowed compose hash. On Onchain KMS, it can also check that the machine is on your device list. Without a ticket, these copies could pass:
+
+- Someone runs your compose on their own TEE hardware, on an OS image the KMS allows.
+- Someone forges an attestation. Hardware attacks such as [TEE.fail](https://tee.fail) show this can happen on affected machines.
+- Someone forges an attestation with the hardware key of a machine on your device list. The device ID comes from that key, so the forged attestation carries an allowed device ID, and the device list cannot tell the copy from your CVM.
+
+None of these copies has the ticket, so none gets your keys.
+
+## What does it not protect against?
+
+It does not change how much you trust Phala Cloud. It only limits who else can get your keys.
+
+Anyone who holds the ticket and can pass the attestation check can get your keys:
+
+- Phala Cloud can launch a CVM that passes. On Phala KMS, Phala Cloud also does the check. On Onchain KMS, your app contract does.
+- Someone with root access to the node can read the ticket. The node's management API shows only its hash.
+- Code inside your CVM can read the ticket. Do not print or upload the CVM's system config.
+
+## How does it work?
+
+1. Phala Cloud creates a random ticket and gives it to the node before the CVM boots.
+2. The node hands the ticket to the CVM at every boot.
+3. When the CVM asks the KMS for keys or a TLS certificate, it sends the ticket. The KMS turns it into a hash, `sha256("dstack-launch-ticket/v1:" || ticket)`, and asks whether that hash is allowed.
+4. On Phala KMS, Phala Cloud answers. On Onchain KMS, your app contract answers. If the hash is not allowed, the KMS refuses the request with `Invalid launch ticket`.
+
+### Does a launch ticket change my keys, app ID or compose hash?
+
+No. The ticket is not a key, and your app's keys do not depend on it, so a new ticket does not change your keys. The ticket lives outside your compose and the attestation, so your app ID, compose hash and attestation stay the same.
+
+## How does it work on Phala KMS?
+
+### How do I start using a launch ticket on Phala KMS?
+
+Your app starts using one the next time one of its CVMs boots, if the boot can get a ticket. A boot is a create, start, restart, update, OS upgrade or recovery after a node failure. Moving a CVM to another node or KMS is not a boot. The CVM gets a ticket at its next start.
+
+A running CVM only reads a ticket when it boots. If another CVM of the app were still running without one, it would lose access to keys. So a boot starts your app on launch tickets only when all of these are true:
+
+- The CVM uses Phala KMS.
+- The CVM runs dstack OS 0.6.7 or newer, on a node that supports launch tickets.
+- Every other CVM of the app is stopped, and each of them also runs dstack OS 0.6.7 or newer on such a node.
+
+If a boot does not meet these rules, the app keeps working without a ticket, and the next boot checks again. To start using tickets, upgrade every CVM of the app to dstack OS 0.6.7 or newer, stop them all, then start them.
+
+### Is there one ticket per CVM on Phala KMS?
+
+No. There is one ticket per app version. An app version is one app ID with one compose hash. Every replica of the same version shares its ticket.
+
+When you deploy a new compose, the new version gets its own ticket. When no CVM uses a version any more, Phala Cloud revokes its ticket.
+
+### How do I check on Phala KMS?
+
+Open your app in the dashboard:
+
+- Under **Key Provider** → **Overview**, the **App policy** card has a **Launch ticket** row.
+  - `N active ticket(s)` means the app uses launch tickets and N of them are active.
+  - `None active` means the app has had tickets, but all of them were revoked.
+  - `Not set` means the app does not use launch tickets yet.
+- On the **Deployments** page, each version is marked. `Launch ticket` means the version has an active ticket. `Ticket revoked` means its ticket was revoked.
+
+![App policy card with the Launch ticket row showing 1 active ticket](/images/cloud/key-provider-phala-app-policy.jpg)
+
+### What happens to a CVM on an older image on Phala KMS?
+
+Before your app uses launch tickets, a CVM on an image older than dstack OS 0.6.7 keeps the app from starting on them. See [How do I start using a launch ticket on Phala KMS?](#how-do-i-start-using-a-launch-ticket-on-phala-kms)
+
+Once your app uses launch tickets, a deploy to an image or node without launch ticket support fails with `ERR-03-071`: "This app requires launch tickets. Select a compatible VMM, image, and KMS."
+
+Its CVMs need dstack OS 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line, on a node that supports launch tickets. To fix the error, pick a newer OS image.
+
+### Can a CVM lose its ticket on Phala KMS?
+
+Yes, if Phala Cloud revokes it, for example during a security incident. Revoking works as a kill switch for that app version. The CVM keeps running with the keys it already has. Its next key or certificate request fails, for example after a restart.
+
+Starting or restarting the CVM does not bring the ticket back. To get a new ticket, deploy an update to the app.
+
+### Can I turn it off on Phala KMS?
+
+No. Once an app uses launch tickets, it always does. Every later deploy needs an image and node that support them.
+
+## How does it work on Onchain KMS?
+
+You create one ticket for your app, put its hash on your app contract, then turn the requirement on.
+
+### Does my contract support launch tickets?
+
+It does if its implementation comes from dstack 0.6.5 or newer. An epoch-capable contract from dstack 0.6.4 does not support them and needs an upgrade. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
+
+To check, open your app and go to **Key Provider** → **Overview**. The **Boot policy** card has a **Launch ticket** row. If that row shows `Not supported`, the contract needs an upgrade.
+
+When the dashboard offers an upgrade, the row links to **Upgrade contract** on the **Contract** card. The card says what the upgrade adds, for example "adds epoch setters, launch tickets". The contract owner's wallet signs the upgrade. If the owner is a Safe or another contract, the page shows the call for the owner to submit.
+
+The dashboard offers the upgrade only when your contract can be upgraded and your KMS offers an implementation that supports launch tickets. When it cannot, the **Contract** card says why, for example `Not upgradeable` or `No upgrade offered`. Some contracts deployed by early versions of the dashboard cannot be upgraded.
+
+### How do I start using a launch ticket on Onchain KMS?
+
+All three steps are in the **Launch ticket** row of the **Boot policy** card.
+
+1. Click **Create launch ticket**. Phala Cloud creates one ticket for your app and keeps it.
+2. Click **Add Cloud ticket to the contract**. This calls `addLaunchTicket(<hash>, "phala-cloud")` on your app contract.
+3. Set the row to **Required**. This calls `setRequireLaunchTicket(true)`.
+
+The owner's wallet signs steps 2 and 3. If the owner is a Safe or another contract, each step shows its calldata instead, for example **Add Cloud ticket to the contract: calldata**. Submit that call from the owner.
+
+Once it is done, the row shows `Required` and lists the active tickets. The ticket from step 1 has the label `phala-cloud`.
+
+![Boot policy card with the launch ticket required and one active ticket labeled phala-cloud](/images/cloud/key-provider-onchain-boot-policy.jpg)
+
+You can also create the ticket through the API. `POST /api/v1/apps/{app_id}/kms/launch-ticket` creates the ticket once and returns its hash. Calling it again returns the same hash. For an app on Phala KMS, it fails with `409` and `ERR-12-023`.
+
+### Why does the page ask me to restart CVMs?
+
+A CVM gets the ticket only when it boots, and only on dstack OS 0.6.7 or newer, on a node that supports launch tickets. A CVM that is already running has no ticket yet. If you required the ticket now, that CVM would lose access to keys.
+
+So **Required** stays disabled until every CVM that may be running holds the ticket. The row lists them under "Restart these CVMs to load the ticket before requiring it:". Upgrade any CVM on an older image to dstack OS 0.6.7 or newer first, then restart it.
+
+### Is there one ticket per CVM on Onchain KMS?
+
+No. There is one ticket per app. Every CVM of the app gets the same ticket at boot.
+
+### How do I check on Onchain KMS?
+
+Open your app and go to **Key Provider** → **Overview**. In the **Boot policy** card, the **Launch ticket** row shows `Required` or `Not required`, and lists the active tickets.
+
+### What happens to a CVM on an older image on Onchain KMS?
+
+It boots without a ticket, so once the ticket is required, it gets no keys. A stopped CVM on an older image is not listed under the restart prompt. Upgrade it to dstack OS 0.6.7 or newer, then start it.
+
+### Can I turn it off on Onchain KMS?
+
+Yes. Set the **Launch ticket** row to **Not required**. This calls `setRequireLaunchTicket(false)`.
+
+## Why does my CVM fail with `Invalid launch ticket`?
+
+The KMS refused the CVM's request because the CVM did not send an allowed ticket.
+
+On Phala KMS, the ticket of that app version was revoked. Deploy an update to the app. See [Can a CVM lose its ticket on Phala KMS?](#can-a-cvm-lose-its-ticket-on-phala-kms)
+
+On Onchain KMS, the CVM booted without the ticket. Upgrade it to dstack OS 0.6.7 or newer and restart it. See [What happens to a CVM on an older image on Onchain KMS?](#what-happens-to-a-cvm-on-an-older-image-on-onchain-kms)
+
+## Which dstack versions support launch tickets?
+
+| | Phala KMS | Onchain KMS |
+| --- | --- | --- |
+| OS image to start using tickets | 0.6.7 or newer | 0.6.7 or newer |
+| OS image once the app uses tickets | 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line | 0.6.7 or newer |
+| App contract | Not used | Implementation from dstack 0.6.5 or newer |
+| Node and KMS | Phala Cloud keeps them up to date | Phala Cloud keeps the nodes up to date |
+
+Before 0.6.7, a CVM sends its ticket before it checks that it is talking to the right KMS. This includes the whole 0.5 line. So a host can point the CVM at a fake KMS and read the ticket. The app still fails to boot there, but the ticket is exposed. Use dstack OS 0.6.7 or newer for every app.
+
+## How is it different from a launch token?
+
+A [launch token](/phala-cloud/cvm/launch-token) answers "may this CVM start my app?" The guest OS checks it at boot. A launch ticket answers "did Phala Cloud launch the CVM that is asking for keys?" It is checked before the KMS releases keys.
+
+| | Launch token | Launch ticket |
+| --- | --- | --- |
+| Who creates it | You, or Phala Cloud when you ask | Phala Cloud |
+| Who checks it | The guest OS, at boot | Phala Cloud or your app contract, before the KMS releases keys |
+| Where its hash lives | In your compose, so it changes the compose hash | Outside the compose and the attestation |
+| How many | One per app, shared by all its CVMs | One per app version on Phala KMS. One per app on Onchain KMS |
+| Can you see it | Yes | No, only its hash. Code in your CVM can read it |
+| Stops a forged attestation | No. A forged attestation skips the real guest OS, so nothing checks the token | Yes |
+
+They are independent. You can use both on one app.
+
+If you run dstack yourself, see [Launch tickets in the dstack KMS documentation](https://github.com/Dstack-TEE/dstack/blob/v0.6.7/dstack/kms/README.md#launch-tickets).
