@@ -27,6 +27,15 @@ Encrypt environment variables for a CVM (sealed, only readable inside TEE)
 | ------ | ----------- |
 | `-e, --env <value>` | Environment variable (KEY=VALUE) or env file path (repeatable) |
 | `-n, --no-newline` | Do not print trailing newline (useful for piping) |
+| `--pubkey HEX` | Encrypt offline with this env encryption public key (hex). No login, network, or CVM lookup; a CVM ID is not required |
+
+### Advanced Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--signature HEX` | KMS signature over the public key (hex); the key is verified before encrypting. Requires --pubkey, --app-id and --kms-pubkey |
+| `--app-id ID` | App ID the KMS signature is bound to. Requires --signature, --pubkey and --kms-pubkey |
+| `--kms-pubkey HEX` | Expected KMS k256 public key (hex); the signature must recover to this key. Requires --signature, --pubkey and --app-id |
 
 ### Global Options
 
@@ -38,8 +47,8 @@ Encrypt environment variables for a CVM (sealed, only readable inside TEE)
 | `-j, --json, --no-json` | Output in JSON format |
 | `-i, --interactive` | Enable interactive mode |
 | `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
+| `--profile PROFILE` | Temporarily use a different auth profile for this command (or set PHALA_CLOUD_PROFILE env var) |
+| `--api-version <value>` | API version to use (e.g. 2026-06-23, 2026-11-11) |
 | `--timeout SECONDS` | Request timeout in seconds (default 60) |
 
 ### Examples
@@ -62,6 +71,12 @@ phala envs encrypt app_abc123 -e .env
 phala envs encrypt -e .env.production
 ```
 
+* Get the ciphertext as JSON
+
+```bash
+phala envs encrypt app_abc123 -e .env --json
+```
+
 * Pipe to file for later use
 
 ```bash
@@ -72,5 +87,17 @@ phala envs encrypt app_abc123 -e .env > encrypted.hex
 
 ```bash
 phala envs encrypt app_abc123 -n -e .env | some-tool
+```
+
+* Encrypt offline with a known public key (no login or network)
+
+```bash
+phala envs encrypt --pubkey "$ENV_PUBKEY" -e SECRET=value
+```
+
+* Verify an on-chain KMS key, then encrypt offline
+
+```bash
+phala envs encrypt --pubkey "$ENV_PUBKEY" --signature "$KMS_SIGNATURE" --app-id "$APP_ID" --kms-pubkey "$KMS_PUBKEY" -e .env
 ```
 
