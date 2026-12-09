@@ -114,7 +114,7 @@ Changing `port_policy`, `swap_size`, `storage_discard`, `snapshotter`, `event_lo
 
 `annotations` are applied to the bootstrap CVM at create. A change replaces the whole map on the app's existing CVMs, without a restart or a compose change. CVMs added later, such as `phala_app_instance` slots, start without them. Removing the attribute clears them.
 
-Changing `launch_token` sets the new token on the app first, then updates each CVM's `requirements.launch_token_hash`. A CVM that restarts in between fails to boot until its compose is updated. Removing it removes the hash from every CVM, then clears the token.
+Changing `launch_token` issues the new token on the app, then updates each CVM's `requirements.launch_token_hash`. Removing it drops the hash from the compose. The app keeps its tokens.
 
 ### Environment Variables
 
