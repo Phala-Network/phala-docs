@@ -44,7 +44,7 @@ Considering the following attack from a malicious application deployer:
 
 Actually, similar attacks on the upgradable smart contracts happened before, but the difference is that such attack will not be naturally perceived when the application and the DeRoT are running off-chain. It’s worth noting that adding more access control on the application upgrade operation (e.g. enforce a multi-sig smart contract) cannot mitigate this risk.
 
-This attack motivates an important principle in our design: _every operation involving key authorization changes must be initiated onchain to ensure observability_. This will ensure the security equivalence to existing smart contracts.
+This attack motivates an important principle in our design: _every operation involving key authorization changes must be initiated onchain to ensure observability_. This will ensure the security equivalence to existing smart contracts. This principle holds for Onchain KMS. Phala KMS checks its KMS-level policy (KMS builds, machines and OS images) on chain, but Phala Cloud decides its app policy, such as which compose hashes an app may run. See [Phala KMS vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms).
 
 ## Design <a href="#p-8432-design-4" id="p-8432-design-4"></a>
 
@@ -86,7 +86,7 @@ DeRoT turns the previous hardware-centric key management to application-centric 
 
 An important feature here is that _every key received by TEE worker is kept in rotation_, so the DeRoT can passively “revoke” the worker’s access to certain program states by not to deliver the newly rotated keys. Once DeRoT rejects to deliver the latest keys, the TEE worker will not able to decrypt the local sealed data or read/write to the external storage.
 
-During program execution, the DeRoT keeps delivering the latest AppKeys to functional workers so they can correctly decrypt the program states. Although this makes DeRoT the single point of failure, we want to argue that since the DeRoT only focuses on key management, it is easier to do thorough code review to ensure its security. Further, as discussed above, the DeRoT only listens to the application deployment request from blockchain and is not accessible to others, which greatly reduces the attack interface.
+During program execution, the DeRoT keeps delivering the latest AppKeys to functional workers so they can correctly decrypt the program states. Although this makes DeRoT the single point of failure, we want to argue that since the DeRoT only focuses on key management, it is easier to do thorough code review to ensure its security. Further, as discussed above, the DeRoT only listens to the application deployment request from blockchain and is not accessible to others, which greatly reduces the attack interface. On Phala KMS, the app-level part of that check comes from Phala Cloud instead of the blockchain.
 
 The RootKey is only known by DeRoT and a Key Derivation Function (KDF) is used to generate all the other keys. The AppRootKey above is merely a logical entity and can be skipped in the actual key generate. For example,
 

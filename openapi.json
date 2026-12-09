@@ -3618,117 +3618,6 @@
         }
       }
     },
-    "/api/v1/apps/{app_id}/launch-token": {
-      "post": {
-        "tags": [
-          "Apps",
-          "apps-launch-token"
-        ],
-        "summary": "Set or rotate the app launch token",
-        "description": "Sets the app's launch token, generating one when the body omits it, and returns the plaintext and its hash once. CVMs keep booting with their current compose: update each CVM's requirements.launch_token_hash to the returned hash before its next boot, or it fails closed. Phala Cloud and the node operator can read the token, so it protects only against parties who know the public compose.",
-        "operationId": "set_app_launch_token_api_v1_apps__app_id__launch_token_post",
-        "parameters": [
-          {
-            "name": "app_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Hex app identifier",
-              "title": "App Id"
-            },
-            "description": "Hex app identifier"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/SetLaunchTokenRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "New launch token and hash",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LaunchTokenResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "403": {
-            "description": "No permission to update the app"
-          },
-          "404": {
-            "description": "App not found"
-          },
-          "422": {
-            "description": "Token shorter than 32 bytes"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Apps",
-          "apps-launch-token"
-        ],
-        "summary": "Clear the app launch token",
-        "description": "Removes the app's launch token. Remove requirements.launch_token_hash from every CVM of the app first: a CVM whose compose still carries it fails closed at its next boot. Repeating the call changes nothing.",
-        "operationId": "clear_app_launch_token_api_v1_apps__app_id__launch_token_delete",
-        "parameters": [
-          {
-            "name": "app_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Hex app identifier",
-              "title": "App Id"
-            },
-            "description": "Hex app identifier"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Launch token cleared"
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "403": {
-            "description": "No permission to update the app"
-          },
-          "404": {
-            "description": "App not found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/apps/{app_id}/integrations/github": {
       "get": {
         "tags": [
@@ -8154,6 +8043,269 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/launch-token": {
+      "get": {
+        "tags": [
+          "Apps",
+          "apps-launch-token"
+        ],
+        "summary": "Get the app launch token status",
+        "description": "Returns whether the app's launch token is off, on, or being changed, derived from the CVMs' stored compose hashes and staged drafts against the current token; how many CVMs reached the change; and for each CVM whether it requires a token, is on the current one, and has a staged change. Never returns a token.",
+        "operationId": "get_app_launch_token_status_api_v1_apps__app_id__launch_token_get",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hex app identifier",
+              "title": "App Id"
+            },
+            "description": "Hex app identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchTokenStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "No permission to read the app"
+          },
+          "404": {
+            "description": "App not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-token-scopes": [
+          "app_trust:read"
+        ],
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/apps/get-apps-app_id-launch-token"
+        }
+      },
+      "post": {
+        "tags": [
+          "Apps",
+          "apps-launch-token"
+        ],
+        "summary": "Create a new app launch token",
+        "description": "Issues a new launch token, generating one when the body omits it, and returns the plaintext and its hash once. It becomes the app's newest token; no CVM boots with it until its compose carries the hash, so nothing else changes. Stage the hash on the CVMs with POST /apps/{app_id}/launch-token/stage and apply each CVM's draft. Earlier tokens are kept, so CVMs and older revisions that name them keep booting. Phala Cloud and the node operator can read the token, so it protects only against parties who know the public compose.",
+        "operationId": "set_app_launch_token_api_v1_apps__app_id__launch_token_post",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hex app identifier",
+              "title": "App Id"
+            },
+            "description": "Hex app identifier"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SetLaunchTokenRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Launch token and hash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "No permission to update the app"
+          },
+          "404": {
+            "description": "App not found"
+          },
+          "422": {
+            "description": "Token shorter than 32 bytes"
+          }
+        },
+        "x-token-scopes": [
+          "app_trust:write"
+        ],
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/apps/post-apps-app_id-launch-token"
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/launch-token/stage": {
+      "post": {
+        "tags": [
+          "Apps",
+          "apps-launch-token"
+        ],
+        "summary": "Stage the launch token hash on every CVM of the app",
+        "description": "For each non-deleted CVM, adds a draft entry that changes only requirements.launch_token_hash: to the newest token's hash, or removed. Nothing is applied and no CVM restarts; apply each CVM's draft with POST /cvms/{cvm_id}/draft/apply. A CVM that fails is reported in its own result and does not stop the others. With dry_run nothing is stored.",
+        "operationId": "stage_app_launch_token_api_v1_apps__app_id__launch_token_stage_post",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hex app identifier",
+              "title": "App Id"
+            },
+            "description": "Hex app identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageLaunchTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageLaunchTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "No permission to update the app"
+          },
+          "404": {
+            "description": "App not found"
+          },
+          "409": {
+            "description": "ERR-03-079: target is newest and the app has no token"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-token-scopes": [
+          "app_trust:write",
+          "cvms:write"
+        ],
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/apps/post-apps-app_id-launch-token-stage"
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/launch-token/cancel": {
+      "post": {
+        "tags": [
+          "Apps",
+          "apps-launch-token"
+        ],
+        "summary": "Cancel a staged launch token change",
+        "description": "Removes the staged launch token entries from every CVM's draft, leaving the other staged entries. No token is touched, so repeating the call changes nothing, and a retry after a failed call finishes the strip.",
+        "operationId": "cancel_app_launch_token_change_api_v1_apps__app_id__launch_token_cancel_post",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Hex app identifier",
+              "title": "App Id"
+            },
+            "description": "Hex app identifier"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Staged launch token entries removed"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "No permission to update the app"
+          },
+          "404": {
+            "description": "App not found"
+          },
+          "409": {
+            "description": "ERR-03-054: a draft changed during the request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-token-scopes": [
+          "app_trust:write",
+          "cvms:write"
+        ],
+        "x-mint": {
+          "href": "https://cloud.phala.network/api-reference/apps/post-apps-app_id-launch-token-cancel"
         }
       }
     }
@@ -16322,7 +16474,7 @@
           "launch_token": {
             "type": "string",
             "title": "Launch Token",
-            "description": "The app's new launch token. Returned only here, once."
+            "description": "The issued launch token. Returned only here, once."
           },
           "launch_token_hash": {
             "type": "string",
@@ -19411,7 +19563,7 @@
               }
             ],
             "title": "Launch Token",
-            "description": "Token to set (at least 32 bytes). Omit to have Phala Cloud generate one."
+            "description": "Token to issue (at least 32 bytes). Omit to have Phala Cloud generate one."
           }
         },
         "type": "object",
@@ -23284,6 +23436,318 @@
           "total_pages"
         ],
         "title": "DstackAppListResponse"
+      },
+      "CvmLaunchTokenStatus": {
+        "properties": {
+          "vm_uuid": {
+            "type": "string",
+            "title": "Vm Uuid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "requires_token": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires Token",
+            "description": "Whether the CVM's stored compose carries a launch_token_hash; null when the stored compose could not be read, which keeps the app from being reported on or off"
+          },
+          "at_target": {
+            "type": "boolean",
+            "title": "At Target",
+            "description": "Whether the CVM is already where the change is going: on the target hash, or carrying none when the target is none. With no change under way, whether its stored compose could be read"
+          },
+          "has_staged_change": {
+            "type": "boolean",
+            "title": "Has Staged Change",
+            "description": "Whether the CVM's draft changes requirements.launch_token_hash"
+          },
+          "launch_token_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launch Token Hash",
+            "description": "The hash the CVM's stored compose carries; null when it carries none"
+          },
+          "staged_launch_token_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staged Launch Token Hash",
+            "description": "The hash the draft leaves the CVM with; null when it removes the hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vm_uuid",
+          "name",
+          "requires_token",
+          "at_target",
+          "has_staged_change",
+          "launch_token_hash",
+          "staged_launch_token_hash"
+        ],
+        "title": "CvmLaunchTokenStatus"
+      },
+      "LaunchTokenStatusResponse": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on",
+              "changing"
+            ],
+            "title": "State",
+            "description": "off: no CVM carries a launch token hash and no draft sets one; on: every CVM carries the same hash and no draft changes it; changing: otherwise (including while any CVM's stored compose cannot be read)"
+          },
+          "change_target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "token",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Target",
+            "description": "Where the CVMs are going: to target_hash (the staged drafts' hash, or the newest token's when the CVMs disagree), or to no hash; null when no change is under way"
+          },
+          "target_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hash",
+            "description": "Hash of the token the change moves to; never the token. Null otherwise"
+          },
+          "cvm_total": {
+            "type": "integer",
+            "title": "Cvm Total",
+            "description": "Non-deleted CVMs of the app"
+          },
+          "cvm_applied": {
+            "type": "integer",
+            "title": "Cvm Applied",
+            "description": "CVMs already at the target (see at_target)"
+          },
+          "cvms": {
+            "items": {
+              "$ref": "#/components/schemas/CvmLaunchTokenStatus"
+            },
+            "type": "array",
+            "title": "Cvms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "change_target",
+          "target_hash",
+          "cvm_total",
+          "cvm_applied",
+          "cvms"
+        ],
+        "title": "LaunchTokenStatusResponse"
+      },
+      "StageLaunchTokenRequest": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "none"
+            ],
+            "title": "Target",
+            "description": "Stage the newest token's hash, or the removal of the hash"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Check and preview every CVM without storing any draft",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "title": "StageLaunchTokenRequest"
+      },
+      "StageLaunchTokenResponse": {
+        "properties": {
+          "target_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Hash",
+            "description": "The hash staged; null when removing the hash"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "cvms": {
+            "items": {
+              "$ref": "#/components/schemas/StagedCvmResult"
+            },
+            "type": "array",
+            "title": "Cvms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_hash",
+          "dry_run",
+          "cvms"
+        ],
+        "title": "StageLaunchTokenResponse"
+      },
+      "StagedCvmResult": {
+        "properties": {
+          "vm_uuid": {
+            "type": "string",
+            "title": "Vm Uuid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "staged",
+              "preview",
+              "skipped",
+              "error"
+            ],
+            "title": "Status",
+            "description": "staged: added to the CVM's draft; preview: would be staged (dry run); skipped: the CVM's compose already ends at the target; error: see error_code"
+          },
+          "current_compose_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Compose Hash"
+          },
+          "preview_compose_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Compose Hash",
+            "description": "The compose hash the CVM runs after its draft is applied"
+          },
+          "needs_onchain_registration": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Onchain Registration",
+            "description": "The compose hash changes on a contract-owned KMS, so applying needs the on-chain registration flow; the hash may already be allowed on-chain"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff",
+            "description": "Unified diff of the CVM's effective compose (the live compose plus its staged draft) before and after this hash change, in the format of the CVM draft entry diff; private values are hidden. Null when skipped or on error."
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vm_uuid",
+          "name",
+          "status",
+          "current_compose_hash",
+          "preview_compose_hash",
+          "needs_onchain_registration"
+        ],
+        "title": "StagedCvmResult"
       }
     },
     "securitySchemes": {

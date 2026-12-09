@@ -449,20 +449,26 @@
                 ]
               },
               {
-                "group": "Onchain KMS",
+                "group": "Key Management",
                 "pages": [
                   "/phala-cloud/key-management/key-management-protocol",
                   "/phala-cloud/key-management/cloud-vs-onchain-kms",
-                  "/phala-cloud/key-management/understanding-onchain-kms",
-                  "/phala-cloud/key-management/deploying-with-onchain-kms",
-                  "/phala-cloud/key-management/updating-with-onchain-kms",
-                  "/phala-cloud/key-management/device-management",
-                  "/phala-cloud/key-management/multisig-governance",
                   {
                     "group": "Derived Keys",
                     "pages": [
                       "/phala-cloud/key-management/get-a-key",
                       "/phala-cloud/key-management/create-crypto-wallet"
+                    ]
+                  },
+                  "/phala-cloud/key-management/launch-ticket",
+                  {
+                    "group": "Onchain KMS",
+                    "pages": [
+                      "/phala-cloud/key-management/understanding-onchain-kms",
+                      "/phala-cloud/key-management/deploying-with-onchain-kms",
+                      "/phala-cloud/key-management/updating-with-onchain-kms",
+                      "/phala-cloud/key-management/device-management",
+                      "/phala-cloud/key-management/multisig-governance"
                     ]
                   }
                 ]
@@ -545,7 +551,9 @@
                           "GET /api/v1/apps/{app_id}/device-allowlist",
                           "POST /api/v1/apps/{app_id}/is-allowed",
                           "POST /api/v1/apps/{app_id}/launch-token",
-                          "DELETE /api/v1/apps/{app_id}/launch-token",
+                          "GET /api/v1/apps/{app_id}/launch-token",
+                          "POST /api/v1/apps/{app_id}/launch-token/stage",
+                          "POST /api/v1/apps/{app_id}/launch-token/cancel",
                           "GET /api/v1/apps/{app_id}/kms-info",
                           "GET /api/v1/apps/{app_id}/pending-updates",
                           "GET /api/v1/apps/{app_id}/pending-updates/{vm_uuid}/{compose_hash}/preview",

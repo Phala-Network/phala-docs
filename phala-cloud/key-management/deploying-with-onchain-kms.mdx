@@ -3,74 +3,78 @@ title: Deploying with Onchain KMS
 description: Deploy a dstack CVM whose authorization is governed by a smart contract on Ethereum or Base, using either the Phala Cloud dashboard or the phala CLI.
 ---
 
-This page walks through the **first deployment** of an Onchain KMS CVM end to end, in the dashboard and from the CLI, then shows how to verify the result on-chain and in Phala Cloud.
+This page walks through the first deployment of an Onchain KMS CVM, in the dashboard and from the CLI. Then it shows how to check the result on-chain and in Phala Cloud.
 
-Before you start, skim [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms) for the mental model — which contracts exist, who signs what, and how the KMS verifies your CVM at boot time. If you are weighing Cloud KMS versus Onchain KMS, see [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms) first.
+If you are new to Onchain KMS, read [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms) first. It explains which contracts exist, who signs what, and how the KMS checks your CVM at boot. If you are still choosing between Phala KMS and Onchain KMS, see [Phala KMS vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms).
 
-Once your CVM is running, the follow-up guides are:
+## Before you start
 
-- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) — roll a new compose file when you hold the DstackApp owner key.
-- [Multisig and Governance](/phala-cloud/key-management/multisig-governance) — the same flow when the DstackApp owner is a Safe, timelock, or DAO contract.
-- [Device Management](/phala-cloud/key-management/device-management) — allowlist the nodes your app is allowed to run on.
+Check that you have each of these:
 
-## Prerequisites
+- The phala CLI, logged in to your workspace, if you plan to deploy from the command line.
+- A `docker-compose.yml` that runs your workload end to end locally.
+- A wallet whose private key you hold, or a browser wallet extension.
+- More than 0.001 ETH in that wallet on the chain you picked.
+- A chain: Ethereum, Fast Ethereum or Base.
 
-You need the following before starting:
+Install the CLI with npm, then log in with `phala login` (device flow) or `phala login --manual` (API key):
 
-- **The phala CLI** if you plan to deploy from the command line. Install it globally with npm, or run it on demand without installing:
+```bash
+npm install -g phala
+```
 
-  ```bash
-  npm install -g phala
-  ```
+Your `docker-compose.yml` goes into the `app-compose.json` manifest. See [What is the compose hash?](/phala-cloud/key-management/understanding-onchain-kms#what-is-the-compose-hash)
 
-  After installing, authenticate with `phala login` (device flow) or `phala login --manual` (API key).
+You do not need to install anything dstack- or Solidity-related. The CLI bundles the DstackKms and DstackApp ABIs and builds the transactions for you.
 
-- **A wallet and its private key.** The first deployment signs one transaction (`deployAndRegisterApp` on KmsAuth). Subsequent compose updates sign one more (`addComposeHash` on your DstackApp), plus possibly `addDevice` if the node changes. For production, you will typically transfer ownership to a Safe after the first deploy — see [Multisig and Governance](/phala-cloud/key-management/multisig-governance).
+The DstackKms contract addresses for Ethereum and Base are listed in [Which chain should I use for Onchain KMS?](/phala-cloud/key-management/cloud-vs-onchain-kms#which-chain-should-i-use-for-onchain-kms). Do not hard-code them anywhere. The CLI and the dashboard read them from Phala Cloud.
 
-- **A little gas.** The CLI enforces a minimum balance of 0.001 ETH by default before it will attempt to deploy. For first-time users, **Base is the recommended chain** because the same transactions cost a fraction of a cent. Ethereum mainnet is supported if you want maximum decentralization and are willing to pay L1 gas.
+### Which chain should I use?
 
-- **An RPC URL for the chain you pick** (optional). The CLI and SDK use viem internally, which ships with a default public RPC endpoint for each supported chain, so you can often skip this. For production or anything that does more than a handful of calls, buy an RPC from a reliable provider (Alchemy, QuickNode, Infura, or equivalent) and pass it via `--rpc-url` or the `ETH_RPC_URL` environment variable (the foundry/cast convention). The dashboard uses a bundled RPC by default and also lets you override it per deployment.
+Use Base for your first deploy, because its gas costs a fraction of a cent. Pick Ethereum for the most decentralization if you can pay layer 1 gas, or Fast Ethereum if updates must take effect in seconds and you accept reorg risk. [Which chain should I use for Onchain KMS?](/phala-cloud/key-management/cloud-vs-onchain-kms#which-chain-should-i-use-for-onchain-kms) compares the wait times and risks. You cannot move an app to another chain later.
 
-- **A `docker-compose.yml`** for the workload you want to run. This gets embedded into the `app-compose.json` manifest described above.
+### How much ETH do I need?
 
-- **Environment variables** (optional). Your workload may not need any beyond what the image already defaults to. If it does, pass them with a `.env` file (`-e .env`) or inline (`-e KEY=VALUE`). Env vars are **end-to-end encrypted** before they leave the CLI — the CLI fetches the CVM's per-application `app_env_encrypt_pubkey` (a public key derived inside the KMS), encrypts each value locally, and submits only the ciphertext to the backend. Neither Phala Cloud nor any node operator can read plaintext env vars; only the CVM can, after the KMS releases the matching private key.
+Keep more than 0.001 ETH. The CLI will not deploy below that. On Base, 0.001 ETH covers the first deploy and the first few updates. On Ethereum mainnet, budget a few dollars of ETH. The `deployAndRegisterApp` transaction deploys a contract, so it costs noticeably more than a normal transfer.
 
-The KmsAuth contract addresses for Ethereum and Base are listed in [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms#ethereum-vs-base). Do not hard-code them anywhere — the CLI and dashboard read them from the Phala Cloud backend.
+The first deployment signs one transaction: `deployAndRegisterApp` on DstackKms. Each later compose update signs one more transaction on your app contract (DstackApp) to allow the new compose hash. If the node changes, it signs one more to allow the device.
 
-<Note>
-  You do not need to install anything dstack- or solidity-related. The CLI bundles the KmsAuth and DstackApp ABIs and handles the transaction construction for you.
-</Note>
+### Do I need my own RPC URL?
 
-### Checklist
+No, not for a first deploy on Base. The CLI and SDK use viem, which has a default public RPC for each supported chain. The dashboard has its own default RPC and lets you change it for each deployment.
 
-Before running the CLI or opening the dashboard, make sure you can answer yes to all of the following:
+The default public endpoint may rate-limit you in the middle of a deploy. For production, for Ethereum, or for anything that makes more than a handful of calls, buy an RPC from a provider such as Alchemy, QuickNode or Infura. Pass it with `--rpc-url` or the `ETH_RPC_URL` environment variable (the foundry/cast convention).
 
-- I have an API key or an active `phala login` session for the workspace I want to deploy into.
-- I have a `docker-compose.yml` that runs my workload end to end locally.
-- I have a wallet and I know its private key (or I have a browser wallet extension ready).
-- My wallet holds at least a little native token on the chain I am targeting — 0.001 ETH on Base is plenty for the first deploy and the first few updates; on Ethereum mainnet you will want more depending on current gas.
-- I know which chain I want to govern this application: Base for fast and cheap, Ethereum for maximum decentralization.
+### Who can read my environment variables?
 
-### A note on private key hygiene
+Only your CVM. Your workload may not need any env vars beyond what the image already sets. If it does, pass them with a `.env` file (`-e .env`) or inline (`-e KEY=VALUE`).
 
-The CLI accepts the deploy private key via `--private-key` or the `PRIVATE_KEY` environment variable. Both leave a trail somewhere (shell history, environment export) and are fine for a dev wallet or a CI secret, but they are not a long-term production posture. After your first successful deploy, the recommended path is:
+The CLI fetches the app's `app_env_encrypt_pubkey`, a public key derived inside the KMS. The CLI encrypts each value on your machine before it sends it. Only the CVM can read the values, after the KMS gives it the key. Neither Phala Cloud nor the node operator can.
 
-1. Keep the deploy wallet as the initial DstackApp owner only long enough to verify the CVM is running.
-2. Transfer `owner` to a Safe or timelock that you actually use for production governance.
-3. From that point on, updates go through [Multisig and Governance](/phala-cloud/key-management/multisig-governance), not through `--private-key`.
+### How should I handle the deploy private key?
 
-Do not put a mainnet hot wallet private key into a shared CI environment. If you need CI to update your CVM regularly, use a dedicated wallet that only holds enough gas for transactions and scope its permissions via a multisig or a restricted-update contract.
+Use it for the first deploy, then move ownership to a Safe or Timelock. The CLI takes the key from `--private-key` or the `PRIVATE_KEY` environment variable. Both leave a trace in shell history or the environment. That is fine for a dev wallet or a CI secret, but not for long-term production use.
 
-## A Concrete Example Before We Start
+After your first deploy works:
 
-To make the rest of this page easier to follow, imagine you want to deploy the [Phala Cloud Gin starter](https://github.com/Phala-Network/phala-cloud-gin-starter) as a CVM on Base, with the DstackApp owned by your personal wallet for now. You will upgrade to a Safe after the first deploy is working.
+1. Keep the deploy wallet as the first owner of the app contract only until you have checked that the CVM is running.
+2. Transfer `owner` to the Safe or Timelock you use for production. On a contract from dstack 0.6.0 or newer, the new owner must then call `acceptOwnership()`. Until it does, the old wallet stays the owner.
+3. From then on, send updates through [Multisig and Governance](/phala-cloud/key-management/multisig-governance), not through `--private-key`.
+
+The old wallet cannot take ownership back. If the new owner cannot sign, for example because of a mistyped address or a Safe with an impossible threshold, nobody can update the app again. Test the whole flow on a throwaway app first.
+
+Do not put a mainnet hot wallet's private key into a shared CI environment. If CI must update your CVM often, give it a dedicated wallet that holds only enough gas for its transactions, and limit what it can do with a multisig or a restricted-update contract.
+
+## Example: the Gin starter on Base
+
+The rest of this page uses one example. You deploy the [Phala Cloud Gin starter](https://github.com/Phala-Network/phala-cloud-gin-starter) as a CVM on Base. Your own wallet owns the app contract for now. You move ownership to a Safe after the first deploy works.
 
 <Tip>
-  The Gin starter is only one of several ready-to-run templates maintained by Phala Network. If Go is not your thing, you can swap it for any of the following — the compose file layout and deployment flow are the same, only the image changes:
+  The Gin starter is one of several ready-to-run templates from Phala Network. To use another language, swap in one of these. The compose file layout and the deploy flow stay the same. Only the image changes.
 
-  - [phala-cloud-python-starter](https://github.com/Phala-Network/phala-cloud-python-starter) — FastAPI × dstack
-  - [phala-cloud-nextjs-starter](https://github.com/Phala-Network/phala-cloud-nextjs-starter) — Next.js
-  - [phala-cloud-bun-starter](https://github.com/Phala-Network/phala-cloud-bun-starter) — Bun
+  - [phala-cloud-python-starter](https://github.com/Phala-Network/phala-cloud-python-starter): FastAPI with dstack
+  - [phala-cloud-nextjs-starter](https://github.com/Phala-Network/phala-cloud-nextjs-starter): Next.js
+  - [phala-cloud-bun-starter](https://github.com/Phala-Network/phala-cloud-bun-starter): Bun
 </Tip>
 
 Your `docker-compose.yml`:
@@ -94,93 +98,71 @@ services:
       start_period: 10s
 ```
 
-No `.env` file is needed for this example. If you later add env vars they will be end-to-end encrypted before leaving the CLI, as described in the prerequisites.
+This example needs no `.env` file and no `ETH_RPC_URL`.
 
-In your shell, export the private key of the wallet you will deploy from:
+When you finish this page, you will have:
 
-```bash
-export PRIVATE_KEY=0x...
-```
+- An app contract on Base, owned by your wallet. Its allowlists hold the first compose hash and the device ID of the node your CVM runs on.
+- A running CVM that serves the Gin starter on port 80. The KMS gave it keys after checking its TDX quote and reading the app contract.
+- One command you can rerun whenever you want to update the compose file.
 
-You do not need to set `ETH_RPC_URL` for a first deploy — the CLI will fall back to viem's default public RPC for Base. If you hit rate limits, set `ETH_RPC_URL` to a paid RPC from Alchemy, QuickNode, or any other provider.
+## How do I deploy from the dashboard?
 
-After this page you will have:
+Use the deploy wizard at `https://cloud.phala.com/<your-workspace>/deploy`. It sets up the CVM first. Then it asks your wallet to deploy the app contract. Then Phala Cloud starts the CVM.
 
-- A DstackApp contract on Base, owned by your wallet, with the initial compose hash in its allowlist and the scheduled node's device ID in its allowlist.
-- A running CVM serving the Gin starter on port 80, whose keys the KMS released after verifying the TDX quote and reading the DstackApp.
-- A clear command you can run any time you want to update the compose file.
+1. **Start a new deployment.** From your workspace home, click **Deploy**, or pick a template from the template gallery to fill in the compose file. The wizard has sections for Basic Info, Resources, Environment, SSH Access, Advanced Features and a Deployment Summary.
 
-With that in mind:
+   ![Workspace Home with Deploy button](/images/cloud/workspace-home-deploy-button.jpg)
 
-## Deploying via the Dashboard
+2. **Pick your compose file and resources.** Enter a name, paste your `docker-compose.yml` (or keep the template's default), and choose an instance type. Three choices matter for Onchain KMS:
 
-The dashboard flow is a single wizard at `https://cloud.phala.com/<your-workspace>/deploy`. It provisions the CVM first, then pops open a drawer asking your wallet to deploy the DstackApp contract, then commits the CVM to the backend.
+   - Node: only nodes that support Onchain KMS expose a `device_id` that the app contract can allow. The wizard filters the list for you.
+   - Key provider: the **Key provider** field shows one option for each key provider. Pick **Ethereum**, **Fast Ethereum** or **Base**. If you keep the default, **Phala**, you get Phala KMS, which this page does not cover.
+   - OS Image: after you pick a chain-backed KMS, the list shows only the dstack OS images that the DstackKms contract allows. This is the dstack operating system that boots the CVM, not the Docker image your app runs.
 
-### Step 1: Start a new deployment
+   ![CVM create wizard with the Base key provider selected](/images/cloud/deploy-wizard-kms-provider-base.jpg)
 
-From your workspace home, click **Deploy** (or pick a template from the template gallery, which pre-fills the compose file). The wizard opens with sections for Basic Info, Resources, Environment, SSH Access, Advanced Features, and a Deployment Summary.
+3. **Fill in environment variables.** The wizard marks any variable a template requires and will not submit until you fill it in. The values never leave your browser in plaintext. They are encrypted to the app's env-encryption key before they are sent.
 
-![Workspace Home with Deploy button](/images/cloud/workspace-home-deploy-button.jpg)
+4. **Click Deploy.** The dashboard calls the `/cvms/preflight` and provisioning endpoints. Phala Cloud computes the `compose_hash` and `device_id`, and returns them with the selected KMS's `chain_id`, `kms_contract_address` and RPC URL. Phala Cloud has set up the CVM, but it is not running and nothing is on-chain yet.
 
-### Step 2: Pick your compose file and resources
+5. **Set up the app contract.** A drawer titled **Configure DstackApp Contract** opens with two options:
 
-Enter a name, paste your `docker-compose.yml` (or keep the template's default), and choose an instance type. The wizard queries the backend for available nodes and surfaces three things that matter for onchain KMS:
+   - **Deploy New DstackApp Contract (recommended)**: the usual choice. The drawer shows the selected KMS URL, the chain ID and the DstackKms contract address. To use your own RPC provider, expand **Customize RPC Endpoint**. The **Test RPC** button checks the default or your own endpoint.
+   - **Use Existing DstackApp Contract**: paste the address of an app contract you already have. The wizard skips the deploy transaction.
 
-- **Node selection.** Only nodes that support onchain KMS will expose a `device_id` that the DstackApp can allowlist. The wizard filters the list for you.
-- **KMS Provider cards.** Below the resource section you will see a row of cards labeled "KMS Provider," one per available KMS. Pick the card for **Base** or **Ethereum** depending on which chain you want to govern this application. The default, if you do not pick one, is Phala Cloud's centralized KMS — which is the other page's topic.
-- **OS Image.** Only dstack OS images that the KmsAuth contract has allowlisted will show up once you select a chain-backed KMS. (This is the dstack operating system image that boots the CVM, not the Docker image your app runs as.)
+   ![Configure DstackApp Contract with Deploy New selected](/images/cloud/configure-dstackapp-contract-deploy-new.jpg)
 
-![CVM create wizard with KMS Provider, Base selected](/images/cloud/deploy-wizard-kms-provider-base.jpg)
+6. **Approve the transaction.** Click **Deploy and Continue**. Your browser wallet shows a transaction request for `DstackKms.deployAndRegisterApp(deployer, disableUpgrades, allowAnyDevice, deviceId, composeHash)`. This one transaction creates your DstackApp and allows the first compose hash and device. When it confirms, the CVM can get its keys.
 
-### Step 3: Fill in environment variables
+   ![Wallet popup showing deployAndRegisterApp transaction](/images/cloud/wallet-popup-deploy-and-register-app.jpg)
 
-Any required variables from a template will be flagged. The wizard will refuse to submit until they are filled. These values never leave your browser in plaintext — they are encrypted to the CVM's per-app env-encryption key before being sent to the backend.
+   Approve it in your wallet. The dashboard reads the new `appId` from the `AppDeployedViaFactory` event. The `appId` is the app contract's address. Phala Cloud then checks the contract on-chain, encrypts the env vars with the app's env-encryption key and saves the CVM. You land on the app overview page at `/<your-workspace>/apps/<app_id>`.
 
-### Step 4: Click "Deploy"
+The CVM then boots and goes through the checks in [What happens when a CVM boots?](/phala-cloud/key-management/understanding-onchain-kms#what-happens-when-a-cvm-boots) You can watch it on the app overview page. The **On-Chain KMS** card shows the dstack KMS address, the dstack app address and the deployer address. Each one links to Basescan or Etherscan.
 
-When you submit the form, the dashboard calls the `/cvms/preflight` and provisioning endpoints. The backend computes the `compose_hash` and `device_id`, and returns them along with the selected KMS's `chain_id`, `kms_contract_address`, and RPC URL. At this point the CVM is **provisioned but not committed** — nothing is running yet, and no on-chain state exists.
+![App overview with On-Chain KMS card](/images/cloud/app-overview-onchain-kms.jpg)
 
-### Step 5: Configure the DstackApp contract
+### Why does the wallet pop-up not appear?
 
-The wizard opens a drawer titled **Configure DstackApp Contract** with two options:
+Usually because of one of these setups. Fix it and click **Deploy and Continue** again.
 
-- **Deploy New DstackApp Contract (recommended).** This is the common case. The drawer shows you the selected KMS URL, the chain ID, and the KmsAuth contract address (truncated). Expand **Customize RPC Endpoint** if you want to use your own RPC provider; the dashboard ships with defaults you can test with the **Test RPC** button.
-- **Use Existing DstackApp Contract.** If you already have a DstackApp you want to reuse (for example, replicating an app to a new CVM), paste its address here and the wizard will skip the deployment transaction.
+- No wallet extension is installed. The dashboard uses the standard `window.ethereum` injection. Install MetaMask, Rabby or a similar extension.
+- The wallet is on a different chain. Open the extension and switch to Base (chain ID 8453) or Ethereum mainnet (chain ID 1). The drawer's **Test RPC** button tells you whether the selected RPC is reachable and on the expected chain.
+- The `device_id` or `compose_hash` is missing. The provisioning step did not return Onchain KMS data, usually because the selected node does not support Onchain KMS. Go back and pick another node, or another option in the **Key provider** field.
 
-![Configure DstackApp Contract with Deploy New selected](/images/cloud/configure-dstackapp-contract-deploy-new.jpg)
+### Can I reuse an app contract I already have?
 
-Click **Deploy and Continue**. Your connected browser wallet will pop up a transaction request. This is the on-chain deployment of a new DstackApp contract through the KmsAuth factory. The call is `KmsAuth.deployAndRegisterApp(deployer, disableUpgrades, allowAnyDevice, deviceId, composeHash)`. In a single transaction it both deploys the DstackApp contract and registers the initial compose hash and device ID — so after it confirms, both allowlists are already populated for the CVM that is about to start.
+Yes. For example, you may want a second replica of the same app under the same identity. Pick **Use Existing DstackApp Contract** in the drawer and paste the contract address. The wizard skips the `deployAndRegisterApp` transaction.
 
-![Wallet popup showing deployAndRegisterApp transaction](/images/cloud/wallet-popup-deploy-and-register-app.jpg)
+The app contract must allow the new CVM's compose hash and device ID. Allow them before you start, or send follow-up transactions. The calls depend on the contract's version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
 
-Approve it in your wallet. The dashboard watches for the `AppDeployedViaFactory` event and extracts the new `appId` (which equals the DstackApp contract address).
+## How do I deploy from the CLI?
 
-### Step 6: Backend commits the CVM
-
-With the DstackApp address in hand, the dashboard calls the commit endpoint. The backend verifies the contract state on-chain, encrypts the env vars with the CVM's env-encryption key, and writes the CVM record. When this returns, you are redirected to the app overview page at `/<your-workspace>/apps/<app_id>`.
-
-The first CVM boot then kicks off the attestation flow described in [Understanding Onchain KMS → Boot-Time Verification Flow](/phala-cloud/key-management/understanding-onchain-kms#boot-time-verification-flow). You can watch progress on the app overview page — under the **On-Chain KMS** sidebar you will see the DStack KMS address, the DStack App address, and the deployer address. All three link out to Basescan or Etherscan.
-
-![App overview with On-Chain KMS sidebar](/images/cloud/app-overview-onchain-kms.jpg)
-
-### What to do if the wallet pop-up never appears
-
-A few common misconfigurations stop the pop-up before you see it:
-
-- **No wallet extension installed.** The dashboard uses the standard `window.ethereum` injection. Install MetaMask, Rabby, or a similar extension first.
-- **Wallet is unlocked on a different chain.** Open the extension and switch to Base (chain ID 8453) or Ethereum mainnet (chain ID 1). The drawer's **Test RPC** button will tell you whether the selected RPC is reachable and on the expected chain.
-- **Missing `device_id` or `compose_hash`.** This means the provisioning step did not return onchain-KMS metadata — usually because the selected node does not support Onchain KMS. Go back and pick a different node, or pick a different KMS provider card.
-
-### Using an existing DstackApp instead of deploying a new one
-
-If you already own a DstackApp from a previous deployment and you want to reuse it — for example, to run a second replica of the same application under the same identity — pick **Use Existing DstackApp Contract** in the drawer and paste the DstackApp address. The wizard will skip the `deployAndRegisterApp` transaction. You still need to make sure the new CVM's compose hash and device ID are allowlisted on that contract, either before starting or by running a follow-up `addComposeHash` / `addDevice` transaction.
-
-## Deploying via the CLI
-
-The CLI handles everything in a single command. This is the fastest way to deploy for developers who already have a wallet configured in their shell.
+Run one command:
 
 ```bash
-export PRIVATE_KEY=0x...
+export PRIVATE_KEY=<your wallet private key>
 
 phala deploy \
   --kms base \
@@ -188,59 +170,69 @@ phala deploy \
   --private-key "$PRIVATE_KEY"
 ```
 
-`--kms` accepts `phala` (default), `ethereum`, `eth`, or `base`. The `--private-key` flag falls back to the `PRIVATE_KEY` environment variable if you omit it. `--rpc-url` is optional — when omitted, the CLI uses viem's default public RPC for the selected chain. Pass `--rpc-url` (or set `ETH_RPC_URL`) if you want to use a paid provider for stability.
+`--kms` accepts `phala` (default), `ethereum`, `eth`, `fast-eth` or `base`. If you leave out `--private-key`, the CLI reads the `PRIVATE_KEY` environment variable. `--rpc-url` is optional. See [Do I need my own RPC URL?](#do-i-need-my-own-rpc-url)
 
-If the deployment succeeds, the CLI prints a summary to stdout:
+When the deploy works, the CLI prints a summary:
 
 ```
 CVM created successfully!
 
 CVM ID:    01234567-89ab-cdef-0123-456789abcdef
 Name:      phala-cloud-gin-starter
-App ID:    app_ff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d1
+App ID:    ff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d
 Dashboard URL:  https://cloud.phala.com/dashboard/cvms/01234567-89ab-cdef-0123-456789abcdef
+App contract: 0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d
+Registration transaction hash: 0x9b1e4f2a7c3d5e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f
 ```
 
-Pass `--json` to get a machine-readable version instead:
+Pass `--json` for machine-readable output:
 
 ```json
 {
   "success": true,
   "vm_uuid": "01234567-89ab-cdef-0123-456789abcdef",
   "name": "phala-cloud-gin-starter",
-  "app_id": "ff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d1",
-  "dashboard_url": "https://cloud.phala.com/dashboard/cvms/01234567-89ab-cdef-0123-456789abcdef"
+  "app_id": "ff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
+  "dashboard_url": "https://cloud.phala.com/dashboard/cvms/01234567-89ab-cdef-0123-456789abcdef",
+  "transaction_hash": "0x9b1e4f2a7c3d5e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f",
+  "app_contract_address": "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d"
 }
 ```
 
-<Note>
-  The `app_id` in these outputs is the DstackApp contract address. The CLI's human-readable view prepends `app_` for historical compatibility, and the JSON view strips the `0x` prefix — both forms refer to the same 20-byte Ethereum address. On Basescan, you will see it as `0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d1`.
-</Note>
+The `app_id` is the app contract's address without the `0x` prefix. `phala cvms get` shows the same value with an `app_` prefix. All forms refer to the same 20-byte address. On Basescan you see it as `0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d`.
 
-<Note>
-  The `dashboard_url` field in the CLI output currently points to `/dashboard/cvms/<uuid>`, which is a redirect target. The canonical workspace-scoped URLs are:
+The CLI link redirects to your app's page. The workspace URLs are:
 
-  - **App overview** — `https://cloud.phala.com/<workspace>/apps/<app_id>`
-  - **CVM instance detail** — `https://cloud.phala.com/<workspace>/apps/<app_id>/instances/<vm_uuid>`
+- App overview: `https://cloud.phala.com/<workspace>/apps/<app_id>`
+- CVM instance detail: `https://cloud.phala.com/<workspace>/apps/<app_id>/instances/<vm_uuid>`
 
-  Both use your workspace slug (not `dashboard`) and require the app_id or CVM uuid in the path. After landing through the redirect you will see one of these in the browser address bar.
-</Note>
+### What does the CLI do for me?
 
-### What happens under the hood
+It runs these steps in order:
 
-The CLI command maps to the following steps, in order:
+1. Reads the compose file and encrypts the env vars on your machine. The combined size is capped at a few hundred kilobytes.
+2. Asks Phala Cloud to set up the CVM. Phala Cloud picks a node, computes the `compose_hash` and `device_id`, and returns them with the KMS data: `chain_id`, `kms_contract_address`, the RPC URL and the `chain` object for viem. Nothing is on-chain yet.
+3. Deploys the app contract. The CLI calls `DstackKms.deployAndRegisterApp(deployer, disableUpgrades=false, allowAnyDevice=false, deviceId, composeHash)` from your `--private-key`. This is the only transaction your wallet signs. The CLI reads the new `appId` from the `AppDeployedViaFactory` event.
+4. Fetches the app's env-encryption public key. Each app has one, derived inside the KMS. The CLI uses it to encrypt your env vars for the commit call.
+5. Commits the CVM. The CLI sends the `app_id`, `compose_hash`, `contract_address` and the encrypted env to Phala Cloud. Phala Cloud checks on-chain that the app contract exists, the compose hash is allowed and the deployer address matches. Then it starts the CVM.
 
-1. **Read the compose file and encrypt env vars locally.** Size is capped at a few hundred kilobytes combined.
-2. **Provision the CVM** via the Phala Cloud backend. The backend picks a node, computes the `compose_hash` and `device_id`, and returns them together with the KMS metadata (`chain_id`, `kms_contract_address`, RPC URL, `chain` object for viem). At this point nothing is on-chain yet.
-3. **Deploy the DstackApp contract.** The CLI calls `KmsAuth.deployAndRegisterApp(deployer, disableUpgrades=false, allowAnyDevice=false, deviceId, composeHash)` from your `--private-key`. This is the single wallet-facing transaction. The resulting `appId` is read from the `AppDeployedViaFactory` event.
-4. **Fetch the CVM's env-encryption public key.** The backend has one per app, derived inside the KMS. The CLI uses it to encrypt your env vars for the commit call.
-5. **Commit the CVM provision.** The CLI sends the `app_id`, `compose_hash`, `contract_address`, and encrypted env to the backend, which then starts the CVM. The backend verifies on-chain that the DstackApp exists, the compose hash is registered, and the deployer address matches before flipping the CVM into the running state.
+If a step fails, the CLI tells you which one. The most common failure is a balance below 0.001 ETH. See [The CLI stops with "Not enough ETH"](#the-cli-stops-with-not-enough-eth).
 
-If any of those steps fail, the CLI prints a structured error with the step that failed and a suggested recovery. The most common failure is insufficient gas — the CLI enforces a minimum balance of 0.001 ETH before it sends the deploy transaction, and will abort with a clear message if your wallet is too empty.
+### Which flags will I use most?
 
-### Using the CLI with Ethereum instead of Base
+These, on top of the basic `--kms base -c docker-compose.yml --private-key`:
 
-Same command, `--kms ethereum` instead of `--kms base`:
+| Flag | Purpose |
+| --- | --- |
+| `-e <file-or-var>` | Encrypt env vars for the CVM. Takes a `.env` path or inline `KEY=VALUE`. Repeatable. |
+| `--wait` | Wait for the deployment to finish. On a new deployment, the command registers the app on-chain, commits the provision, and then waits until the CVM is running. If the CVM does not start, the command fails with the boot error and the CVM ID. On an update (`--cvm-id`), it waits for the update to finish. |
+| `--instance-type tdx.medium` | Pick a size instead of letting the scheduler decide. Use it when you need an exact vCPU, memory and disk size. |
+| `--no-public-logs`, `--no-public-sysinfo` | Keep logs and system info private. Use them for audit-sensitive workloads. |
+| `--rpc-url <url>` | Replace the default public RPC. Use an Alchemy, QuickNode or similar endpoint for production. |
+| `--kms ethereum` / `--kms eth` / `--kms fast-eth` | Deploy on Ethereum mainnet instead of Base. Budget real ETH for gas. `fast-eth` skips the finality wait. See [Which chain should I use?](#which-chain-should-i-use) |
+| `--json` | Print machine-readable JSON instead of the summary. |
+
+To deploy on Ethereum, use `--kms ethereum` (or its alias `--kms eth`) and a paid RPC:
 
 ```bash
 phala deploy \
@@ -250,25 +242,7 @@ phala deploy \
   --rpc-url https://your-alchemy-endpoint
 ```
 
-For Ethereum mainnet, using a paid RPC is strongly recommended — the default public endpoint may rate-limit during a deploy transaction, and rate limiting in the middle of a multi-step deploy is confusing to debug. Budget a few dollars of ETH for gas; the `deployAndRegisterApp` transaction is a contract deployment, so it is noticeably more expensive than a normal transfer.
-
-`--kms eth` is accepted as an alias for `--kms ethereum` if you prefer it.
-
-### Common CLI flag reference
-
-The flags you will reach for most often on top of the basic `--kms base -c docker-compose.yml --private-key`:
-
-| Flag | Purpose |
-| --- | --- |
-| `-e <file-or-var>` | Encrypt env vars for the CVM. Accepts a `.env` path or inline `KEY=VALUE`, repeatable. |
-| `--wait` | Wait for the deployment to finish. On a new deployment, the command registers the app on-chain, commits the provision, and then waits until the CVM is running. If the CVM does not start, the command fails with the boot error and the CVM ID. On an update (`--cvm-id`), it waits for the update to finish. |
-| `--instance-type tdx.medium` | Pick a specific size instead of letting the scheduler decide. Use when you care about exact vCPU / memory / disk. |
-| `--no-public-logs`, `--no-public-sysinfo` | Opt out of public log and system-info endpoints at deploy time. Private by default for audit-sensitive workloads. |
-| `--rpc-url <url>` | Override the default public RPC. Strongly recommended for production — pass an Alchemy, QuickNode, or equivalent endpoint. |
-| `--kms ethereum` / `--kms eth` | Deploy against Ethereum mainnet instead of Base. Budget real ETH for gas. |
-| `--json` | Emit machine-readable JSON instead of the human-readable summary. |
-
-A production-shaped deploy using several of these:
+A production deploy using several of these flags:
 
 ```bash
 phala deploy \
@@ -281,110 +255,97 @@ phala deploy \
   --rpc-url https://base-mainnet.g.alchemy.com/v2/<your-key>
 ```
 
-## Verifying Your Deployment
+## How do I check that the deploy worked?
 
-Once the CLI or dashboard has finished, three independent checks will confirm that the DstackApp contract is set up correctly.
+Run three checks: the contract on a block explorer, the app in the dashboard, and the CVM status in the CLI. After a good first deploy, all of these are true:
 
-### 1. Read the contract from a block explorer
+- `phala cvms get <cvm-name-or-id>` reports `Status: running`.
+- On the explorer, `owner()` on the app contract returns your wallet address.
+- On the explorer, `allowedComposeHashes(0x<hash>)` returns `true` for the hash the CLI or dashboard reported.
+- On the explorer, `allowedDeviceIds(0x<deviceId>)` returns `true` for the device the scheduler picked, or `allowAnyDevice()` returns `true`.
+- In the dashboard, the **On-Chain KMS** card on the app overview shows the three addresses. After you connect your wallet, it tells you whether you are the contract owner.
 
-Open the DstackApp contract on the appropriate explorer. The address is the `app_id` returned by the CLI (prepend `0x` to get the Basescan/Etherscan form), or the "DStack App" row in the dashboard's On-Chain KMS sidebar.
+If any of these is wrong, fix it before you send production traffic.
 
-On Basescan or Etherscan, click **Contract** -> **Read Contract** and check:
+### On a block explorer
 
-- `owner()` — should return your wallet address. After transferring ownership to a Safe, this is where you confirm the new owner address.
-- `allowedComposeHashes(0x<your compose hash>)` — should return `true`. Copy the compose hash from the CLI output or the app overview page.
-- `allowedDeviceIds(0x<your device id>)` — should return `true` for the device your CVM was scheduled on. Alternatively, `allowAnyDevice()` may return `true` if you explicitly chose that mode (not recommended for production).
+Open the app contract on Basescan or Etherscan. Its address is the `App contract` line from the CLI, or the dstack app row on the dashboard's **On-Chain KMS** card. The app contract is a proxy, so click **Contract**, then **Read as Proxy**, and check:
 
-You can sanity-check which wallet deployed the contract by looking at the transaction log for `AppDeployedViaFactory(appId, deployer)` on the KmsAuth contract.
+- `owner()` returns your wallet address. After you move ownership to a Safe, check the new owner here.
+- `allowedComposeHashes(0x<your compose hash>)` returns `true`. Copy the compose hash from the CLI output or the app overview page.
+- `allowedDeviceIds(0x<your device id>)` returns `true` for the device your CVM runs on. If you chose to allow any device, `allowAnyDevice()` returns `true` instead. Do not use that mode for production.
 
-### 2. Check the CVM status in the dashboard
+These plain getters read app epoch 0. A new app always starts at epoch 0, so they are right for a first deploy. After the owner moves the app epoch up on an epoch-capable contract (dstack 0.6.4 or newer), use `allowedComposeHashesAtEpoch` and `allowedDeviceIdsAtEpoch`. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
 
-Navigate to the app overview page at `https://cloud.phala.com/<your-workspace>/apps/<app_id>`. It has an **On-Chain KMS** sidebar that shows:
+To confirm which wallet deployed the contract, find the `AppDeployedViaFactory(appId, deployer)` event in the DstackKms contract's transaction log.
 
-- The DStack KMS (KmsAuth) contract address with a link to the explorer
-- The DStack App (DstackApp) contract address with a link to the explorer
-- The deployer address — and a **Connect** button that, after connecting your wallet, tells you whether your connected address is the contract owner
+### In the dashboard
 
-If the sidebar does not appear, the CVM is not using Onchain KMS — double-check that you picked the Base or Ethereum KMS card during deployment.
+Open the app overview page at `https://cloud.phala.com/<your-workspace>/apps/<app_id>`. Its **On-Chain KMS** card shows:
 
-To drill into a specific CVM — for logs, operations, compose content, or observability — use `https://cloud.phala.com/<your-workspace>/apps/<app_id>/instances/<vm_uuid>`.
+- The dstack KMS (DstackKms) contract address, with a link to the explorer.
+- The dstack app (DstackApp) contract address, with a link to the explorer.
+- The deployer address, with a **Connect** button. After you connect your wallet, it tells you whether your address is the contract owner.
+- The device allowlist status, for example "All N node on allowlist", with a **Manage** link to the Devices row.
 
-### 3. Check the CVM status from the CLI
+If the card is missing, the CVM does not use Onchain KMS. Check that you picked **Ethereum**, **Fast Ethereum** or **Base** as the key provider when you deployed.
+
+Under **Key Provider**, open **Overview**. The **Contract** card's **Owner** row shows the owner address and its type. The **Boot policy** card's **Devices** row lists the devices the app contract allows.
+
+For one CVM's logs, operations, compose content or metrics, open `https://cloud.phala.com/<your-workspace>/apps/<app_id>/instances/<vm_uuid>`.
+
+### From the CLI
 
 ```bash
 phala cvms get <cvm-name-or-id>
 ```
 
-The CLI accepts any of: the CVM name (if unique in your workspace), the CVM UUID, or the app_id. It prints Name, App ID, Status, vCPU, Memory, Disk Size, Dstack Image, and App URL. If the CVM reached `Status: running`, the KMS has already released the application keys, which means all three contract checks in step 1 passed at boot time.
+You can pass the CVM name (if it is unique in your workspace), the CVM UUID or the app_id. The CLI prints Name, App ID, Status, vCPU, Memory, Disk Size, Dstack Image and App URL. If the CVM shows `Status: running`, the KMS has released the app keys. That means the contract checks passed at boot.
 
-Note that `phala cvms get` does not currently print KMS metadata (chain, DstackApp address, compose hash). For those, use the dashboard sidebar from step 2.
+`phala cvms get` does not print KMS data such as the chain, the app contract address or the compose hash. For those, use the dashboard.
 
-If the CVM is stuck in a pre-running state, check the logs:
+If the CVM has not reached running, check its logs:
 
 ```bash
 phala logs <cvm-name-or-id>
 ```
 
-In a healthy boot you should see lines indicating that the dstack guest reached the KMS and received keys. In a failed boot the logs will typically call out the specific check that failed (compose hash, device ID, or attestation).
+In a good boot, the logs show the dstack guest reaching the KMS and getting keys. In a failed boot, the logs usually name the check that failed: compose hash, device ID or attestation.
 
-### What a healthy deployment looks like
+## What can go wrong?
 
-To summarize: after a successful first deploy, all of the following should be true.
+### The CLI stops with "Not enough ETH"
 
-- `phala cvms get <cvm-name-or-id>` reports `Status: running`.
-- On the explorer, `DstackApp.owner()` returns your wallet address.
-- On the explorer, `DstackApp.allowedComposeHashes(0x<hash>)` returns `true` for the hash the CLI or dashboard reported.
-- On the explorer, `DstackApp.allowedDeviceIds(0x<deviceId>)` returns `true` for the device the scheduler picked, or `DstackApp.allowAnyDevice()` returns `true`.
-- In the dashboard, the **On-Chain KMS** sidebar on the app overview page shows the three addresses and, after you connect your wallet, identifies you as the deployer.
+Your wallet holds less than 0.001 ETH on the target chain. The CLI checks this before it sends `deployAndRegisterApp`. Top up the wallet on that chain and retry. On Base, use the Base bridge or a withdrawal from a mainstream exchange. On Ethereum mainnet, a contract deployment costs L1 gas, so fund the wallet with enough ETH to cover it.
 
-If any of those is off, do not move on to production traffic until it is fixed.
+### The CLI says "Chain required for publicClient" or "Chain required for walletClient"
 
-## What's Next
+The SDK could not set up its connection to the chain. Set `--rpc-url` or `ETH_RPC_URL` and retry. You can check the variable with `echo $ETH_RPC_URL`.
 
-Your CVM is running. From here:
+### The app contract deploys but the CVM never reaches running
 
-- **To change the compose file.** See [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) for the single-command EOA path, or [Multisig and Governance](/phala-cloud/key-management/multisig-governance) if you plan to transfer ownership to a Safe or timelock.
-- **To allowlist more nodes** for HA or migration. See [Device Management](/phala-cloud/key-management/device-management).
-- **To transfer DstackApp ownership** to a Safe, timelock, or DAO. Read [Multisig and Governance](/phala-cloud/key-management/multisig-governance) **before** you transfer — an irreversible mistake leaves the CVM frozen on its current compose.
+Check the CVM logs first, in the dashboard or with `phala logs`. If the KMS rejected the CVM, the logs say so. The most common causes:
 
-## Troubleshooting
+- The compose hash computed on the node does not match the one the contract stores. This only happens if something changes the compose file after provisioning. If you see it, run the deploy again.
+- The device ID of the node the scheduler picked is not in `allowedDeviceIds`. On a fresh deploy this should not happen, because `deployAndRegisterApp` allows the current device ID in the same transaction. If it does, check the app contract on the explorer: `allowedDeviceIds(0x<deviceId>)` should return `true`.
+- The app contract's `owner` is not who you expect. If someone else's wallet created the contract, `owner()` on the explorer shows it.
 
-<AccordionGroup>
-  <Accordion title="The CLI aborts with 'Not enough ETH'">
-    The CLI enforces a minimum wallet balance of 0.001 ETH before it will send `deployAndRegisterApp`. Top up the wallet on the chain you are targeting and retry. On Base, the Base bridge or any mainstream exchange withdrawal works. On Ethereum mainnet, account for the L1 gas cost of a contract deployment — empty wallets will not do.
-  </Accordion>
+### Can I move my app to the other chain?
 
-  <Accordion title="The CLI says 'Chain required for publicClient' or 'Chain required for walletClient'">
-    This usually means `--rpc-url` was not set and `ETH_RPC_URL` is not in your environment either. Set one of them and retry. You can verify with `echo $ETH_RPC_URL`.
-  </Accordion>
+No. The app contract lives on one chain, and the KMS on that chain holds the keys. You cannot move a CVM from Ethereum to Base, or the other way, and keep the same keys. To switch chains:
 
-  <Accordion title="The DstackApp deploys but the CVM never reaches 'running'">
-    Check the CVM logs first, from the dashboard or with `phala logs`. If the KMS rejected the attestation, the logs will say so. The most common root causes are:
+1. Deploy a new CVM on the new chain with `phala deploy --kms base` or `--kms ethereum`.
+2. Point traffic and any persistent storage at the new CVM.
+3. Delete the old CVM.
 
-    - The compose hash computed on the node does not match what the contract stores. This normally only happens if something mutates the compose file after provisioning — unusual, but worth re-running the deploy if you see it.
-    - The device ID of the node the scheduler picked is not in `allowedDeviceIds`. On a fresh deploy this should not happen because `deployAndRegisterApp` registers the current device ID in the same transaction. If it does, cross-check the DstackApp on the explorer: `allowedDeviceIds(<deviceId>)` should be `true`.
-    - The DstackApp `owner` is not who you think it is. If the contract was created by someone else's wallet, `owner()` on the explorer will reveal it.
-  </Accordion>
+### The wallet asks for the wrong chain
 
-  <Accordion title="I picked the wrong chain and want to move the app to the other chain">
-    Onchain KMS is not portable across chains — the DstackApp lives on one chain, and the KMS on that chain is the one that holds the keys. You cannot migrate a deployed CVM from Ethereum to Base (or vice versa) while keeping the same keys. The practical workflow is:
+Your browser wallet is on a different network. Open the wallet extension, switch to Base (chain ID 8453) or Ethereum mainnet (chain ID 1), then click **Deploy and Continue** again. The dashboard rejects the transaction if your wallet's chain ID does not match the KMS you picked.
 
-    1. Deploy a fresh CVM on the new chain with `phala deploy --kms base` or `--kms ethereum`.
-    2. Point traffic and any persistent storage at the new CVM.
-    3. Delete the old CVM.
+## Next steps
 
-    Plan the chain choice up front.
-  </Accordion>
-
-  <Accordion title="The dashboard wallet pop-up is asking for the wrong chain">
-    Your browser wallet is still on a different network. Open the wallet extension and switch to Base (chain ID 8453) or Ethereum Mainnet (chain ID 1), then click **Deploy and Continue** again. The dashboard will reject the transaction if the chain ID from your wallet does not match the KMS you selected.
-  </Accordion>
-</AccordionGroup>
-
-## Next Steps
-
-- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) — roll a new compose file when you hold the DstackApp owner key as an EOA.
-- [Multisig and Governance](/phala-cloud/key-management/multisig-governance) — the prepare-and-commit flow for compose updates when the DstackApp owner is a Safe, timelock, DAO, or any custom contract. Also covers webhook notifications for pending approvals.
-- [Device Management](/phala-cloud/key-management/device-management) — how `device_id` is derived, how to allow new nodes, and how to recover when a node's device ID drifts after a hardware change.
-- [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms) — the conceptual model if you want to revisit the contracts and boot-time flow.
-- [Error Codes reference](/phala-cloud/references/error-codes) — the full catalog of `ERR-01-*` codes returned by the CVM API.
+- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms): roll out a new compose file when a wallet whose private key you hold owns the app contract.
+- [Multisig and Governance](/phala-cloud/key-management/multisig-governance): the prepare-and-commit flow when a Safe, Timelock, DAO or other contract owns the app contract. It also covers webhook notifications for pending approvals. Read it before you transfer ownership.
+- [Device Management](/phala-cloud/key-management/device-management): how the device ID is derived, how to allow more nodes for HA or migration, and how to recover after a hardware change.
+- [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms): the contracts and the boot-time flow.
+- [Error Codes reference](/phala-cloud/references/error-codes): every `ERR-01-*` code the CVM API returns.

@@ -274,22 +274,111 @@ batch.results.forEach(r => {
 
 ---
 
-## setAppLaunchToken / clearAppLaunchToken
+## setAppLaunchToken
 
-`POST /apps/{appId}/launch-token` / `DELETE /apps/{appId}/launch-token`
+`POST /apps/{appId}/launch-token`
 
-`setAppLaunchToken` sets or rotates the app's launch token and returns it once, with its hash. Leave out `launchToken` to have Phala Cloud generate one. Then update each CVM's `requirements.launch_token_hash` to the returned hash with [`patchCvm`](/phala-cloud/references/cloud-js-sdk/cvm-configuration#patchcvm). `clearAppLaunchToken` removes the token; remove the hash from every CVM first. Phala Cloud and the node operator can read the token. See [Launch Token](/phala-cloud/cvm/launch-token).
+Issues a launch token and returns it once, with its hash. Leave out `launchToken` to have Phala Cloud generate one. The token becomes the app's newest token; the app keeps every token it has issued. No CVM changes: stage the hash on the CVMs with [`stageAppLaunchToken`](#stageapplaunchtoken), then apply each CVM's draft. Phala Cloud and the node operator can read the token. See [Launch Token](/phala-cloud/cvm/launch-token).
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `appId` | `string` | Yes | App ID (hex) |
-| `launchToken` | `string` | No | `setAppLaunchToken` only. Token to set, at least 32 bytes. |
+| `launchToken` | `string` | No | Token to set, at least 32 bytes. |
 
-**Returns:** `setAppLaunchToken` returns `{ launch_token, launch_token_hash }`. `clearAppLaunchToken` returns nothing.
+**Returns:** `{ launch_token, launch_token_hash }`
+
+**Example:**
 
 ```typescript
-const { launch_token_hash } = await client.setAppLaunchToken({ appId: "0123...cdef" });
-await client.patchCvm({ id: "my-app", compose: { requirements: { launch_token_hash } } });
+const { launch_token } = await client.setAppLaunchToken({ appId: "0123...cdef" });
+```
+
+---
+
+## getAppLaunchTokenStatus
+
+`GET /apps/{appId}/launch-token`
+
+Reads whether the app's launch token is off, on or changing, and what each CVM carries and has staged. Never returns a token.
+
+**Parameters:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `appId` | `string` | Yes | App ID (hex) |
+
+**Returns:** `AppLaunchTokenStatus`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `state` | `"off" \| "on" \| "changing"` | `off`: no CVM carries a hash. `on`: every CVM carries the same one. `changing`: otherwise. |
+| `change_target` | `"token" \| "none" \| null` | Where the CVMs are going: to `target_hash` (`token`) or to no hash (`none`). `null` when idle. |
+| `target_hash` | `string \| null` | Hash of the token the change moves to |
+| `cvm_total` | `number` | Number of CVMs of the app |
+| `cvm_applied` | `number` | Number of CVMs that reached the change |
+| `cvms` | `array` | Per-CVM status: `vm_uuid`, `name`, `requires_token`, `at_target`, `has_staged_change`, `launch_token_hash` and `staged_launch_token_hash` |
+
+**Example:**
+
+```typescript
+const status = await client.getAppLaunchTokenStatus({ appId: "0123...cdef" });
+console.log(`${status.state}: ${status.cvm_applied}/${status.cvm_total} CVMs`);
+```
+
+---
+
+## stageAppLaunchToken
+
+`POST /apps/{appId}/launch-token/stage`
+
+Adds a draft entry to every CVM of the app that changes only `requirements.launch_token_hash`. Nothing is applied and no CVM restarts: apply each CVM's draft afterwards. A CVM that fails is reported in its own result and does not stop the others.
+
+**Parameters:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `appId` | `string` | Yes | App ID (hex) |
+| `target` | `"newest" \| "none"` | Yes | Stage the newest token's hash, or the removal of the hash |
+| `dryRun` | `boolean` | No | Check and preview every CVM without storing any draft |
+
+**Returns:** `StageAppLaunchTokenResult`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `target_hash` | `string \| null` | The hash staged; `null` when removing the hash |
+| `dry_run` | `boolean` | Whether this was a preview |
+| `cvms` | `array` | Per-CVM result: `vm_uuid`, `name`, `status` (`staged`, `preview`, `skipped` or `error`), `current_compose_hash`, `preview_compose_hash`, `needs_onchain_registration`, `diff`, `error_code` and `error_message` |
+
+**Example:**
+
+```typescript
+const preview = await client.stageAppLaunchToken({
+  appId: "0123...cdef",
+  target: "newest",
+  dryRun: true,
+});
+```
+
+---
+
+## cancelAppLaunchTokenChange
+
+`POST /apps/{appId}/launch-token/cancel`
+
+Removes only the staged launch token entries from every CVM's draft. Other staged entries and every token stay, and repeating the call changes nothing.
+
+**Parameters:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `appId` | `string` | Yes | App ID (hex) |
+
+**Returns:** Nothing.
+
+**Example:**
+
+```typescript
+await client.cancelAppLaunchTokenChange({ appId: "0123...cdef" });
 ```

@@ -1,98 +1,95 @@
 ---
 title: Multisig and Governance
-description: Run production Onchain KMS apps with Safe, Timelock, or DAO ownership using the prepare and commit flow.
+description: Let a Safe, Timelock, or DAO approve every code update of an Onchain KMS app, using the prepare and commit flow and webhooks.
 ---
 
-Production apps often need more than a single hot wallet for code updates. This page walks through transferring DstackApp ownership to a Safe or governance contract, then using the CLI prepare and commit flow (and webhooks) to push compose updates without the CVM operator ever holding the owner key.
+On Onchain KMS, your app contract decides which code may get your app's keys. Its owner approves each new compose hash. By default, the owner is the wallet that deployed the app. This page shows how to hand that role to a Safe, Timelock, or DAO, and how to ship updates after that.
 
-For a primer on which contracts govern what, see [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms). For the EOA-owned update path that this page replaces once ownership is transferred, see [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms). For device-level operations, see [Device Management](/phala-cloud/key-management/device-management).
+New to the contracts? Start with [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms). If one wallet still owns your app, see [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms).
 
-## When to Use Multisig
+## When should I use a multisig?
 
-Use multisig ownership when no single person on your team should be able to push a compose update on their own. Typical triggers:
+Use one when no single person should be able to change the code your app runs. Common reasons:
 
-- Production apps where an unauthorized code change has material impact on users or funds.
-- Compliance programs that require separation of duties for production changes.
-- DAO-governed apps where token holders vote on what code runs.
-- Insurance or audit requirements that ask for m-of-n approval on sensitive deployments.
+- A bad code change could cost your users money or data.
+- Your compliance rules require more than one person to approve production changes.
+- Token holders vote on what code runs.
+- An auditor or insurer asks for m-of-n approval.
 
-The trade-off is speed. Every compose change has to be proposed, signed by enough owners, mined, and then committed back to Phala Cloud. Hot-patching a broken build takes minutes to hours instead of seconds. Plan release cycles accordingly, and keep an EOA-owned staging app for fast iteration.
+The cost is speed. Every update waits for enough signers. A hotfix can take hours instead of seconds. Keep a second app owned by a single wallet for testing.
 
-Phala Cloud does not host a multisig for you. You bring your own Safe, Timelock, DAO contract, or any other contract that exposes an owner role. Phala Cloud only cares about one thing: the `owner()` of your DstackApp contract must be able to authorize `addComposeHash(bytes32)` calls. Whatever contract shape makes that happen is up to you.
+Phala Cloud does not run the multisig for you. Bring any contract that can act as the owner: a Safe, a Timelock, a DAO contract, or your own.
 
-## Ownership Model Recap
+## What does the owner control?
 
-Your DstackApp contract stores:
+Your app contract stores three things the KMS checks before it releases keys:
 
-- `owner` — the address allowed to call `addComposeHash`, `addDevice`, `removeDevice`, `setAllowAnyDevice`, and `transferOwnership`.
-- `allowedComposeHashes` — the set of compose hashes approved to boot under this app identity.
-- `allowedDeviceIds` — the set of nodes allowed to host this app (see [Device Management](/phala-cloud/key-management/device-management)).
+- The compose hashes allowed to run.
+- The nodes (devices) allowed to host the app. See [Device Management](/phala-cloud/key-management/device-management).
+- The owner, the only address that can change the two lists above.
 
-By default, `owner` is the deployer EOA that created the app. The CLI `phala deploy --cvm-id ... --private-key ...` path works as long as that EOA still holds ownership. To move to multisig, you transfer ownership to a contract address, after which direct EOA updates fail and all future updates go through the prepare and commit flow.
+The owner controls your app only. It cannot touch the KMS contract that Phala runs, and it cannot read keys. It can rotate your app's keys by moving the [app epoch](/phala-cloud/key-management/understanding-onchain-kms#what-is-an-app-epoch) up.
 
-<Note>
-  `owner` on DstackApp governs your application identity only. It does not control the KmsContract that Phala operates, and it cannot mint or rotate keys by itself. Keys are still derived inside the TEE after KMS verifies attestation against whatever compose hashes `owner` has approved.
-</Note>
+## How do I move ownership to a Safe?
 
-## Transferring Ownership to a Safe
+Call `transferOwnership(address)` on your app contract from the wallet that owns it now. On a contract from dstack 0.6.0 or newer, the new owner must then call `acceptOwnership()`. Until it does, the old wallet stays the owner.
 
 <Warning>
-  Ownership transfer is a one-way on-chain action. If you transfer to an address that cannot sign (a contract that does not implement `addComposeHash` forwarding, a Safe with the wrong threshold, a mistyped address), you lose the ability to update the app forever. Always test the full flow on a throwaway DstackApp first.
+  The old wallet cannot take ownership back. If the new owner cannot sign, for example because of a mistyped address or a Safe with an impossible threshold, nobody can update the app again. Test the whole flow on a throwaway app first.
 </Warning>
 
-The transfer itself is a plain `transferOwnership(address)` call on the DstackApp contract. You do it from the current owner EOA using any Ethereum or Base tool you prefer.
+1. Create your Safe at [app.safe.global](https://app.safe.global) on the same chain as your app (Base or Ethereum). Write down its address and threshold, for example 3 of 5.
+2. Open your app contract on [Basescan](https://basescan.org) or [Etherscan](https://etherscan.io). Its address is your app ID with a `0x` prefix.
+3. The app contract is a proxy. Open the **Contract** tab and pick **Write as Proxy**, not **Write Contract**. If that tab is empty, click **Verify** on the proxy first.
+4. Click **Connect to Web3** and connect the wallet that owns the app.
+5. Call `transferOwnership` with the Safe address.
+6. On a contract from dstack 0.6.0 or newer, open the Safe and submit `acceptOwnership()` to the app contract. Collect signatures and run it.
+7. Check the result. Under **Read as Proxy**, `owner()` should return the Safe address. In the dashboard, under **Key Provider** → **Overview**, the **Owner** row of the **Contract** card shows the Safe address with a `Safe N of M` badge.
 
-1. Deploy your Safe first, or have its address handy. On Base, use [safe.global](https://app.safe.global) with the network set to Base. Record the Safe address (for example `0x1234...abcd`) and the signer threshold (for example 3-of-5).
-2. Open your DstackApp contract on [Basescan](https://basescan.org) or [Etherscan](https://etherscan.io). The address is the same as your app ID with a `0x` prefix. You can also find it on the Phala Cloud dashboard under the app overview.
-3. DstackApp is deployed as a **proxy contract**, so its write methods live on the proxy page, not the implementation. Go to the **Contract** tab and choose **Write as Proxy** (not **Write Contract**). If the **Write as Proxy** tab is missing or shows no functions, click the **Verify** link on the proxy first — Basescan/Etherscan needs the implementation address resolved before it can expose the proxy's write methods.
-4. Click **Connect to Web3** and connect the EOA that currently owns the app.
-5. Find `transferOwnership` in the write methods. Enter the Safe address. Submit and wait for confirmation.
-6. Verify on-chain. Switch to **Read as Proxy** and call `owner()`. It should return the Safe address.
+A Timelock or DAO works the same way. Use any tool you like: Basescan, Safe Transaction Builder, `cast send`, or a Foundry script.
 
-From this moment on, `phala deploy --cvm-id <id> --private-key <eoa-key>` will fail with an owner-mismatch error on the `addComposeHash` step. Do not panic — this is expected. All future compose updates go through the prepare and commit flow described below.
+Once the Safe owns the app, `phala deploy --cvm-id <id> --private-key <key>` fails on the on-chain step. From now on, every update uses the prepare and commit flow below.
 
-If your governance contract is a Timelock, DAO voting contract, or any other shape, the steps are the same. You are simply calling `transferOwnership(address)` from the EOA that currently holds the role. Use whichever UI you prefer — Basescan, Etherscan, Safe Transaction Builder, `cast send`, Foundry scripts — the on-chain effect is identical.
+### Can I move ownership back?
 
-## The Prepare, Approve, Commit Model
+Only the new owner can. It calls `transferOwnership` again with the address you want, and on a contract from dstack 0.6.0 or newer, that address then calls `acceptOwnership()`. For a Safe, that means a Safe transaction signed by enough owners.
 
-With EOA ownership, the CLI does everything in one shot: it reads your compose file, computes the hash, sends `addComposeHash` to the chain, and tells Phala Cloud to roll the update forward. With multisig ownership, that one step splits into three phases across two different actors.
+## How does an update work without the owner key?
 
-<Note>
-  **The CVM does not restart until Phase 3 completes.** Prepare and approve are both no-ops from the running CVM's point of view — the live workload keeps serving traffic under the old compose hash throughout. Only when commit succeeds does Phala Cloud save the new compose, re-encrypt env vars, and trigger the restart. If you abandon a flow halfway, there is nothing to roll back.
-</Note>
+With a single wallet, the CLI does everything in one step. With a multisig, the update splits into three steps, and different people can run each one.
 
-**Phase 1 — Prepare.** The CVM operator runs `phala deploy --cvm-id ... --prepare-only -c new-compose.yml`. Phala Cloud computes the compose hash, checks current on-chain state, and mints a one-time commit token (a UUID) valid for 14 days. The CLI prints the compose hash, the exact on-chain action required, and the commit URLs. Nothing on-chain has changed yet, and the CVM keeps running its existing compose hash.
+1. **Prepare.** An operator sends the new compose to Phala Cloud. Phala Cloud saves it, computes its compose hash, and returns a commit token. Nothing changes on chain.
+2. **Approve.** The owner (your Safe, Timelock, or DAO) allows the compose hash on the app contract. Phala Cloud is not involved.
+3. **Commit.** Someone sends the commit token and the transaction hash to Phala Cloud. Phala Cloud checks the chain, then updates the CVM.
 
-**Phase 2 — Approve.** A human (or a governance contract) takes the compose hash from Phase 1 and submits `addComposeHash(bytes32)` to the DstackApp contract through the Safe, Timelock, or DAO. This is where signatures are collected and the transaction is mined. Phala Cloud is not involved in Phase 2 at all — the approvers only need the compose hash and the DstackApp contract address. The CVM is still running the old compose during this phase.
+The CVM keeps running the old code until the commit. If you stop halfway, there is nothing to roll back. Drop the token.
 
-**Phase 3 — Commit.** Once the on-chain transaction is mined, someone (the original operator, a CI job, or an automation bot) tells Phala Cloud the transaction landed. The backend verifies that the compose hash is now registered on-chain and that the provided transaction hash contains the expected state change, then rolls the CVM update forward — this is the point where the CVM actually restarts onto the new compose.
+### How long does the commit token last?
 
-A few properties of this design worth internalizing:
+14 days after prepare. Only the latest token for a CVM works.
 
-- **Commit tokens expire after 14 days.** If approval takes longer, re-run prepare. The expiry is enforced by the Phala Cloud backend. For a simple Safe with a few signers this is rarely a problem, but see the Timelock note below.
-- **Re-preparing invalidates the previous token.** If you run `--prepare-only` twice for the same CVM, only the second token works. This is intentional: it prevents stale updates from racing with newer ones. If two people are preparing in parallel, coordinate offline first.
-- **Prepare is idempotent with respect to the compose file.** If the compose file has not changed, re-running prepare gives you a fresh token pointing at the same compose hash.
-- **Prepare does not touch the CVM.** The CVM keeps running the old compose hash until Phase 3 completes. If you cancel mid-flow, nothing rolls back — just discard the token.
+- If approval takes longer than 14 days, prepare again.
+- Preparing again cancels the old token. If two people prepare at once, agree on which one to use first.
+- Preparing the same compose again gives a new token for the same compose hash.
+- If the API key that ran prepare is revoked, the token stops working.
 
-### Long-delay Timelocks and the 14-day window
+### What if my Timelock delay is longer than 14 days?
 
-If your governance contract is a Timelock with a delay approaching or exceeding 14 days, the straightforward "prepare, propose, wait, execute, commit" sequence can fail at commit time: by the time the Timelock delay elapses, the commit token has already expired.
+The token would expire before the Timelock runs. Work around it, because the approval only needs the compose hash, not the token:
 
-The fix is to decouple the Phase 2 on-chain action from the Phase 1 token's lifetime. Phases 2 and 3 only need to agree on the **compose hash**, not the token, because the backend verifies the chain state by hash. Concretely:
+1. Run prepare once to learn the compose hash. Ignore the token.
+2. Queue the approval call for that hash in your Timelock. See [Which call do I submit?](#which-call-do-i-submit)
+3. When the delay ends, run the transaction. Save its transaction hash.
+4. Run prepare again with the exact same compose file. You get a fresh token for the same hash.
+5. Commit right away with the fresh token and the transaction hash.
 
-1. Run `phala deploy --cvm-id ... --prepare-only` once to discover the compose hash. Record it and discard the token — you will not use it.
-2. Encode `addComposeHash(bytes32)` with that hash and queue it through your Timelock immediately.
-3. Wait for the Timelock delay to elapse and execute the transaction on-chain. Record the resulting transaction hash.
-4. Run `phala deploy --cvm-id ... --prepare-only` again with the same compose file. This produces a fresh 14-day token pointing at the same compose hash.
-5. Immediately commit with the fresh token and the real transaction hash.
+Do not change the compose file between the two prepares. Any change makes a new hash, and your approval no longer matches.
 
-The second prepare is cheap (no on-chain writes) and exists solely to give you a current token. Keep the compose file identical across both prepare calls — any edit between them changes the hash and invalidates the on-chain approval you already waited days for.
+On an epoch-capable contract, the approval covers the current epoch and the next one. If the epoch moves up twice while the Timelock waits, the approval no longer counts. Avoid calling `advanceAppEpoch` during that time.
 
-## CLI: Prepare Phase
+## How do I prepare an update?
 
-### Compose updates
-
-For a normal compose file update:
+Run deploy with `--prepare-only`:
 
 ```bash
 phala deploy --cvm-id <cvm-uuid> \
@@ -101,20 +98,20 @@ phala deploy --cvm-id <cvm-uuid> \
   -e .env
 ```
 
-The `-e .env` is optional; include it if you are changing environment variables alongside the compose file. Environment variables are encrypted with the app's public key and bound to the commit token — they land atomically when Phase 3 runs.
+`-e .env` is optional. Add it if you are changing environment variables too. They are encrypted and held with the token, and they take effect at commit.
 
-Human-readable output (exactly what the CLI prints with `--no-json` or when running interactively):
+The CLI prints:
 
 ```
 CVM update prepared successfully (pending on-chain approval).
 
-Compose Hash:    0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9
+Compose Hash:    0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7
 App ID:          0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3
-Device ID:       0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8
+Device ID:       0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c
 Chain:           Base (ID: 8453)
 Contract:        https://basescan.org/address/0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3
 Commit Token:    a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a
-Commit URL:      https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=ff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9
+Commit URL:      https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=fc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7
 API Commit URL:  https://cloud-api.phala.com/api/v1/cvms/01234567-89ab-cdef-0123-456789abcdef/commit-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a (POST)
 
 On-chain Status:
@@ -125,38 +122,32 @@ To complete the update after on-chain approval:
   phala deploy --cvm-id 01234567-89ab-cdef-0123-456789abcdef \
     --commit \
     --token a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a \
-    --compose-hash 0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9 \
+    --compose-hash 0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7 \
     --transaction-hash <tx-hash>
 ```
 
-Every field carries information the approver or an automation needs:
+What each line is for:
 
-- **Compose Hash** — the 32-byte keccak256 hash of your compose document, prefixed with `0x`. This is the exact `bytes32` argument to pass to `addComposeHash` on-chain. It also serves as the idempotency key for the update.
-- **App ID** — the DstackApp contract address (same as the app ID with `0x` prefix). This is the `to` address for the on-chain transaction.
-- **Device ID** — the device identifier for the node currently hosting this CVM. It is shown so you can confirm whether the device is already allowed. If you see `Device ID: NOT registered`, you also need to call `addDevice(bytes32)` as part of the multisig flow (see section below).
-- **Chain** — human-readable chain name and EIP-155 chain ID. Double-check that your Safe and your CLI are pointed at the same chain.
-- **Contract** — a block explorer link to the DstackApp contract. Use this to verify `owner()` before approving, and to review the on-chain state after.
-- **Commit Token** — the UUID that unlocks Phase 3. It expires 14 days from prepare time. Treat it like a one-time API key.
-- **Commit URL** — the dashboard Confirm Update page. Share this with approvers who want a guided UI for Phase 3.
-- **API Commit URL** — the raw `POST` endpoint for Phase 3. Use this from CI or scripts.
-- **On-chain Status** — a live snapshot read from the chain at prepare time. It tells you whether `addComposeHash` and `addDevice` are strictly required, or whether the state is already good (for example, if the compose hash is already registered from a previous aborted flow).
+- `Compose Hash`: what the owner must allow. It is a 32-byte hash with a `0x` prefix.
+- `App ID`: your app contract address, the target of the approval.
+- `Device ID`: the node that runs the CVM. If it shows `NOT registered`, the owner must allow this device too.
+- `Chain` and `Contract`: which chain and contract to use. Make sure your Safe is on the same chain.
+- `Commit Token`: finishes the update. Treat it like a password.
+- `Commit URL`: opens the dashboard page where anyone with the link can commit.
+- `API Commit URL`: the endpoint for scripts and CI.
+- `On-chain Status`: what the contract allows right now.
 
-The same data is available as JSON for automation:
+The prepare output does not include the call to submit. To get it, use the dashboard **Compose hashes** page or the webhook. See [How do I approve the update?](#how-do-i-approve-the-update)
 
-```bash
-phala deploy --cvm-id <cvm-uuid> \
-  --prepare-only \
-  -c new-compose.yml \
-  --json
-```
+For scripts, add `--json`:
 
 ```json
 {
   "success": true,
   "prepare_only": true,
-  "compose_hash": "0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
+  "compose_hash": "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
   "app_id": "0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3",
-  "device_id": "0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8",
+  "device_id": "0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c",
   "kms_info": { "chain_id": 8453, "kms_contract_address": "0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C" },
   "chain_id": 8453,
   "contract_explorer_url": "https://basescan.org/address/0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3",
@@ -166,14 +157,18 @@ phala deploy --cvm-id <cvm-uuid> \
     "is_allowed": false
   },
   "commit_token": "a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a",
-  "commit_url": "https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=ff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
+  "commit_url": "https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=fc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
   "api_commit_url": "https://cloud-api.phala.com/api/v1/cvms/01234567-89ab-cdef-0123-456789abcdef/commit-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a"
 }
 ```
 
-### Replicating to a new node
+### Why did prepare give me no token?
 
-Replication to an additional node (for HA or migration) uses the same prepare mechanism:
+Because there is nothing to approve. Prepare skips the token when the compose hash did not change, or when the contract already allows the new hash. The CLI prints the compose hash and a message instead. Deploy the update the normal way.
+
+### How do I prepare a replica on a new node?
+
+Use replicate with `--prepare-only`:
 
 ```bash
 phala cvms replicate <source-cvm-id> \
@@ -181,203 +176,203 @@ phala cvms replicate <source-cvm-id> \
   --prepare-only
 ```
 
-The replicate prepare path prints the same fields as the deploy prepare path. If the target node's `device_id` is not already on the allowlist, the on-chain status will show `Device ID: NOT registered` — in that case you need to run two separate on-chain actions as part of Phase 2: `addDevice(bytes32)` for the new device, then `addComposeHash(bytes32)` if the compose hash is also missing. Both can be batched into a single Safe transaction (see the Transaction Builder section below).
+It prints the same token and URLs, without the **Chain** and **Contract** lines. If the new node shows `Device ID: NOT registered`, the owner must allow that device as well as any new compose hash. Both calls can go in one Safe batch. See [Device Management](/phala-cloud/key-management/device-management) to look up a node's device ID.
 
-See [Device Management](/phala-cloud/key-management/device-management) for how to look up `device_id` for a given node.
+### What does On-chain Status tell me?
 
-### What is on-chain Status telling me?
+It tells you which approvals you still need, as of prepare time:
 
-`onchain_status` reflects the actual DstackApp state at prepare time. There are three useful combinations:
+- `compose_hash_allowed: false` and `device_id_allowed: true`: allow the compose hash only. This is the usual case.
+- `compose_hash_allowed: false` and `device_id_allowed: false`: allow both the device and the compose hash, ideally in one batch.
+- `compose_hash_allowed: true`: the hash is already allowed. Skip the approval and commit without a transaction hash.
 
-- `compose_hash_allowed: false` and `device_id_allowed: true` — standard case for a compose file change on an existing node. Approve `addComposeHash` only.
-- `compose_hash_allowed: false` and `device_id_allowed: false` — new node and new compose hash. Approve `addDevice` and `addComposeHash`, ideally in a single Safe batch.
-- `compose_hash_allowed: true` — the compose hash was already registered, perhaps by a previous aborted prepare. You can skip Phase 2 entirely and go straight to Phase 3 with `--transaction-hash already-registered`.
+`device_id_allowed` is also `true` when the contract allows any device.
 
-## Approve Phase — Three Paths
+## How do I approve the update?
 
-The approve phase is off the Phala Cloud backend. Whoever holds signing power on the owner contract runs an on-chain transaction that calls `addComposeHash(bytes32)` (and possibly `addDevice(bytes32)`) on the DstackApp contract. How they do it depends on your governance setup.
+The owner allows the compose hash on the app contract, and the device too if needed. You can do it from the dashboard, the Safe app, or any governance tool.
 
-### Path A: Dashboard Confirm Update page
+### Which call do I submit?
 
-The simplest path is for a single human approver who personally holds a signing wallet. Open the `Commit URL` from the prepare output. It takes you to the Confirm Update page, which shows:
+It depends on your contract version, so check it before you approve anything. An epoch-capable contract (dstack 0.6.4 or newer) has no `addComposeHash`. A legacy contract (dstack 0.6.3 or older) has no epochs. [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract) shows how to check, lists every call for each version, and explains app epochs.
 
-- Workspace name and slug
-- CVM name and App ID
-- The compose hash to register (with a copy button)
-- Who initiated the prepare and when
-- An input for the transaction hash
-- A large **Commit Update** button
+The CLI and the dashboard pick the right call for you. You only need the calls below when you submit one yourself, for example from a Safe.
 
-![Confirm Update page with compose hash and transaction hash input](/images/cloud/app-overview-pending-update.jpg)
+On an epoch-capable contract, read `currentAppEpoch()` first. Then call:
 
-The page does not sign the on-chain transaction for you. You still need to run `addComposeHash` from your wallet (via Basescan, Etherscan, Safe, or any other tool), then paste the resulting transaction hash into the form. Once you click **Commit Update**, the dashboard calls the same `POST /cvms/{id}/commit-update` endpoint that the CLI calls in Phase 3, and the backend verifies the transaction receipt before rolling the update forward.
+```
+addComposeHashAtEpochs(<current>, <current + 1>, <compose hash>)
+```
 
-If the compose hash is already registered on-chain (see `onchain_status.compose_hash_allowed: true`), leave the transaction hash field empty. The backend will accept `already-registered` as a sentinel and only re-verify state.
+For example, if the current epoch is 3: `addComposeHashAtEpochs(3, 4, 0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7)`. A new device uses `addDeviceAtEpochs` with the same two epoch numbers.
 
-### Path B: Gnosis Safe Transaction Builder
+On a legacy contract, call `addComposeHash(<compose hash>)`, and `addDevice(<device id>)` for a new device.
 
-For a Safe-owned app, most teams use the official Transaction Builder app.
+Always send the call to your app contract (the **App ID**), never to the KMS contract.
 
-1. Open your Safe at [app.safe.global](https://app.safe.global). Make sure the network matches the chain from the prepare output (Base or Ethereum).
+### With the dashboard
+
+Open your app, go to **Key Provider**, then **Compose hashes**.
+
+If the owner is a wallet you can connect in the browser, register the hash there and sign.
+
+If the owner is a Safe or another contract, click **Register calldata**. The page shows the **Contract**, **Function**, **Arguments**, and **Data** to submit. On an epoch-capable contract it also shows the **App epochs** the call covers. Copy **Data** into your Safe, Timelock, or DAO proposal. When the owner is a Safe, the **Owner** row of the **Contract** card on **Key Provider** → **Overview** has an **Open Safe** link.
+
+### With Safe Transaction Builder
+
+1. Open your Safe at [app.safe.global](https://app.safe.global). Check that the network matches the chain from prepare.
 2. Go to **Apps** and open **Transaction Builder**.
-3. Paste the DstackApp contract address (the **App ID** field from prepare output) into the address field. The Transaction Builder will fetch the ABI from Basescan/Etherscan if the contract is verified. If auto-fetch fails, paste the ABI for `addComposeHash(bytes32)` manually — you can copy it from any existing DstackApp contract page on the explorer.
-4. Select `addComposeHash` from the method dropdown.
-5. Enter the compose hash from the prepare output as the `bytes32` parameter. Triple-check the value — it is the single most important field and it is irreversible once executed. A mistyped hash means you authorized the wrong code to run.
-6. Click **Add Transaction**. If you also need to allow a new device, click **Add Transaction** again, select `addDevice`, and enter the `device_id` from the prepare output. Both actions end up in the same Safe batch.
-7. Click **Create Batch**, then **Send Batch**. This creates a Safe transaction pending signatures.
-8. Have the other signers approve through Safe's Transactions tab until the threshold is met.
-9. Execute the transaction. Copy the resulting transaction hash — you will need it for Phase 3.
+3. Paste your app contract address (the **App ID**). If the ABI does not load, turn on custom data and paste the **Data** from the dashboard instead.
+4. Pick `addComposeHashAtEpochs` on an epoch-capable contract, or `addComposeHash` on a legacy one. Fill in the arguments from [Which call do I submit?](#which-call-do-i-submit)
+5. Check the compose hash three times. A wrong hash approves the wrong code, and it cannot be undone without another vote.
+6. Click **Add Transaction**. If a new device needs approval too, add a second transaction for it.
+7. Click **Create Batch**, then **Send Batch**.
+8. Collect signatures until the threshold is met, then run it. Copy the transaction hash for the commit.
 
 <Tip>
-  The Transaction Builder does not verify that the compose hash matches anything meaningful. You are trusting the prepare output. Before signing, cross-check the compose hash against the git commit or release artifact that the hash was computed from. The backend re-hashes the compose document at commit time, so a mismatch between the file you prepared and the file currently saved on Phala Cloud will surface as `HASH_INVALID_OR_EXPIRED`.
+  The Safe does not know what the hash means. Before you sign, compute the compose hash yourself from the release you meant to ship, and compare.
 </Tip>
 
-### Path C: Custom governance contract (Timelock, DAO)
+### With a Timelock or DAO
 
-If your owner is a Timelock or a DAO voting contract, you typically need to encode a generic proposal targeting the DstackApp contract. Two pieces of information are required:
+Most governance contracts want a target address and the encoded call:
 
-- **Target** — the DstackApp contract address (the `app_id` field from prepare output, with `0x` prefix).
-- **Calldata** — the ABI-encoded call to `addComposeHash(bytes32)` with the compose hash as the argument.
+- **Target** is your app contract address.
+- **Data** is the encoded approval call.
 
-<Warning>
-  The `onchain_action.calldata` field in the webhook payload (see the next section) contains only the raw compose hash, **not** the fully ABI-encoded calldata that most governance contracts expect. You must encode the function call yourself before submitting to a Timelock or DAO proposer. The field name is kept generic because different governance frameworks expect different input shapes.
-</Warning>
-
-To encode the calldata, use any Ethereum tooling. With `cast` (Foundry):
+The easiest source for **Data** is the dashboard **Register calldata** button or the webhook `onchain_action.data` field. To build it yourself, use `cast` from Foundry. For an epoch-capable contract:
 
 ```bash
-cast calldata "addComposeHash(bytes32)" \
-  0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9
+APP=0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3
+HASH=0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7
+EPOCH=$(cast call $APP "currentAppEpoch()(uint256)" --rpc-url $RPC_URL)
+
+cast calldata "addComposeHashAtEpochs(uint256,uint256,bytes32)" \
+  $EPOCH $((EPOCH + 1)) $HASH
 ```
 
-Output:
+For a legacy contract:
 
-```
-0x... (4-byte selector) || 32-byte compose hash
+```bash
+cast calldata "addComposeHash(bytes32)" $HASH
 ```
 
-Or in TypeScript with `viem`:
+Or with `viem`, for an epoch-capable contract:
 
 ```typescript
-import { encodeFunctionData } from "viem";
+import { createPublicClient, encodeFunctionData, http, parseAbi } from "viem";
+import { base } from "viem/chains";
 
-const calldata = encodeFunctionData({
-  abi: [
-    {
-      type: "function",
-      name: "addComposeHash",
-      inputs: [{ name: "composeHash", type: "bytes32" }],
-      stateMutability: "nonpayable",
-    },
-  ],
-  functionName: "addComposeHash",
-  args: [
-    "0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
-  ],
+const app = "0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3";
+const composeHash =
+  "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7";
+
+const abi = parseAbi([
+  "function currentAppEpoch() view returns (uint256)",
+  "function addComposeHashAtEpochs(uint256 fromEpoch, uint256 toEpoch, bytes32 composeHash)",
+]);
+
+const client = createPublicClient({ chain: base, transport: http() });
+const epoch = await client.readContract({
+  address: app,
+  abi,
+  functionName: "currentAppEpoch",
+});
+
+const data = encodeFunctionData({
+  abi,
+  functionName: "addComposeHashAtEpochs",
+  args: [epoch, epoch + 1n, composeHash],
 });
 ```
 
-Feed the encoded bytes into your governance contract's proposal method alongside the DstackApp address. Once the proposal passes the Timelock delay or DAO vote, execute it. The resulting transaction hash goes into Phase 3.
-
-Before submitting, decode the calldata one more time to sanity-check:
+Submit **Target** and **Data** as your proposal. Before you submit, decode it and check that the hash matches:
 
 ```bash
-cast calldata-decode "addComposeHash(bytes32)" <your-encoded-calldata>
+cast calldata-decode "addComposeHashAtEpochs(uint256,uint256,bytes32)" <data>
 ```
 
-It should echo back the same compose hash you started with.
+When the vote passes and any delay ends, run the proposal. Keep the transaction hash for the commit.
 
-## CLI: Commit Phase
+## How do I commit the update?
 
-Once the on-chain transaction is mined, tell Phala Cloud to roll the CVM update forward.
+After the approval is mined, send the commit:
 
 ```bash
 phala deploy --cvm-id <cvm-uuid> \
   --commit \
   --token a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a \
-  --compose-hash 0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9 \
-  --transaction-hash 0x1234abcd5678ef90...
+  --transaction-hash 0x<approval-tx-hash>
 ```
 
-You can also POST directly to `api_commit_url`:
+`--compose-hash` is optional, because the token already carries it.
+
+Or call the endpoint directly:
 
 ```bash
 curl -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-uuid>/commit-update" \
   -H "Content-Type: application/json" \
   -d '{
     "token": "a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a",
-    "compose_hash": "0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
-    "transaction_hash": "0x1234abcd5678ef90..."
+    "compose_hash": "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
+    "transaction_hash": "0x<approval-tx-hash>"
   }'
 ```
 
-The commit endpoint is token-based and does not require an API key. Only someone holding the commit token can finalize the update. This is intentional — it lets you hand off Phase 3 to a CI job or an automation bot without provisioning a full API token.
+Or open the **Commit URL** in a browser. The page shows the CVM, the compose hash, and who prepared it. Paste the transaction hash and click **Commit Update**. The page does not sign anything. Run the approval first.
 
-When the backend receives the commit request it:
+The commit needs no API key. The token is the credential, so you can hand the commit to a CI job or a bot.
 
-1. Looks up the token and checks that it has not expired or been superseded.
-2. Verifies that the compose hash in the request matches the compose hash bound to the token at prepare time. If they differ, it rejects with `HASH_INVALID_OR_EXPIRED` — usually because the compose file was edited between prepare and commit.
-3. Reads `allowedComposeHashes` from the DstackApp contract. If the compose hash is not present on-chain, it rejects with `HASH_REGISTRATION_REQUIRED`.
-4. If a transaction hash other than `already-registered` was provided, it fetches the receipt and checks that the transaction interacted with the DstackApp contract and produced the expected state change. Mismatches surface as `TX_VERIFICATION_FAILED`.
-5. On success, proceeds with the regular update workflow: saves the new compose file, re-encrypts environment variables, and triggers the CVM restart.
+If the hash was already allowed, leave the transaction hash empty. Phala Cloud then only checks the contract.
 
-Successful commit output:
+### What does Phala Cloud check at commit?
+
+1. The token is valid, not expired, and the latest for this CVM.
+2. The saved compose still produces the same hash.
+3. The app contract allows the hash. On an epoch-capable contract, it must be allowed in the current epoch.
+4. If you gave a transaction hash, the transaction succeeded and your app contract logged the approval of this hash. A transaction sent through a Safe or a Timelock counts.
+
+Then Phala Cloud starts the update. The API answers `202` with `status: "in_progress"`:
 
 ```json
 {
   "success": true,
   "vm_uuid": "01234567-89ab-cdef-0123-456789abcdef",
-  "correlation_id": "corr_01HXYZ...",
-  "status": "pending"
+  "correlation_id": "3f9a2c1e-7b4d-4e8a-9c2f-1a5b6d7e8f90",
+  "status": "in_progress"
 }
 ```
 
-`correlation_id` lets you trace the update in the workspace audit log. `status` reflects the CVM state machine at the moment of response — follow up with `phala cvms get <cvm-uuid>` or the dashboard to watch the actual update complete.
+The CVM may not restart right away. Phala Cloud can wait until the chain change is final for the KMS. Add `--wait` to the CLI command, or watch the CVM in the dashboard. Use `correlation_id` to find the update in the audit log.
 
-## Automating Approvals with Webhooks
+## How do I get notified when an update needs approval?
 
-The whole flow above assumes a human notices when a prepare happens. For production teams, that is too fragile. Phala Cloud emits a `cvm.update.pending_approval` webhook every time a prepare-only update is created, which lets you wire prepare into Slack bots, approval dashboards, or automated Safe proposers.
+Subscribe to a webhook. Phala Cloud sends `cvm.update.pending_approval` every time someone prepares an update. A replica prepare sends `cvm.replica.pending_approval`. Use them to post to Slack, open a Safe proposal, or start your release pipeline.
 
-### Subscribing
+### How do I subscribe?
 
-In the dashboard, go to **Workspace → Webhooks** and click **Add Webhook**. Enter:
+In the dashboard, go to **Workspace**, then **Webhooks**, and click **Add Webhook**:
 
-- **Endpoint URL** — an HTTPS URL you control. Plain `http://` is rejected, and private IPs, cloud metadata endpoints, `localhost`, and `.local` hostnames are all blocked at delivery time by the URL validator.
-- **Events** — check **Update Pending Approval** (event type `cvm.update.pending_approval`).
-- **Name** (optional) — a label for your own bookkeeping.
+- **Endpoint URL** must use HTTPS and resolve to a public address. `localhost`, `.local` names, and private IPs are rejected.
+- **Events**: pick **Update Pending Approval**, and **Replica Pending Approval** if you add replicas.
+- **Name** is an optional label.
 
-When you save, the dashboard shows the signing secret exactly once in a dialog. The secret is prefixed with `whsec_` followed by 32 base64url bytes. Copy it into your secrets manager right away. If you lose it, you can reveal it again or rotate it, but both actions require a second-factor challenge — the reveal and rotate endpoints are gated by 2FA step-up verification.
+After you save, the dashboard shows the signing secret once. It starts with `whsec_`. Store it in your secrets manager right away. You can reveal or rotate it later from the dashboard, after a second-factor check.
 
 ![Webhook list with URL, masked secret, events, and stats columns](/images/cloud/webhooks-list.jpg)
 
 ![Webhook Created dialog showing the signing secret](/images/cloud/webhook-created-signing-secret.jpg)
 
-The same operations are available via the API:
+Creating, editing, and deleting webhooks needs the dashboard. An API key cannot do it. A workspace can have up to 10 webhooks.
 
-```bash
-curl -X POST "https://cloud-api.phala.com/api/v1/workspace/webhooks" \
-  -H "Authorization: Bearer $PHALA_API_KEY" \
-  -H "X-Workspace-Id: my-team" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://bot.example.com/phala/webhook",
-    "events": ["cvm.update.pending_approval"],
-    "name": "Approval bot"
-  }'
-```
-
-The response body includes the generated `secret` on create. Subsequent `GET /workspace/webhooks` and `GET /workspace/webhooks/{id}` responses return a masked version — you have to hit `POST /workspace/webhooks/{id}/reveal-secret` (2FA required) to see the full value again, or `POST /workspace/webhooks/{id}/rotate-secret` (also 2FA required) to generate a new one.
-
-### Payload
-
-When a prepare-only update happens, Phala Cloud sends a JSON POST to your endpoint:
+### What does the payload look like?
 
 ```json
 {
   "id": "evt_0a1b2c3d4e5f6789",
   "event": "cvm.update.pending_approval",
   "version": "1",
-  "created_at": "2026-04-10T12:34:56.789Z",
+  "created_at": "2026-12-07T12:34:56.789Z",
   "workspace": {
     "id": "my-team",
     "name": "My Team"
@@ -385,72 +380,78 @@ When a prepare-only update happens, Phala Cloud sends a JSON POST to your endpoi
   "data": {
     "cvm_id": "01234567-89ab-cdef-0123-456789abcdef",
     "cvm_name": "payments-api",
-    "compose_hash": "0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
+    "compose_hash": "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
     "app_id": "0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3",
-    "device_id": "0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8",
+    "device_id": "0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c",
     "kms": {
       "chain_id": 8453,
       "contract_address": "0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C"
     },
     "onchain_action": {
       "to": "0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3",
-      "method": "addComposeHash(bytes32)",
-      "calldata": "0xff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9"
+      "calldata": "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
+      "method": "addComposeHashAtEpochs(uint256,uint256,bytes32)",
+      "args": ["3", "4", "0xfc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7"],
+      "data": "0x5b0df26600000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000004fc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7"
     },
     "commit_token": "a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a",
-    "commit_url": "https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=ff22c67f1c8d5e4a9b3d2c1e0f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9",
+    "commit_url": "https://cloud.phala.com/my-team/cvms/01234567-89ab-cdef-0123-456789abcdef/confirm-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a&compose_hash=fc21658831314c5d8b703f2b0f6c0f81071a040aa602d282b15f5b6c7bfba5c7",
     "api_commit_url": "https://cloud-api.phala.com/api/v1/cvms/01234567-89ab-cdef-0123-456789abcdef/commit-update?token=a5732e36-8f4b-4c1d-9e7a-2b5c8d9e0f1a",
-    "expires_at": "2026-04-24T12:34:56.789Z",
+    "expires_at": "2026-12-14T12:34:56.789Z",
     "initiated_by": {
-      "user_id": "usr_01HXYZ",
+      "user_id": "usr_yNaWWla8",
       "username": "alice"
     }
   }
 }
 ```
 
-Envelope fields (present on every webhook, not just this event):
+Every webhook has the same envelope:
 
-- `id` — unique event ID in the form `evt_<16 hex chars>`. Use this as an idempotency key on your side.
-- `event` — the event type. For this flow it is always `cvm.update.pending_approval`.
-- `version` — schema version, currently `"1"`.
-- `created_at` — ISO 8601 UTC timestamp of dispatch.
-- `workspace.id` — the workspace slug (not the numeric team ID).
-- `workspace.name` — human-readable workspace name.
+- `id` is the event ID, in the form `evt_` plus 16 hex characters. Retries keep the same `id`, so use it to skip duplicates.
+- `event` is the event type.
+- `version` is the schema version, now `"1"`.
+- `created_at` is when the event was sent, in UTC.
+- `workspace.id` is the workspace slug, and `workspace.name` its display name.
 
-Event-specific `data` fields:
+The `data` fields for this event:
 
-- `cvm_id` — the CVM UUID that is being updated.
-- `cvm_name` — user-provided CVM name.
-- `compose_hash` — the 32-byte compose hash with `0x` prefix. This is the argument to `addComposeHash`.
-- `app_id` — the DstackApp contract address. Same value as `onchain_action.to`.
-- `device_id` — the node device ID currently hosting the CVM.
-- `kms.chain_id` — EIP-155 chain ID (1 for Ethereum, 8453 for Base).
-- `kms.contract_address` — the KmsContract address (the Phala-operated KMS root, not your DstackApp).
-- `onchain_action.to` — target address for the on-chain transaction (your DstackApp address).
-- `onchain_action.method` — the method signature, currently always `addComposeHash(bytes32)`.
-- `onchain_action.calldata` — the raw compose hash. Note again: this is **not** ABI-encoded calldata. Encode it yourself if your governance contract needs a full function call payload.
-- `commit_token` — the commit token. Combined with `api_commit_url`, enough to complete Phase 3.
-- `commit_url` — the dashboard Confirm Update page.
-- `api_commit_url` — the raw `POST` endpoint.
-- `expires_at` — ISO 8601 timestamp, exactly 14 days after dispatch. Your automation should refuse to act on expired tokens.
-- `initiated_by.user_id` — hashed user ID of the person who ran `--prepare-only`.
-- `initiated_by.username` — their username.
+- `cvm_id` and `cvm_name` name the CVM being updated.
+- `compose_hash` is the hash the owner must allow.
+- `app_id` is your app contract address.
+- `device_id` is the node that runs the CVM.
+- `kms.chain_id` is the chain: `1` for Ethereum, `8453` for Base. `kms.contract_address` is the KMS contract, not your app contract.
+- `onchain_action` is the approval call. See below.
+- `commit_token`, `commit_url`, and `api_commit_url` finish the update, as in prepare.
+- `expires_at` is 7 days after the event. Phala Cloud does not enforce it. Use it as the deadline in your own approval pipeline. The token still works until 14 days after prepare.
+- `initiated_by` names who ran prepare. It is `null` when a service account ran it.
 
-### Headers
+### What is in `onchain_action`?
 
-Every webhook delivery carries these HTTP headers:
+It is the call your owner should submit, built for your contract version:
+
+- `to` is your app contract address.
+- `method` is the function. It is `addComposeHashAtEpochs(uint256,uint256,bytes32)` on an epoch-capable contract, and `addComposeHash(bytes32)` on a legacy one.
+- `args` lists the arguments as strings. On an epoch-capable contract that is the current epoch, the next epoch, and the hash. On a legacy contract it is only the hash.
+- `data` is the full encoded call. Submit it as-is from a Safe, Timelock, or DAO.
+- `calldata` is only the bare compose hash, not an encoded call. It stays for older integrations.
+
+If Phala Cloud cannot read your contract when it sends the event, `method`, `args`, and `data` are `null`. The webhook still goes out. Build the call yourself as shown in [Which call do I submit?](#which-call-do-i-submit)
+
+`onchain_action` covers the compose hash only. If `device_id` is new, allow the device in a separate call.
+
+### Which headers come with it?
 
 - `Content-Type: application/json`
 - `User-Agent: PhalaCloud-Webhook/1.0`
-- `X-Webhook-Id` — same as `payload.id`.
-- `X-Webhook-Event` — same as `payload.event`.
-- `X-Webhook-Timestamp` — Unix epoch seconds as a decimal string. This is the timestamp used in the HMAC message.
-- `X-Webhook-Signature` — the HMAC-SHA256 signature, in the form `sha256=<64 hex chars>`.
+- `X-Webhook-Id`, the same as `id`.
+- `X-Webhook-Event`, the same as `event`.
+- `X-Webhook-Timestamp`, Unix time in seconds. It is new on every attempt.
+- `X-Webhook-Signature`, in the form `sha256=` plus 64 hex characters.
 
-### HMAC verification
+### How do I verify the signature?
 
-The signature is computed from the raw request body (as sent on the wire) and the timestamp header. The exact formula:
+Phala Cloud signs the timestamp and the raw body with your secret:
 
 ```
 message   = f"{X-Webhook-Timestamp}.{raw_body_utf8}"
@@ -458,10 +459,10 @@ signature = hex(HMAC_SHA256(key=secret, msg=message))
 header    = f"sha256={signature}"
 ```
 
-Two things matter for correctness:
+Two rules:
 
-1. The body must be the **raw** POST body, not a re-serialized version. If your framework parses JSON and then re-encodes it, key order or whitespace may differ and the HMAC will not match. Grab the raw bytes before parsing.
-2. Use a **constant-time** comparison when matching the signature. A naive `==` on strings leaks timing information.
+1. Use the raw body bytes. If your framework parses the JSON and encodes it again, the signature will not match.
+2. Compare signatures in constant time. A plain `==` leaks timing.
 
 #### Python (FastAPI)
 
@@ -507,16 +508,15 @@ async def receive_webhook(
         raise HTTPException(status_code=401, detail="Invalid signature")
 
     if x_webhook_event != "cvm.update.pending_approval":
-        # Ignore other events for this endpoint
         return {"ok": True}
 
     payload = await request.json()
     data = payload["data"]
     logger.info(
-        "Pending approval: cvm=%s hash=%s commit_url=%s expires_at=%s",
+        "Pending approval: cvm=%s hash=%s method=%s expires_at=%s",
         data["cvm_id"],
         data["compose_hash"],
-        data["commit_url"],
+        data["onchain_action"]["method"],
         data["expires_at"],
     )
     # Hand off to your approval pipeline here (Slack, Safe API, etc.)
@@ -532,7 +532,7 @@ import express from "express";
 const app = express();
 const WEBHOOK_SECRET = process.env.PHALA_WEBHOOK_SECRET; // whsec_...
 
-// IMPORTANT: capture the raw body before JSON parsing
+// Keep the raw body for the signature check.
 app.use("/phala/webhook", express.raw({ type: "application/json" }));
 
 function verifySignature(secret, timestamp, rawBody, signatureHeader) {
@@ -563,11 +563,11 @@ app.post("/phala/webhook", (req, res) => {
     return res.json({ ok: true });
   }
 
-  const { cvm_id, compose_hash, commit_url, expires_at } = payload.data;
+  const { cvm_id, compose_hash, onchain_action, expires_at } = payload.data;
   console.log("Pending approval", {
     cvm_id,
     compose_hash,
-    commit_url,
+    method: onchain_action.method,
     expires_at,
   });
   // Hand off to your approval pipeline here
@@ -577,119 +577,90 @@ app.post("/phala/webhook", (req, res) => {
 app.listen(3000);
 ```
 
-### Delivery semantics
+### What if my endpoint is down?
 
-- **Success** — any HTTP 2xx response is treated as success. The delivery is recorded and no further attempts are made.
-- **Failure** — any non-2xx response, connection error, or timeout is treated as a failure and retried.
-- **Timeout** — 10 seconds per delivery attempt. Design your handler to return quickly (queue the work, return 200 immediately).
-- **Retries** — up to 3 additional attempts on failure, with delays of 1 minute, 10 minutes, and 1 hour. After the final attempt the delivery is logged as `failed` and no further retries happen.
-- **Idempotency** — retries reuse the same `event_id`. Use it as a dedup key on your side so retried deliveries do not double-approve.
-- **URL validation at delivery time** — every attempt re-validates the URL. HTTPS is mandatory; private IPs, link-local addresses, loopback, `169.254.169.254` (cloud metadata), `localhost`, and `.local` hostnames are all rejected. This guards against DNS rebinding attacks — a hostname that passes validation at save time but later resolves to an internal IP will be blocked on delivery.
+Phala Cloud retries. Any `2xx` answer counts as delivered. Anything else, a connection error, or no answer within 10 seconds counts as failed. A failed delivery is retried 3 more times, after 1 minute, 10 minutes, and 1 hour. Answer fast and do the work in the background.
 
-### Viewing deliveries
+Approval events cannot be resent by hand, because they carry a commit token. If all retries fail, run prepare again to get a new event.
 
-The dashboard has a per-webhook deliveries page at **Workspace → Webhooks → (view icon)** that shows the last 50 attempts: status, attempt count, response code, latency, and any error message. From the same page you can resend a failed delivery — this generates a new `event_id` linked to the original via `original_event_id`, so your handler can dedupe either way.
+### How do I see past deliveries?
+
+In the dashboard, open **Workspace**, then **Webhooks**, and click the view icon on a webhook. The page lists each delivery with its status, attempts, response code, time taken, and any error.
 
 ![Webhook deliveries table with status badges, latency, and resend button](/images/cloud/webhook-deliveries.jpg)
 
-The same data is available programmatically:
+You can also read them with an API key:
 
 ```bash
 curl "https://cloud-api.phala.com/api/v1/workspace/webhooks/<id>/deliveries?limit=50" \
-  -H "Authorization: Bearer $PHALA_API_KEY" \
-  -H "X-Workspace-Id: my-team"
-```
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY"
 
-And aggregate stats:
-
-```bash
 curl "https://cloud-api.phala.com/api/v1/workspace/webhooks/<id>/stats" \
-  -H "Authorization: Bearer $PHALA_API_KEY" \
-  -H "X-Workspace-Id: my-team"
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY"
 ```
 
-### Automation patterns
+### What can I build with it?
 
-Once you have a verified receiver, the question is what to do with the event. A few common shapes:
+Post each event to a private Slack channel with the CVM name, compose hash, and Commit URL. After the Safe runs the approval, a bot calls `api_commit_url`.
 
-- **Slack bot approval** — post a message to a private channel with the CVM name, compose hash, and a link to the Confirm Update page. Require a specific reviewer to click an approval button, then call `api_commit_url` from the bot after the on-chain transaction is mined.
-- **Auto-propose to Safe** — use the [Safe API Kit](https://github.com/safe-global/safe-core-sdk) to create a pending Safe transaction calling `addComposeHash(bytes32)` the moment a webhook fires. Signers approve in the Safe UI. A second script watches the Safe for executed transactions and calls the commit endpoint when the transaction lands.
-- **CI/CD approval queue** — store the webhook payload in a queue table (Postgres, Redis, S3). Your release pipeline reads the queue, assigns a reviewer, and eventually commits through a service account. `expires_at` gates the queue: drop entries after 14 days.
-- **Timelock relay** — decode the webhook into a Timelock proposal, submit, wait for the delay to elapse, execute, and commit. This is the fully on-chain DAO shape.
+Propose the Safe transaction automatically. Use the [Safe API Kit](https://github.com/safe-global/safe-core-sdk) to propose a transaction to `onchain_action.to` with `onchain_action.data`. Signers approve in the Safe app, and a second script watches for the executed transaction and commits. A Timelock relay works the same way: turn each event into a proposal from `to` and `data`, wait for the delay, run it, and commit.
 
-## Error Modes and Troubleshooting
+Or store each event in a release queue. Your pipeline assigns a reviewer and commits with a service account. Drop events after `expires_at`.
 
-### Compose hash drift between prepare and commit
+## What can go wrong?
 
-Symptom: Phase 3 fails with `HASH_INVALID_OR_EXPIRED` even though the on-chain transaction was accepted.
+### Why did my approval transaction revert?
 
-Cause: someone edited the compose file between prepare and commit, so the hash you registered on-chain no longer matches the compose currently saved for this CVM. The backend re-hashes the compose document at commit time and refuses to roll forward if the hashes disagree.
+The most common cause is calling `addComposeHash` on an epoch-capable contract. That function does not exist there. [Check your contract version](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract) and use [the right call](#which-call-do-i-submit).
 
-Fix: rerun `phala deploy --cvm-id ... --prepare-only -c new-compose.yml` with the final compose file, repeat Phase 2 with the new hash, and commit again. The old on-chain `addComposeHash` is harmless — it stays in the allowlist but is never used.
+Other causes:
 
-### Expired commit token
+- The Safe is on a different chain from the app contract.
+- The owner is still the old wallet. The Safe may not have called `acceptOwnership()` yet. Check `owner()`.
+- The epoch argument is more than one ahead of `currentAppEpoch()`. The contract rejects it with `Unknown app epoch`. Read the epoch again and rebuild the call.
+- A Timelock relay ran out of gas. Run it again with a higher gas limit.
 
-Symptom: Phase 3 fails with `Failed to commit CVM update: ... expired ...` and the CLI suggests running `--prepare-only` again.
+### Why does the commit say the hash is not allowed?
 
-Cause: either the 14-day TTL elapsed, or a newer prepare for the same CVM invalidated this token.
+The approval is missing, or it went to the wrong place. Check that it was mined, that it targeted your app contract and not the KMS contract, and that it used the current epoch. If someone advanced the epoch after your approval, allow the hash again for the new epoch.
 
-Fix: rerun prepare. If your team is hitting the 14-day window regularly, shorten your review cycle or switch to webhook-driven automation. If a second operator also ran prepare, coordinate and pick which token to use — only the latest one is valid.
+### Why does the commit say the token is invalid or expired?
 
-### Owner mismatch (direct EOA update after transferring to Safe)
+The commit returns HTTP `401` with "Invalid or expired commit token" when the token is unknown, older than 14 days, replaced by a newer prepare, or its API key was revoked. Run prepare again, as the CLI suggests. If two people prepared, agree on one token. See [How long does the commit token last?](#how-long-does-the-commit-token-last)
 
-Symptom: `phala deploy --cvm-id ... --private-key ... -c new-compose.yml` fails inside the `addComposeHash` or `addDevice` step with an EVM revert about ownership.
+### Why does the commit say the compose hash changed?
 
-Cause: you transferred ownership to a Safe (or any other contract) and then tried to update using an EOA. The EOA no longer holds the owner role, so the on-chain write reverts.
+Someone changed the compose after prepare, so the saved compose no longer matches the token. Prepare again with the final compose, approve the new hash, and commit. The old approval does no harm. It is never used.
 
-Fix: check `owner()` on Basescan or Etherscan. If it returns a Safe address, use the prepare and commit flow. If it returns an EOA different from the one you signed with, you transferred to the wrong account — recover by signing with the correct EOA and calling `transferOwnership` back, or by using the current owner to push the update.
+### Why does `phala deploy --private-key` fail after the transfer?
 
-### Transaction reverted on-chain
+That is expected. The wallet you signed with is no longer the owner. Check `owner()` on the block explorer. If it shows your Safe, use prepare and commit. If it shows a different wallet than you meant, that wallet must move ownership again.
 
-Symptom: Your Safe or governance contract executes the proposal but the `addComposeHash` call reverts.
+### What do the error codes mean?
 
-Common causes:
+These codes come up in this flow. The full list is in [Error Codes](/phala-cloud/references/error-codes).
 
-- The Safe is on a different chain than the DstackApp contract. Double-check the network selector before signing.
-- The calldata was hand-built with the wrong function selector or the wrong argument type. Use `cast calldata-decode` to sanity-check before proposing.
-- The `owner()` of the DstackApp contract is still the EOA, not the Safe. Verify ownership was transferred before preparing.
-- Gas ran out on a Timelock relay. Resubmit with a higher gas limit.
+- `ERR-01-005` (HTTP `465`): your app contract does not allow the new compose hash yet. Send the approval, then finish the update.
+- `ERR-01-006` (HTTP `466`): Phala Cloud no longer holds the update you started, or the saved compose no longer produces the same hash. A started update is kept for 14 days. Start the update again.
+- `ERR-01-007` (HTTP `467`): the transaction does not show your app contract approving this compose hash. It may have failed, or it went to another contract. Check the transaction hash on the block explorer, then try again.
+- `ERR-01-008` (HTTP `468`): your app contract does not allow the compose hash. Check that the approval went to your app contract, not the KMS contract. On an epoch-capable contract, also check that nobody advanced the app epoch since.
 
-### Error code reference
+An invalid or expired commit token returns HTTP `401`. See [Why does the commit say the token is invalid or expired?](#why-does-the-commit-say-the-token-is-invalid-or-expired)
 
-The four error codes you will see most often in this flow all live under Module 01 in the [Error Codes reference](/phala-cloud/references/error-codes): `ERR-01-005` (hash registration required), `ERR-01-006` (hash invalid or expired), `ERR-01-007` (transaction verification failed), and `ERR-01-008` (hash not allowed). The reference page has the full list with HTTP status codes and exception class names; use it as the source of truth.
+## How do I manage devices with a multisig?
 
-A quick map of which phase you most commonly hit each one in:
+Use the same approval path as compose hashes. There is no prepare or commit for devices. The KMS reads the device list straight from the contract the next time a CVM boots.
 
-- **Phase 3 commit fails with `ERR-01-005`** — Phase 2 has not actually landed on-chain yet, or it landed on a different contract. Check `allowedComposeHashes` on the DstackApp you prepared against.
-- **Phase 3 commit fails with `ERR-01-006`** — the commit token is expired or superseded, or the compose file on the backend no longer matches what the token was bound to. Re-prepare.
-- **Phase 3 commit fails with `ERR-01-007`** — the transaction hash you passed does not verify against the expected state change. Double-check you pasted the correct hash and that the transaction is mined.
-- **Phase 3 commit fails with `ERR-01-008`** — the compose hash is simply not on the allowlist. Same remediation as `ERR-01-005`; most often it means the Safe batch executed but targeted the wrong address or wrong method selector.
+The `phala allow-devices` commands that change the list (`add`, `remove`, `allow-any`, `disallow-any`, `toggle-allow-any`) need the owner's private key. They cannot prepare a call for a Safe. `phala allow-devices list` needs no key, and also prints the app epoch.
 
-When the CLI hits `ERR-01-006`, it explicitly hints at re-running `--prepare-only` to get a new token. When it hits `ERR-01-007`, it prints the transaction hash so you can look it up on the explorer.
+1. Find the device ID. See [Device Management](/phala-cloud/key-management/device-management). A replica prepare also prints it.
+2. Pick the call for your contract version from the [call table](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract). It lists the calls to allow and remove a device, and `setAllowAnyDevice`, which lets any node run the app in every epoch.
+3. Submit it through your Safe, Timelock, or DAO, and run it.
 
-## Device Operations Without CLI Prepare/Commit
+## Next steps
 
-<Warning>
-  At the time of writing, the CLI `phala allow-devices` subcommands (`list`, `add`, `remove`, `allow-any`, `disallow-any`, `toggle-allow-any`) all require `--private-key` and do not support `--prepare-only`. If your DstackApp owner is a Safe, Timelock, or DAO, the CLI cannot drive device operations for you. You must use the wallet UI path.
-</Warning>
-
-The workaround is straightforward: use the same Safe Transaction Builder or governance proposal path from the approve phase, just targeting a different method on the same DstackApp contract.
-
-1. Look up the `device_id` you want to add or remove. For a new node, this is the `device_id` shown in the node picker when provisioning, and also in the prepare output when you run `phala cvms replicate ... --prepare-only`. See [Device Management](/phala-cloud/key-management/device-management) for the lookup paths.
-2. Open your DstackApp contract on Basescan or Etherscan, or open Safe Transaction Builder and paste the contract address.
-3. Call the relevant method:
-   - `addDevice(bytes32 deviceId)` — allow a specific device to host the app.
-   - `removeDevice(bytes32 deviceId)` — revoke a previously allowed device.
-   - `setAllowAnyDevice(bool allow)` — toggle the global bypass. When `true`, any node in the workspace can boot the CVM without the per-device check.
-4. Collect Safe signatures and execute, or push through the Timelock delay / DAO vote.
-5. There is no commit phase for device operations. The next time the CVM is provisioned on a new node, KMS reads the allowlist straight from the contract.
-
-See [Device Management](/phala-cloud/key-management/device-management) for the full conceptual model, how `device_id` is derived from TDX PPID, the one-node-to-one-device rule, and HA recommendations for `allowAnyDevice`.
-
-## Next Steps
-
-- [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms) — the first-time deployment walkthrough.
-- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) — the direct EOA update path when ownership has not been transferred to a multisig yet.
-- [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms) — the conceptual model (contracts, boot-time flow, compose hash).
-- [Device Management](/phala-cloud/key-management/device-management) — device allowlisting, PPID, HA, and the `allow-devices` CLI reference.
-- [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms) — conceptual comparison and governance trade-offs.
+- [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms): first deployment.
+- [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms): updates when one wallet owns the app.
+- [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms): how the contracts and boot checks fit together.
+- [Device Management](/phala-cloud/key-management/device-management): device IDs, high availability, and the `allow-devices` commands.
+- [Phala KMS vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms): which KMS fits your governance needs.

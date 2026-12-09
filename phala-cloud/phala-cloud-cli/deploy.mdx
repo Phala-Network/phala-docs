@@ -58,7 +58,7 @@ Deploy new CVM or update existing one
 | `--clear-init-scripts` | Remove every platform init script from an existing CVM. Cannot be combined with --init-script. Update only. |
 | `--launch-token <value>` | Launch token (at least 32 bytes) the CVM must boot with. Create only. |
 | `--generate-launch-token` | Gate the CVM with a launch token Phala Cloud generates for a new app (shown once), or with the app's existing token. Create only. |
-| `--launch-token-hash <value>` | Set requirements.launch_token_hash of an existing CVM to the hash printed by `phala apps launch-token set`; "" removes it. Update only. |
+| `--launch-token-hash <value>` | Set requirements.launch_token_hash of an existing CVM and restart it now; "" removes it. To stage the change and apply it later, use `phala apps launch-token set`. Update only. |
 | `--event-log-version <value>` | Event log digest format: 1 or 2 (dstack OS 0.6.0+) |
 | `--ephemeral-data-disk, --no-ephemeral-data-disk` | Format the data disk on every boot (dstack OS 0.6.3+). Turning it on for an existing CVM needs --confirm-data-wipe. |
 | `--gpu-policy <value>` | GPU CVMs: set requirements.gpu_policy to attestation-off or devtools. On update, replaces the stored policy. See [gpu-policy](/phala-cloud/phala-cloud-cli/gpu-policy). |

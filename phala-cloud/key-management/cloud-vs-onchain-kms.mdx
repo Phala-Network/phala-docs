@@ -1,119 +1,115 @@
 ---
-title: Cloud vs Onchain KMS
-description: Choose between centralized Cloud KMS or blockchain-governed Onchain KMS for your dstack application.
+title: Phala KMS vs Onchain KMS
+description: Choose between Phala KMS, where Phala Cloud decides your app policy, and Onchain KMS, where your own app contract decides it. Also covers the local key provider.
 ---
 
-## Quick Decision
+Phala KMS and Onchain KMS run the same dstack KMS. Both check your CVM's attestation before they release keys, and both give your app the same kinds of keys. The difference is who decides your app policy: which code may run as your app, and on which machines.
 
-Both Cloud KMS and Onchain KMS offer highly secured code authentication and key management. The only difference is governance:
+- Phala KMS: Phala Cloud decides your app policy. You have nothing to set up.
+- Onchain KMS: your app contract (DstackApp) decides it. Its owner signs every change. The owner can be your wallet, a Safe, a Timelock or a DAO.
 
-- **Cloud KMS**: Phala manages authorization policies (faster, simpler)
-- **Onchain KMS**: Blockchain smart contracts control authorization (distributed trust, provable enforcement)
+Both keep their KMS-level policy on chain, in a DstackKms contract. That policy covers which KMS builds and machines may run the KMS, and which dstack OS images are allowed.
 
-Choose Cloud KMS for quick deployment. Choose Onchain KMS when you need distributed governance that no single entity controls.
+## Which one should I pick?
 
-## Why This Matters
+Pick Phala KMS to deploy fast, with no wallet and no contract. It is the default.
 
-With Onchain KMS, authorization policies are enforced by blockchain consensus, not a single company.
+Pick Onchain KMS when your users must be able to check every change to your app's code on chain, and when no single party, Phala included, should be able to approve a new version of your app. This matters for apps that hold user funds or private data.
 
-In Cloud KMS, Phala controls what code runs. If Phala's systems are compromised or pressured, policies can change. With Onchain KMS, governance rules are enforced by the blockchain network—thousands of nodes must agree to execute the smart contract logic. No single entity can override these rules.
+You choose when you deploy, in the **Key provider** field of the deploy form. **Phala** is Phala KMS. **Ethereum**, **Fast Ethereum** and **Base** are Onchain KMS.
 
-This distributed enforcement matters for high-stakes applications. Even if the developer accounts are compromised, attackers can't deploy malicious code without satisfying your onchain governance requirements (like multi-sig approval or timelock delays). The blockchain network enforces your rules, not a centralized service.
+## Who decides which code can get my app's keys?
 
-## Cloud KMS
+On Phala KMS, Phala Cloud does. When a CVM asks for keys, the KMS first checks the request against the Phala KMS contract: the root key epoch, the OS image and the TEE variant. Then Phala Cloud checks the app policy. The compose hash must be one that Phala Cloud deployed for your app. If your app uses a [launch ticket](/phala-cloud/key-management/launch-ticket), Phala Cloud checks that too. Your app policy is not on chain. So anyone who can deploy from your account can deploy a new version. Keep your API keys and login safe.
 
-Cloud KMS uses centralized governance managed by Phala Cloud. You deploy your application, and Phala handles all KMS infrastructure and authorization.
+On Onchain KMS, your app contract does. The KMS checks your attestation, then asks your app contract on Ethereum or Base. The compose hash and the device must be allowed. If you turn them on, the CVM also needs a valid launch ticket, an up-to-date TCB and an allowed TEE variant. If every check passes, the KMS releases the keys. Phala Cloud can read the contract, but it cannot change it. To learn the contracts and who signs what, see [Understanding Onchain KMS](/phala-cloud/key-management/understanding-onchain-kms).
 
-This works well when you want fast deployment and trust Phala to manage governance policies.
+## How can I check what Phala KMS allows?
 
-### How it works
+Read its contract on Etherscan, or open the reference values pages.
 
-Deploy to Phala Cloud and your application automatically gets keys from Cloud KMS after attestation. No blockchain setup needed.
+The Phala KMS policy is in a DstackKms contract on Ethereum: [0x47ab4ae883632e73b3374b8d90e664412015db3a](https://etherscan.io/address/0x47ab4ae883632e73b3374b8d90e664412015db3a). For each root key epoch, it records which KMS builds (aggregated measurements) and machines may run the KMS, the allowed dstack OS images and the KMS root public keys. It also records the allowed TEE variants and the gateway app ID. Phala manages this contract. Every change is a public transaction.
 
-### Trade-offs
+The contract holds no compose hashes and no other per-app data. Phala Cloud decides those, as described above.
 
-Simple and fast. Phala controls authorization policies and can update them. This means users trust both you (the developer) and Phala's operational security.
+On Etherscan, these read functions show the policy:
 
-## Onchain KMS
+- `currentRootEpoch`: the current root key epoch.
+- `kmsAllowedAggregatedMrsAtEpoch`: the KMS builds allowed at an epoch.
+- `kmsAllowedDeviceIdsAtEpoch`: the machines allowed to run the KMS at an epoch.
+- `allowedOsImagesAtEpoch`: the dstack OS images allowed at an epoch.
+- `gatewayAppId`: the app ID of the gateway.
 
-Onchain KMS uses blockchain smart contracts to control what code can run under your application identity. Governance is enforced by distributed consensus, not a single party.
+The reference values pages show the same values in a readable form. Each value links to its transaction. The pages also show the attestation of each live KMS replica.
 
-This works well for privacy-focused or high-value applications where you need provable governance that survives compromise of any single entity. You can implement collective decision-making through multi-sig, DAO, or timelock contracts.
+- [All reference values](https://cloud.phala.com/reference-values)
+- [Phala KMS reference values](https://cloud.phala.com/reference-values/kms/phala)
+- [Phala gateway reference values](https://cloud.phala.com/reference-values/gateways/phala)
 
-### How it works
+In the dashboard, open an app on Phala KMS and go to **Key Provider** → **Overview**. The KMS card shows `KMS contract: Ethereum 0x47ab4ae883632e73b3374b8d90e664412015db3a`, with links to the **KMS** and **Gateways** reference values. The **App policy** card says **Managed by Phala Cloud**, and has **Launch ticket** and **Compose hashes** rows.
 
-Deploy your DstackApp contract via the web UI:
+## How do I deploy with Onchain KMS?
 
-1. Go to Phala Cloud dashboard
-2. Choose "Onchain KMS" when creating your app
-3. Select Ethereum or Base
-4. Click deploy
+In the deploy form, pick **Ethereum**, **Fast Ethereum** or **Base** in the **Key provider** field. After Phala Cloud sets up the CVM, your wallet deploys your app contract. Then Phala Cloud starts the CVM. For every step, see [Deploying with Onchain KMS](/phala-cloud/key-management/deploying-with-onchain-kms).
 
-**Advanced**: You can also deploy DstackApp contracts via CLI or deploy your own custom contracts that follow the interface. See the [dstack repository](https://github.com/Dstack-TEE/dstack) for details.
+You can also deploy the app contract with the CLI, or use your own contract that follows the DstackApp interface. See the [dstack repository](https://github.com/Dstack-TEE/dstack).
 
-### Governance controls
+## Who can change my app policy on Onchain KMS?
 
-The DstackApp contract has an `owner` role that controls what code can run. By default it's your wallet address, but you can set it to any contract.
+Only the owner of your app contract. At first it is the wallet that deployed the app. You can hand ownership to any contract.
 
-Set the owner to a timelock contract for a 7-day delay on code updates. Or use a multi-sig wallet to require 3-of-5 signatures for changes. Or point it to your DAO contract for token holder voting.
+This lets a group decide instead of one admin. For example, set the owner to a Timelock for a 7-day delay on code updates, to a Safe that needs 3 of 5 signatures, or to your DAO for a token holder vote. If one key is stolen, the rules still need the other signatures or the delay. See [Multisig and Governance](/phala-cloud/key-management/multisig-governance).
 
-This enables collective decision-making instead of single-admin control. Even if one key is compromised, governance rules still require the full multi-sig or timelock delay.
+The owner controls your app's identity: which code may run and get your app's keys, which machines may run it, and who can approve changes. This covers the first deploy and every update.
 
-### What governance controls
+## Which chain should I use for Onchain KMS?
 
-Governance controls your **application identity**: what code is allowed to run and access your application's keys. This includes initial deployment, code updates, and who can approve changes.
+Pick by how fast a change to your app contract must take effect, and how much gas you want to pay.
 
-The difference from Cloud KMS: blockchain nodes enforce these rules through consensus. You can't bypass them by compromising a server or pressuring a company. The blockchain network validates every authorization check.
+The KMS acts on a change to your app contract, such as a newly allowed compose hash, only once it can trust the block it is in. Ethereum and Base wait until the block is finalized, so a reorg cannot undo it. That takes time. In our measurements, 9 out of 10 changes took effect within about 19 minutes on Ethereum and about 21 minutes on Base. Phala Cloud shows the wait and applies your update or starts your CVM by itself when the KMS can use the change.
 
-### Authorization flow
+Fast Ethereum skips the finality wait. It reads the latest block and waits for one confirmation, about 12 seconds. The cost is reorg risk. If a reorg drops your transaction, an approval may already have released keys, and a removal may stop working until it is included again. Use it when fast updates matter more than that risk.
 
-When your CVM requests keys, KMS verifies your TEE attestation quote, then queries your DstackApp contract on Ethereum or Base. The contract checks if this code hash is approved. If yes, keys are provisioned.
+| Option | In the deploy form | CLI `--kms` | Waits for | DstackKms contract |
+| --- | --- | --- | --- | --- |
+| Ethereum | **Ethereum** | `eth` | Finalized block | [0xd343a3f5593b93D8056aB5D60c433622d7D65a80](https://etherscan.io/address/0xd343a3f5593b93D8056aB5D60c433622d7D65a80#code) |
+| Fast Ethereum | **Fast Ethereum** | `fast-eth` | Latest block, 1 confirmation | [0xe9C5ea4D434574a74b56e3F266738dcD3Bd8E72a](https://etherscan.io/address/0xe9C5ea4D434574a74b56e3F266738dcD3Bd8E72a#code) |
+| Base | **Base** | `base` | Finalized block | [0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C](https://basescan.org/address/0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C#code) |
 
-This query is validated by blockchain consensus. The result is cryptographically verifiable and can't be tampered with by any single party.
+Gas costs more on Ethereum than on Base, a layer 2 chain. You cannot move an app to another chain later, so choose before the first deploy.
 
-### Trade-offs
+Phala KMS has its own, separate DstackKms contract, listed under [How can I check what Phala KMS allows?](#how-can-i-check-what-phala-kms-allows). Do not use it for Onchain KMS.
 
-You get distributed enforcement and collective decision-making. Setup requires deploying a contract, though Phala's UI makes this simple.
+## How do I update a CVM on Onchain KMS?
 
-### Ethereum vs Base
+Register the new compose hash on your app contract first. Any change that affects the compose hash needs this. If your wallet owns the app contract, [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) shows the one-command flow. If the owner is a Safe, Timelock or DAO, [Multisig and Governance](/phala-cloud/key-management/multisig-governance) shows how to prepare the change, collect approvals and commit it.
 
-Phala Cloud supports Onchain KMS on both Ethereum and Base. Ethereum has higher gas costs but maximum decentralization. Base is an L2 with lower gas costs and fast finality.
+## Is one KMS more secure than the other?
 
-<AccordionGroup>
-  <Accordion title="Ethereum">
+Not inside the TEE. Both run the same dstack KMS, with attestation-based key release, key rotation, and forward and backward secrecy.
 
-    Parameters of the Ethereum KMS
+They differ in who can change your app policy. On Phala KMS, Phala Cloud can. On Onchain KMS, only your app contract's owner can, and every change is a public transaction. With a Safe or Timelock as the owner, one stolen key, at your company or at Phala, cannot approve a new version of your app.
 
-    | | |
-    | ----- | ----- |
-    | Contract Address | [0xd343a3f5593b93D8056aB5D60c433622d7D65a80](https://etherscan.io/address/0xd343a3f5593b93D8056aB5D60c433622d7D65a80#code) |
-    | Gateway Address | [0xd343a3f5593b93D8056aB5D60c433622d7D65a80](https://etherscan.io/address/0xd343a3f5593b93D8056aB5D60c433622d7D65a80#code) |
+For the full security model, see [What is KMS](/phala-cloud/key-management/key-management-protocol).
 
-  </Accordion>
-  <Accordion title="Base">
+## I don't trust Phala. Can I use my own key provider?
 
-    Parameters of the Base KMS
+Yes. Do not use a KMS that Phala runs. You have two options.
 
-    | | |
-    | ----- | ----- |
-    | Contract Address | [0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C](https://basescan.org/address/0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C#code) |
-    | Gateway Address | [0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C](https://basescan.org/address/0x2f83172A49584C017F2B256F0FB2Dca14126Ba9C#code) |
+### Use the local key provider on Phala Cloud
 
-  </Accordion>
-</AccordionGroup>
+Your keys come from an SGX enclave on the node that runs your CVM, not from any KMS. The key is derived from that node's hardware sealing key and your CVM's measurements: the OS image, the CVM size, and the app ID and compose hash measured at boot.
 
-## Updating CVMs with Onchain KMS
+So a local key provider deployment is one-time:
 
-Any change that affects the compose hash requires on-chain registration. When you hold the DstackApp owner key as an EOA, [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms) walks through the single-command flow. When the owner is a Safe, timelock, or DAO contract, [Multisig and Governance](/phala-cloud/key-management/multisig-governance) covers the prepare-and-commit flow plus webhook automation for approvers.
+- You cannot update it. A new compose, OS image or size gives the CVM a new key, so it cannot open its data disk and fails to boot.
+- It stays on one machine. A replica, or the same CVM on another node, gets different keys and cannot read the data.
+- It has no encrypted environment variables, no dstack gateway and no launch tickets. Without the gateway there are no Phala Cloud domains, so reach the app through host port forwarding.
 
-## Security
+Attestation still works and shows the key provider as local.
 
-Both use identical dstack-kms security for TEE operations: attestation-based key provisioning, key rotation, forward/backward secrecy.
+It must be enabled for your workspace. [Contact support](/phala-cloud/support) to turn it on. Then pick **Local key provider** in the **Key provider** field, or run `phala deploy --key-provider-mode local`. Keep a copy of your data outside the CVM.
 
-The difference is governance enforcement:
-- **Cloud KMS**: Centralized policy enforcement by Phala
-- **Onchain KMS**: Distributed policy enforcement by blockchain consensus
+### Run dstack with your own key provider
 
-With Onchain KMS, compromise of any single entity (your keys, Phala's systems, or individual blockchain nodes) doesn't compromise governance. The blockchain network collectively enforces your rules.
-
-See [What is KMS](/phala-cloud/key-management/key-management-protocol) for detailed security model.
+dstack is open source. You can run it, and your own KMS, outside Phala Cloud: on Google Cloud, on AWS Nitro, or on your own Intel TDX or AMD SEV-SNP machines. For Google Cloud and AWS, see [dstack Cloud](/dstack-cloud/overview). For your own machines, see [Getting started with dstack](/dstack/getting-started).

@@ -140,14 +140,21 @@ assert(rtmrs.rtmr3 === quoteResponse.quote.rt_mr3);
 
 **What it prevents:** Unauthorized updates where malicious developers deploy unapproved versions.
 
-**How it works:** Only compose hashes whitelisted in the `DstackApp` smart contract can boot.
+**How it works:** Only CVMs that meet the app's DstackApp boot policy get keys. The policy covers allowed compose hashes and devices, plus optional launch ticket, TCB, and TEE variant rules.
 
 **Why it's necessary:** Without on-chain governance, any developer with deploy access could push malicious code. The contract enforces authorization.
 
-**How to verify:** See [Verify Your Application: Step 6](/phala-cloud/attestation/verify-your-application#step-6-verify-on-chain-governance-optional)
+**How to verify:** See [Verify Your Application: Step 3](/phala-cloud/attestation/verify-your-application#step-3-verify-on-chain-governance-optional)
+
+The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
 
 ```bash
-cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)" <COMPOSE_HASH>
+# Epoch-capable contract (dstack 0.6.4 or newer): read the current epoch, then check the hash at that epoch
+EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)")
+cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" $EPOCH <COMPOSE_HASH>
+
+# Legacy contract (dstack 0.6.3 or older)
+cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" <COMPOSE_HASH>
 ```
 
 ## Platform Verification Checklist
@@ -319,6 +326,8 @@ The attacker must modify at least one component (hardware, firmware, OS, applica
 5. **KMS substitution** changes key-provider in RTMR3, failing KMS identity verification.
 6. **Certificate impersonation** fails because evidence hash won't match reportData.
 7. **Unauthorized updates** fail on-chain governance checks.
+
+Attestation alone does not stop a copied app or a forged quote from asking for keys. A [launch ticket](/phala-cloud/key-management/launch-ticket) closes that gap.
 
 Any modification causes verification to fail. Therefore, if all checks pass, no compromise is possible. QED.
 

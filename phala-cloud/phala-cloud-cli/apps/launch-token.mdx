@@ -1,6 +1,6 @@
 ---
 title: "apps launch-token"
-description: "Set, rotate or clear an app's launch token"
+description: "Issue an app's launch token and stage it on or off its CVMs"
 ---
 
 ## Command: `phala apps launch-token`
@@ -13,14 +13,38 @@ phala apps launch-token <command> [options]
 
 ### Description
 
-Set, rotate or clear an app's launch token. See [Launch Token](/phala-cloud/cvm/launch-token) for what the token protects against and how to roll it out to each CVM.
+Issue an app's launch token and stage it on or off its CVMs. Staging only writes a draft on each CVM; no CVM restarts until you apply the drafts. See [Launch Token](/phala-cloud/cvm/launch-token) for what the token protects against and how to roll it out to each CVM.
 
 ### Subcommands
 
 | Command | Description |
 | ------- | ----------- |
-| `set` | Set or rotate the app's launch token and print it and its hash once |
-| `clear` | Remove the app's launch token. Remove launch_token_hash from every CVM of the app first. |
+| `status` | Show whether the app's launch token is off, on or changing, and what each CVM carries |
+| `set` | Create a launch token, print it once, and stage its hash on every CVM. No CVM restarts. |
+| `stage` | Stage the newest token's hash (or the removal of the hash) as a draft on every CVM. No CVM restarts. |
+| `cancel` | Remove the staged launch token changes from every CVM's draft. Other staged changes and all tokens stay. |
+
+## Command: `phala apps launch-token status`
+
+### Syntax
+
+```
+phala apps launch-token status <app_id>
+```
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<app_id>` | App ID (hex) |
+
+### Examples
+
+* Show the token state and what each CVM carries
+
+```bash
+phala apps launch-token status 0123456789abcdef0123456789abcdef01234567
+```
 
 ## Command: `phala apps launch-token set`
 
@@ -40,28 +64,70 @@ phala apps launch-token set [options] <app_id>
 
 | Option | Description |
 | ------ | ----------- |
-| `--token <value>` | Token to set (at least 32 bytes). Omit to have Phala Cloud generate one. |
+| `--token <value>` | Token to use (at least 32 bytes). Omit to have Phala Cloud generate one. |
+| `--no-stage` | Only create the token; do not stage drafts on the CVMs |
 
 ### Examples
 
-* Generate a new token
+* Generate a token and stage it on every CVM
 
 ```bash
 phala apps launch-token set 0123456789abcdef0123456789abcdef01234567
 ```
 
-* Then point a CVM at the new hash
+* Only create the token
 
 ```bash
-phala deploy --cvm-id app_123 --launch-token-hash <hash>
+phala apps launch-token set 0123456789abcdef0123456789abcdef01234567 --no-stage
 ```
 
-## Command: `phala apps launch-token clear`
+* Then apply the staged draft to a CVM
+
+```bash
+phala cvms draft apply <vm_uuid> --wait
+```
+
+## Command: `phala apps launch-token stage`
 
 ### Syntax
 
 ```
-phala apps launch-token clear <app_id>
+phala apps launch-token stage [options] <app_id>
+```
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<app_id>` | App ID (hex) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--target <value>` | Stage the newest token's hash (newest, the default) or its removal (none) |
+| `--dry-run` | Preview every CVM without storing any draft |
+
+### Examples
+
+* Preview the newest token on every CVM
+
+```bash
+phala apps launch-token stage 0123456789abcdef0123456789abcdef01234567 --dry-run
+```
+
+* Stage the removal of the hash
+
+```bash
+phala apps launch-token stage 0123456789abcdef0123456789abcdef01234567 --target none
+```
+
+## Command: `phala apps launch-token cancel`
+
+### Syntax
+
+```
+phala apps launch-token cancel <app_id>
 ```
 
 ### Arguments
@@ -72,10 +138,10 @@ phala apps launch-token clear <app_id>
 
 ### Examples
 
-* Remove the hash from a CVM, then clear the token
+* Remove the staged launch token changes from every CVM's draft
 
 ```bash
-phala deploy --cvm-id app_123 --launch-token-hash "" && phala apps launch-token clear 0123456789abcdef0123456789abcdef01234567
+phala apps launch-token cancel 0123456789abcdef0123456789abcdef01234567
 ```
 
 ### Global Options
