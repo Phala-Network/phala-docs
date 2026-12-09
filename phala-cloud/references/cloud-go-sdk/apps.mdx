@@ -265,15 +265,14 @@ filters, err := client.GetAppFilterOptions(ctx)
 
 ---
 
-## SetAppLaunchToken / ClearAppLaunchToken
+## SetAppLaunchToken
 
-`POST /apps/{appId}/launch-token` / `DELETE /apps/{appId}/launch-token`
+`POST /apps/{appId}/launch-token`
 
-`SetAppLaunchToken` sets or rotates the app's launch token and returns it once, with its hash. Leave `LaunchToken` nil, or pass a nil request, to have Phala Cloud generate one. Then update each CVM's `requirements.launch_token_hash` to the returned hash with [`PatchCVM`](/phala-cloud/references/cloud-go-sdk/cvm-configuration#patchcvm). `ClearAppLaunchToken` removes the token; remove the hash from every CVM first. Phala Cloud and the node operator can read the token. See [Launch Token](/phala-cloud/cvm/launch-token).
+Issues a launch token and returns it once, with its hash. Leave `LaunchToken` nil, or pass a nil request, to have Phala Cloud generate one. The token becomes the app's newest token; the app keeps every token it has issued. No CVM changes: stage the hash on the CVMs with [`StageAppLaunchToken`](#stageapplaunchtoken), then apply each CVM's draft. Phala Cloud and the node operator can read the token. See [Launch Token](/phala-cloud/cvm/launch-token).
 
 ```go
 func (c *Client) SetAppLaunchToken(ctx context.Context, appID string, req *SetAppLaunchTokenRequest) (*AppLaunchTokenResponse, error)
-func (c *Client) ClearAppLaunchToken(ctx context.Context, appID string) error
 ```
 
 **SetAppLaunchTokenRequest fields:**
@@ -289,12 +288,86 @@ token, err := client.SetAppLaunchToken(ctx, "0123...cdef", nil)
 if err != nil {
 	log.Fatal(err)
 }
-_, err = client.PatchCVM(ctx, "my-app", &phala.PatchCVMRequest{
-	Compose: &phala.ComposePatch{
-		Requirements: phala.PatchValue(phala.ComposeRequirementsPatch{
-			LaunchTokenHash: phala.PatchValue(token.LaunchTokenHash),
-		}),
-	},
+fmt.Println(token.LaunchTokenHash)
+```
+
+---
+
+## GetAppLaunchTokenStatus
+
+`GET /apps/{appId}/launch-token`
+
+Reads whether the app's launch token is off, on or changing, and what each CVM carries and has staged. Never returns a token.
+
+```go
+func (c *Client) GetAppLaunchTokenStatus(ctx context.Context, appID string) (*AppLaunchTokenStatus, error)
+```
+
+**Returns:** `*AppLaunchTokenStatus`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `State` | `string` | `off`: no CVM carries a hash. `on`: every CVM carries the same one. `changing`: otherwise. |
+| `ChangeTarget` | `*string` | Where the CVMs are going: to `TargetHash` (`token`) or to no hash (`none`). Nil when idle. |
+| `TargetHash` | `*string` | Hash of the token the change moves to |
+| `CVMTotal` | `int` | Number of CVMs of the app |
+| `CVMApplied` | `int` | Number of CVMs that reached the change |
+| `CVMs` | `[]AppLaunchTokenCVMStatus` | Per-CVM status: `VMUUID`, `Name`, `RequiresToken`, `AtTarget`, `HasStagedChange`, `LaunchTokenHash` and `StagedLaunchTokenHash` |
+
+```go
+status, err := client.GetAppLaunchTokenStatus(ctx, "0123...cdef")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Printf("%s: %d/%d CVMs\n", status.State, status.CVMApplied, status.CVMTotal)
+```
+
+---
+
+## StageAppLaunchToken
+
+`POST /apps/{appId}/launch-token/stage`
+
+Adds a draft entry to every CVM of the app that changes only `requirements.launch_token_hash`. Nothing is applied and no CVM restarts: apply each CVM's draft afterwards. A CVM that fails is reported in its own result and does not stop the others.
+
+```go
+func (c *Client) StageAppLaunchToken(ctx context.Context, appID string, req StageAppLaunchTokenRequest) (*StageAppLaunchTokenResponse, error)
+```
+
+**StageAppLaunchTokenRequest fields:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `Target` | `string` | `phala.LaunchTokenTargetNewest` stages the newest token's hash; `phala.LaunchTokenTargetNone` stages the removal of the hash |
+| `DryRun` | `bool` | Preview every CVM without storing any draft |
+
+**Returns:** `*StageAppLaunchTokenResponse`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `TargetHash` | `*string` | The hash staged; nil when removing the hash |
+| `DryRun` | `bool` | Whether this was a preview |
+| `CVMs` | `[]StagedAppLaunchTokenCVM` | Per-CVM result: `VMUUID`, `Name`, `Status` (`staged`, `preview`, `skipped` or `error`), `CurrentComposeHash`, `PreviewComposeHash`, `NeedsOnchainRegistration`, `Diff`, `ErrorCode` and `ErrorMessage` |
+
+```go
+preview, err := client.StageAppLaunchToken(ctx, "0123...cdef", phala.StageAppLaunchTokenRequest{
+	Target: phala.LaunchTokenTargetNewest,
+	DryRun: true,
 })
 ```
 
+---
+
+## CancelAppLaunchTokenChange
+
+`POST /apps/{appId}/launch-token/cancel`
+
+Removes only the staged launch token entries from every CVM's draft. Other staged entries and every token stay, and repeating the call changes nothing.
+
+```go
+func (c *Client) CancelAppLaunchTokenChange(ctx context.Context, appID string) error
+```
+
+```go
+err := client.CancelAppLaunchTokenChange(ctx, "0123...cdef")
+```
