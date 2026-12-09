@@ -89,7 +89,7 @@ You can send these keys in `compose`:
 | `requirements.tdx_measure_acpi_tables` | Whether TDX measures the ACPI tables |
 | `requirements.ephemeral_data_disk` | Start every boot with an empty data disk. See [Ephemeral Data Disk](/phala-cloud/cvm/ephemeral-data-disk) |
 | `requirements.gpu_policy` | How a GPU CVM attests its GPUs. See [GPU Policy](/phala-cloud/cvm/gpu-policy) |
-| `requirements.launch_token_hash` | Launch token check. See [Launch Token](/phala-cloud/cvm/launch-token) |
+| `requirements.launch_token_hash` | Hash of a launch token the app has issued. The guest checks the token at boot. A hash that matches no issued token fails with `ERR-03-043`. `null` removes it. See [Launch Token](/phala-cloud/cvm/launch-token) |
 
 The top-level fields such as `docker_compose_file`, `pre_launch_script`, `allowed_envs` and `public_logs` also change the compose. Send them at the top level, not inside `compose`.
 
@@ -212,4 +212,4 @@ If you finish a prepared apply with `POST /cvms/{cvm_id}/commit-update`, the sta
 
 The [JavaScript](/phala-cloud/references/cloud-js-sdk/cvm-configuration#patchcvm), [Python](/phala-cloud/references/cloud-python-sdk/cvm-configuration#patch_cvm) and [Go](/phala-cloud/references/cloud-go-sdk/cvm-configuration#patchcvm) SDKs send this request, including `compose`, `init_scripts` and `confirm_data_wipe`, and handle the `465` answer for you. No SDK has methods for staged changes yet; call the API directly.
 
-The CLI updates a CVM with [`phala deploy --cvm-id`](/phala-cloud/phala-cloud-cli/deploy). Flags such as `--init-script`, `--clear-init-scripts`, `--launch-token-hash`, `--gateway`, `--ephemeral-data-disk`, `--event-log-version` and `--confirm-data-wipe` map to the fields on this page. Flags that set how a CVM is created, such as `--kms`, `--fs` or `--name`, fail on an update instead of being ignored.
+The CLI updates a CVM with [`phala deploy --cvm-id`](/phala-cloud/phala-cloud-cli/deploy). Flags such as `--init-script`, `--clear-init-scripts`, `--launch-token-hash`, `--gateway`, `--ephemeral-data-disk`, `--event-log-version` and `--confirm-data-wipe` map to the fields on this page. Flags that set how a CVM is created, such as `--kms`, `--fs` or `--name`, fail on an update instead of being ignored. `--launch-token-hash` applies the change and restarts the CVM right away. To stage a launch token change instead, use [`phala apps launch-token`](/phala-cloud/phala-cloud-cli/apps/launch-token).

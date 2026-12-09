@@ -180,15 +180,15 @@ Before 0.6.7, a CVM sends its ticket before it checks that it is talking to the 
 
 ## How is it different from a launch token?
 
-A [launch token](/phala-cloud/cvm/launch-token) answers "may this CVM start my app?" The guest OS checks it at boot. A launch ticket answers "did Phala Cloud launch the CVM that is asking for keys?" It is checked before the KMS releases keys.
+A [launch token](/phala-cloud/cvm/launch-token) answers "may this CVM start my app?". The guest OS checks it at boot. A launch ticket answers "did Phala Cloud launch the CVM that is asking for keys?". It is checked before the KMS releases keys.
 
 | | Launch token | Launch ticket |
 | --- | --- | --- |
 | Who creates it | You, or Phala Cloud when you ask | Phala Cloud |
 | Who checks it | The guest OS, at boot | Phala Cloud or your app contract, before the KMS releases keys |
 | Where its hash lives | In your compose, so it changes the compose hash | Outside the compose and the attestation |
-| How many | One per app, shared by all its CVMs | One per app version on Phala KMS. One per app on Onchain KMS |
-| Can you see it | Yes | No, only its hash. Code in your CVM can read it |
+| How many | As many as you issue. The app keeps every one, and each CVM uses the one its compose names | One per app version on Phala KMS. One per app on Onchain KMS |
+| Can you see it | Once, when it is created | No, only its hash. Code in your CVM can read it |
 | Stops a forged attestation | No. A forged attestation skips the real guest OS, so nothing checks the token | Yes |
 
 They are independent. You can use both on one app.

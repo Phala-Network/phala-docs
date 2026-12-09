@@ -1,25 +1,122 @@
 ---
 title: Launch Token
-description: Require a secret token before a CVM can boot your app and get its keys, and learn what the token does and does not protect against.
+description: Require a secret token before a CVM can boot your app, and learn how to turn it on, rotate it and turn it off.
 ---
 
-A launch token is a secret your CVM must have before it can boot your app. On every boot, the guest OS checks the token against a hash in your compose. If they do not match, the CVM stops before it gets any keys.
+A launch token is a secret your CVM must have before it can boot your app. Your compose holds the token's hash, and on every boot the guest OS checks the token Phala Cloud passes in against that hash. If they do not match, the CVM stops before it gets any keys.
 
 Launch tokens need dstack OS 0.6.0 or newer.
 
 ## What does a launch token protect against?
 
-Your compose is public. Anyone can read it, and it holds only the token's hash, not the token. Someone who has your compose but not the token cannot start a CVM that boots it, because the boot check fails.
+Your compose is public. Anyone can read it, but it holds only the token's hash, not the token. Someone who has your compose but not the token cannot start a CVM that boots it, because the boot check fails.
 
-The token does not change your app's keys, app ID or instance ID. It only decides whether the CVM may start.
+The hash is part of your compose, so it is part of your compose hash. The token does not change your app's keys, app ID or instance ID. It only decides whether the CVM may start.
 
 ## What does it not protect against?
 
-The token does not hide anything from the host. Phala Cloud passes the token to the CVM through its user config, which Phala Cloud and the node operator can read. Do not treat it as a secret the host cannot see.
+It does not hide anything from Phala Cloud or the node. Phala Cloud keeps the token and passes it to the CVM at boot, so Phala Cloud and the node operator can read it. Do not use the launch token as a secret the host cannot see.
 
 ## How is it different from a launch ticket?
 
-A launch token answers "may this CVM start my app?" The guest OS checks it at boot. A [launch ticket](/phala-cloud/key-management/launch-ticket) answers "did Phala Cloud launch the CVM that is asking for keys?" It is checked before the KMS releases keys.
+A launch token answers "may this CVM start my app?". The guest OS checks it at boot. A [launch ticket](/phala-cloud/key-management/launch-ticket) answers "did Phala Cloud launch the CVM that is asking for keys?". It is checked before the KMS releases keys.
+
+## When can I see the token?
+
+Only once, in the response that creates it. That is the create token request, or the CVM create that generates one. No API returns the token later, and the console does not show it again. Save it when you get it.
+
+In the console, a generated token appears in the drawer under **New launch token**, with the line "It won't be shown again." A token you type yourself is not shown back.
+
+## What happens to old tokens?
+
+They stay valid. An app keeps every token it has issued. There is no current token to switch, and you cannot delete a token.
+
+Each CVM gets the token its own compose names. So a CVM whose compose still names an older token keeps booting with it. A compose whose hash matches no token the app has issued is refused with `ERR-03-043`.
+
+## How do I turn it on?
+
+In the console, open your app and go to **App Settings** → **Launch token**. Click **Require launch token**. The button is turned off until the app has at least one CVM.
+
+![Launch token page with the token off and the Require launch token button](/images/cloud/launch-token-settings-off.jpg)
+
+In the **Require launch token** drawer:
+
+1. Choose **Generate** to have Phala Cloud make the token, or **Enter my own** to type one. Your own token must be at least 32 bytes.
+2. Check the change listed for each CVM.
+3. Click **Stage on N CVMs** to save a draft on each CVM, or **Apply now** to apply it right away.
+
+The drawer says: "Staging saves a draft without restarting. Applying now restarts running CVMs." Staging is the safe default. See [Why doesn't my CVM restart right away?](#why-doesnt-my-cvm-restart-right-away)
+
+![Require launch token drawer listing the change for one CVM, with Stage on 1 CVM and Apply now](/images/cloud/launch-token-require-drawer.jpg)
+
+With the [CLI](/phala-cloud/phala-cloud-cli/apps/launch-token):
+
+```bash
+phala apps launch-token set <app_id>
+```
+
+This creates a token, prints it once and stages it on every CVM. Add `--token <token>` to use your own token. Add `--no-stage` to only create the token. `phala apps launch-token` only stages. To apply, deploy each CVM's draft:
+
+```bash
+phala cvms draft apply <vm_uuid> --wait
+```
+
+Turning the token on changes each CVM's compose, so the CVM restarts when the change is applied.
+
+## Why doesn't my CVM restart right away?
+
+Because you staged the change. Staging saves the change as a draft on each CVM and does not restart anything. The CVM keeps running its current compose until you deploy the draft. **Apply now** in the drawer is the only path that restarts running CVMs at once.
+
+To deploy staged drafts, use the **Staged changes** bar at the bottom of the app page. Click **Review** to open the **Staged changes** drawer. It lists each CVM's draft, with **Deploy** and **Discard** for each one. Deploying restarts a running CVM.
+
+A staged draft can hold other changes too. See [How do I stage several changes and restart once?](/phala-cloud/update/update-cvm-configuration#how-do-i-stage-several-changes-and-restart-once)
+
+## How do I rotate it?
+
+Create a new token and move your CVMs to it. In the console, click **Change token** on the Launch token page. The **Change launch token** drawer works the same way as turning it on.
+
+With the CLI, run `phala apps launch-token set <app_id>` again, then apply each CVM's draft.
+
+Rotating is safe to do one CVM at a time. The old token stays valid, so a CVM that has not moved yet keeps booting with it.
+
+## How do I turn it off?
+
+Stage the removal of the hash, then apply it. In the console, click **Turn off** on the Launch token page. In the **Turn off launch token** drawer, stage or apply the change.
+
+With the CLI:
+
+```bash
+phala apps launch-token stage <app_id> --target none
+phala cvms draft apply <vm_uuid> --wait
+```
+
+The app's tokens stay. To turn it back on later, stage the newest token with `phala apps launch-token stage <app_id>`, or create a new one. On an app that has no token, `stage --target newest` fails with `ERR-03-079`.
+
+Add `--dry-run` to `stage` to preview the change on every CVM without saving a draft.
+
+## How do I undo a staged change?
+
+Cancel it before any CVM applies it. On the Launch token page, click **Cancel change**. This removes only the launch token part of each CVM's draft. Other staged changes and all tokens stay. The button shows only while no CVM has applied the change.
+
+With the CLI, run `phala apps launch-token cancel <app_id>`.
+
+After a CVM has applied the change, undo that CVM's draft from the **Staged changes** drawer instead. **Discard** removes every staged change on that CVM, not only the launch token.
+
+## What do the states mean?
+
+The Launch token page shows one of these headings:
+
+| Heading | What it means | What to do |
+| --- | --- | --- |
+| Off | No CVM requires a launch token. | Click **Require launch token** to turn it on. |
+| On · N CVMs | Every CVM requires the same launch token. | Nothing. Use **Change token** or **Turn off** to change it. |
+| Change staged · applied on X of N CVMs | A new token is on its way to the CVMs. X of them run it. | Deploy the rest from the **Staged changes** bar. |
+| Turning off · applied on X of N CVMs | The removal is on its way to the CVMs. X of them run it. | Deploy the rest from the **Staged changes** bar. |
+| Not aligned · X of N CVMs | Some CVMs do not run the newest token, and nothing is staged for them. | Click **Stage on remaining N CVMs**. |
+
+![Launch token page in the On state, with its CVM marked Protected](/images/cloud/launch-token-settings-on.jpg)
+
+`phala apps launch-token status <app_id>` reports the same thing as `off`, `on` or `changing`, with each CVM's hash and staged hash.
 
 ## How do I create a CVM with a launch token?
 
@@ -28,55 +125,39 @@ Add one of these fields to the create request (`POST /cvms`):
 - `"launch_token": "<your token>"` to use your own token. It must be at least 32 bytes long.
 - `"generate_launch_token": true` to have Phala Cloud make one.
 
-Phala Cloud writes the token's hash into `compose_file.requirements.launch_token_hash` for you. When the create stores a new token on the app, the response that creates the CVM returns it once, in `launch_token`. Save it.
+Phala Cloud writes the token's hash into `compose_file.requirements.launch_token_hash` for you. With the CLI, use `phala deploy --launch-token <your token>` or `phala deploy --generate-launch-token`.
 
-With the CLI, use `phala deploy --launch-token <your token>` or `phala deploy --generate-launch-token`.
+On a new app, the response that creates the CVM returns the token once, in `launch_token`. Save it.
 
-The token belongs to the app, not to one CVM. If the app already has a token, a create uses it. Sending a different token fails with `ERR-03-044`.
+If the app has already issued tokens, the rules change:
+
+- `launch_token` must be a token the app has issued. Any other token fails with `ERR-03-044`.
+- `generate_launch_token` reuses the app's newest token. The response does not return it.
+- A compose that sets `launch_token_hash` directly must name a token the app has issued, or it fails with `ERR-03-043`.
 
 ## Do replicas need their own token?
 
-No. Every CVM of an app shares the app's token, and Phala Cloud gives it to each replica. A replica of a CVM whose compose requires a token fails if the app has no token.
+No. Phala Cloud passes each CVM the token its compose names. A replica works with any token the app has issued.
 
-## How do I see the token later?
+## Can I set the hash on one CVM directly?
 
-Call `GET /cvms/{cvm_id}/user_config`. When the CVM's compose requires a token, the response includes `launch_token`. Any workspace member who can read the CVM can see it. CVM lists never show it.
+Yes, on an existing CVM. Run `phala deploy --cvm-id <cvm-id> --launch-token-hash <hash>`, or send `requirements.launch_token_hash` with [`PATCH /cvms/{cvm_id}`](/phala-cloud/update/update-cvm-configuration). The hash must belong to a token the app has issued, or the update fails with `ERR-03-043`. Pass `""` to remove it.
 
-## How do I add a token to an app that already runs?
-
-1. Set the app's token with `POST /apps/{app_id}/launch-token`. Send `{"launch_token": "<your token>"}`, or an empty body to have Phala Cloud make one. The response returns `launch_token` and `launch_token_hash` once. With the CLI: [`phala apps launch-token set <app-id>`](/phala-cloud/phala-cloud-cli/apps/launch-token).
-2. Update each CVM of the app to require it, with [`PATCH /cvms/{cvm_id}`](/phala-cloud/update/update-cvm-configuration):
-
-   ```json
-   { "compose": { "requirements": { "launch_token_hash": "<launch_token_hash>" } } }
-   ```
-
-   With the CLI: `phala deploy --cvm-id <cvm-id> --launch-token-hash <launch_token_hash>`.
-
-The update restarts a running CVM. A stopped CVM stays stopped and checks the token at its next start. A hash that does not match the app's token fails with `ERR-03-043`.
-
-## How do I rotate the token?
-
-Rotation works the same way: set a new token on the app with `POST /apps/{app_id}/launch-token`, then update each CVM's `launch_token_hash` to the new hash.
-
-Between those two steps, a CVM that restarts fails to boot. It gets the new token, but its compose still has the old hash. Update every CVM right after you set the new token, and avoid restarting CVMs until you are done.
-
-## How do I remove the token?
-
-Remove it in two steps, in this order:
-
-1. Update each CVM to drop the hash:
-
-   ```json
-   { "compose": { "requirements": { "launch_token_hash": null } } }
-   ```
-
-   With the CLI: `phala deploy --cvm-id <cvm-id> --launch-token-hash ""`.
-
-2. Clear the app's token with `DELETE /apps/{app_id}/launch-token`, or `phala apps launch-token clear <app-id>`.
-
-If you clear the app's token first, every CVM whose compose still has the hash fails at its next boot.
+This applies the change and restarts the CVM right away. To avoid the restart, stage the change instead, as described above.
 
 ## Does this work with Onchain KMS?
 
-Yes. Adding, changing or removing the hash is a compose change, so it gives the CVM a new compose hash. Register that hash on your app contract as for any other update. See [What changes for a CVM on Onchain KMS?](/phala-cloud/update/update-cvm-configuration#what-changes-for-a-cvm-on-onchain-kms)
+Yes. Adding, changing or removing the hash is a compose change, so it gives the CVM a new compose hash. Register that hash on your app contract before the CVM can deploy it. See [What changes for a CVM on Onchain KMS?](/phala-cloud/update/update-cvm-configuration#what-changes-for-a-cvm-on-onchain-kms)
+
+In the console, **Apply now** does not deploy these CVMs at once. They stay staged until you sign. Deploy them from the **Staged changes** bar, which asks you to **Sign on-chain registration** first.
+
+## API reference
+
+| Request | What it does |
+| --- | --- |
+| `POST /apps/{app_id}/launch-token` | Creates a token. Send `{"launch_token": "<your token>"}`, or `{}` to have Phala Cloud generate one. Returns `launch_token` (once) and `launch_token_hash`. |
+| `GET /apps/{app_id}/launch-token` | Returns the status: `state` (`off`, `on` or `changing`), `change_target`, `target_hash`, `cvm_total`, `cvm_applied` and each CVM's hashes. Never returns a token. |
+| `POST /apps/{app_id}/launch-token/stage` | Stages the newest token's hash (`"target": "newest"`) or its removal (`"target": "none"`) on every CVM. Set `"dry_run": true` to preview without saving drafts. |
+| `POST /apps/{app_id}/launch-token/cancel` | Removes the launch token part of every CVM's staged draft. Tokens stay. |
+
+See [Error codes](/phala-cloud/references/error-codes) for `ERR-03-043`, `ERR-03-044` and `ERR-03-079`.
