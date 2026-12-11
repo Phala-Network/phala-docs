@@ -37,7 +37,9 @@ for contract in contracts.items:
 
 </CodeGroup>
 
-Each `KmsContract` includes the contract `id`, `slug`, `contract_address`, `chain_id`, `node_count`, `k256_pubkey`, and `ca_pubkey`. For the off-chain Phala KMS, `contract_address` is `"phala"` and `chain_id` is `0`.
+Each `KmsContract` includes the contract `id`, `slug`, `contract_address`, `chain_id`, `node_count`, `k256_pubkey`, and `ca_pubkey`. The `chain_id` is `0` for a Cloud-managed KMS. Its `contract_address` identifies the Cloud record, not the on-chain boot policy.
+
+Use `policy_chain_id` and `policy_contract_address` to find on-chain boot policy. Both are `None` when no policy is on-chain or an older server omits the fields.
 
 ## get_kms_contract
 

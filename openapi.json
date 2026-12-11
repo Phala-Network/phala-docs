@@ -586,10 +586,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter: true=onchain only, false=offchain only, omit=all",
+              "description": "Filter by the KMS's app identity, not its policy contract: true=on-chain, false=off-chain, omit=all",
               "title": "Is Onchain"
             },
-            "description": "Filter: true=onchain only, false=offchain only, omit=all"
+            "description": "Filter by the KMS's app identity, not its policy contract: true=on-chain, false=off-chain, omit=all"
           },
           {
             "name": "X-Phala-Version",
@@ -16098,6 +16098,30 @@
           "chain_id": {
             "type": "integer",
             "title": "Chain Id"
+          },
+          "policy_chain_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Chain Id",
+            "description": "Chain of the effective KMS policy, independent of app identity"
+          },
+          "policy_contract_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Contract Address",
+            "description": "Effective KMS policy address; null when no contract is configured"
           },
           "k256_pubkey": {
             "anyOf": [
