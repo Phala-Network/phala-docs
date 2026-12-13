@@ -49,6 +49,24 @@ Only agents that are both connected and currently protected are authorized on th
 Connecting from the CLI previews the change first and applies it with a revision, so a file that
 changed in between is rejected rather than overwritten.
 
+## Models
+
+The **Models** screen lists the verified catalog for the active profile, grouped by kind: Text,
+Embeddings, Decisions, Images, Transcription, Speech, and Rerank. Prices use the kind's unit: per
+million input and output tokens (with non-zero cache read and write rates for text models), per
+million input tokens for embeddings and rerank, per image, per minute of audio, or per million
+speech characters. Badges mark TEE models, models with a deprecation date as **Deprecated** or
+**Deprecating**, and models the service marks `uncensored: true` as **Uncensored**. Search by name or id,
+and select a model to see its description, modalities, context, maximum output, capabilities, and
+every price.
+
+The app reads the catalog when a session is verified and every 10 minutes while protected. After
+verification it also reads the gateway's embedding catalog (`/v1/embeddings/models`). Agents do not
+use embedding models, so that catalog does not change their configuration. In the CLI, run
+`pap models list` with `--kind` (`chat`, `embeddings`, `decisions`, `image`, `transcription`,
+`speech`, or `rerank`), `--search`, or `--refresh`, and `pap models show <id>` for one model's
+details. The list marks uncensored models `[Uncensored]`.
+
 ## Local API
 
 While Protected is on, the app serves an OpenAI-compatible API on your machine:
@@ -62,18 +80,43 @@ While Protected is on, the app serves an OpenAI-compatible API on your machine:
 Any tool that accepts an OpenAI-compatible endpoint can use it, for example
 <a href={site.paths.cline}>Cline</a>. The Local API is plain HTTP on loopback by default; send
 ordinary request bodies. It rejects end-to-end encryption headers because the app already owns the
-verified channel. It also relays `POST /v1/embeddings` through the verified connection, with receipt
-checks and usage recorded as for other requests. The listener runs with the background service and
-requires verified protection for inference. Embeddings are available only to the `local-tools` token.
-Rotate the Local API token in **Settings > Local API** or with `token rotate`.
+verified channel. Inference routes relay through the verified connection, with receipt checks and
+usage recorded for each request. `GET /v1/usage` is not recorded in Usage.
+
+| Route | Request |
+| --- | --- |
+| `GET /v1/models`, `GET /v1/usage` | Verified catalog; the profile key's usage from the gateway |
+| `POST /v1/chat/completions`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, `/v1/responses/compact` | Chat, Messages, and Responses |
+| `POST /v1/systemone` | System One, JSON |
+| `POST /v1/embeddings` | JSON |
+| `POST /v1/images/generations` | JSON |
+| `POST /v1/images/edits` | Multipart, up to 64 MiB and 16 PNG, JPEG, or WebP images |
+| `POST /v1/audio/transcriptions` | Multipart with a `model` text part |
+| `POST /v1/audio/speech` | JSON as in OpenAI's `audio.speech.create`; returns binary audio |
+| `POST /v1/rerank` | JSON with `model`, `query`, and `documents` |
+
+System One, embeddings, image, audio, and rerank routes are available only to the `local-tools`
+token. Each request needs a model from the verified catalog that serves that path; otherwise it
+returns `400 model_endpoint_unavailable`. A model's `supported_endpoints` list decides its paths,
+with `/v1/chat/completions` also covering Messages and Responses. Without a list, its output
+modalities decide, and speech, rerank, and image edits require a listed endpoint. The
+**Local API** screen has examples, including embeddings, speech, and rerank, that offer the models
+listed for each path. The listener runs with the background service and requires verified
+protection for inference. Rotate the Local API token in **Settings > Local API** or with
+`token rotate`.
 
 ## Usage
 
 Response bytes stream immediately. The app fetches the signed receipt for each response afterwards
 and verifies it against the attestation. **Usage** records every request with the agent, model,
-tokens, estimated cost, and the verification result. The agent may already have received the
-response by the time a verification failure is recorded. The Overview screen shows the current
-session's totals. Usage can be filtered, exported to CSV, and cleared.
+usage, cost as reported by the service, and the verification result. The agent may already have
+received the response by the time a verification failure is recorded. The Overview screen shows the
+current session's totals. Usage can be filtered, exported to CSV, and cleared.
+
+Media requests show their billed usage in place of token counts: images returned, audio seconds
+for transcription, or speech characters from the signed receipt. CSV exports end with
+`image_count`, `audio_seconds`, and `speech_characters` columns, and `pap status` adds a `Media`
+line once the session has billed media. Missing usage is not estimated.
 
 ## Settings
 
@@ -109,7 +152,7 @@ To use an API key, replace the sign-in command with the following and paste the 
 | Profile sign-in, inspection, verification, and selection | `profiles login/list/show/add/edit/verify/use/remove` |
 | Credential replacement and removal | `profiles verify --key-stdin`, `token clear-credential` |
 | Agent configuration review and restoration | `agents list/connect/disconnect/disconnect-all` |
-| Verified model catalog | `models list --refresh` |
+| Verified model catalog | `models list [--refresh] [--kind] [--search]`, `models show` |
 | Usage and signed receipts | `usage list/show [--receipt]/export/clear` |
 | Settings and schema | `settings show/set/schema` |
 | Local API token | `token show/rotate` |
