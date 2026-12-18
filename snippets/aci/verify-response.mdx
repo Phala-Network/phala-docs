@@ -160,7 +160,7 @@ and save the exact request and response bytes before formatting them with `jq`.
   <Step title="Fetch the receipt">
     <VerifyResponseExample6 site={site} />
 
-    See the <a href={site.paths.apiReceipts + "#response"}>receipt fields</a> and
+    See the <a href={site.paths.apiReceipts}>receipt fields</a> and
     <a href={site.paths.receipts + "#the-transparency-event-log"}>transparency events</a> for how to read it.
   </Step>
   <Step title="Follow the receipt to its session">
@@ -169,7 +169,7 @@ and save the exact request and response bytes before formatting them with `jq`.
     <VerifyResponseExample7 site={site} />
 
     Keep the full `session.json` for verification; the printed summary omits fields. See the
-    <a href={site.paths.apiSessions + "#get-one-session"}>session reference</a> for field meanings and
+    <a href={site.paths.apiSessions}>session reference</a> for field meanings and
     <a href={site.paths.upstreams + "#claims"}>claims</a> for how to appraise the evidence.
   </Step>
 </Steps>
