@@ -135,7 +135,7 @@ Confidential inference and zero data retention are separate properties. `is_tee`
 
 The verification client checks a fresh [attestation report](/phala-cloud/confidential-ai/confidential-model/api-reference/attestation), recomputes the JCS keyset digest, checks its expiry and measured compose, and pins TLS before traffic. After the response it checks the [receipt](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts) signature, `workload_keyset_digest`, exact request/response `body_hash` values, and cited upstream session. See [Verify a Response](/phala-cloud/confidential-ai/verify/verify-signature).
 
-The legacy [Signature](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts#legacy-alias) endpoint remains available for older clients, but new integrations should use `GET /v1/aci/receipts/{id}`.
+The legacy [Signature](/phala-cloud/confidential-ai/confidential-model/api-reference/legacy-signature) endpoint remains available for older clients, but new integrations should use `GET /v1/aci/receipts/{id}`.
 
 ## Billing
 
