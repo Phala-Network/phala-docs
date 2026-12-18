@@ -42,32 +42,106 @@ The variables you can change to config networking features.
 | `DSTACK_ROOT_PASSWORD` | string | Root password inside the CVM (dev images only). SSH rejects it since dstack 0.5.6 |
 | `DSTACK_ROOT_PUBLIC_KEY` | string | SSH public key (dev images only) |
 
-### Custom Domains
+### Custom Domains (`dstack-ingress` v2.9)
 
-| Variable | Required | Type | Purpose |
-|----------|----------|------|---------|
-| `DOMAIN` | Conditional | string | Single custom domain name; use `DOMAINS` for multi-domain mode |
-| `DOMAINS` | Conditional | string | Multiple custom domain names, one per line |
-| `TARGET_ENDPOINT` | Conditional | string | Backend address for single-domain mode, such as `app:80`; protocol prefixes like `http://` and `grpc://` are accepted and stripped |
-| `ROUTING_MAP` | Conditional | string | Multi-domain routing entries, one `domain=service:port` entry per line |
-| `GATEWAY_DOMAIN` | Yes | string | `gateway.${DSTACK_GATEWAY_DOMAIN}` |
-| `ACME_PROFILE` | No | string | Certificate profile: `shortlived` (~6-day / 160h), `tlsserver` (45-day), `classic` (90-day), or `preferred:<name>` (fallback mode; bare `<name>` fails closed) |
-| `ACME_EMAIL` | No | string | Optional Let's Encrypt contact email for certificate notices (legacy alias: `CERTBOT_EMAIL`). Exposed publicly in `/evidences/acme-account.json` |
-| `CHALLENGE_TYPE` | No | string | ACME challenge type: `dns-01` (certbot) or `tls-alpn-01` (lego) |
-| `RENEW_INTERVAL` | No | integer | Renewal check interval in seconds (default: `43200`, or `21600` when `ACME_PROFILE=shortlived`) |
-| `RENEW_DAYS_BEFORE` | No | integer | Days before expiry to renew (must be `< 5` when `ACME_PROFILE=shortlived`; values `>= 5` are rejected at startup) |
-| `SET_CAA` | No | boolean | Enable CAA records (default: false) |
-| `DNS_PROVIDER` | No | string | `cloudflare|linode|namecheap|route53` (auto-detected) |
-| `ALPN` | No | string | TLS ALPN protocols, such as `h2` for gRPC custom domains |
+A deployment uses either `DOMAIN` with `TARGET_ENDPOINT`, or `DOMAINS` with `ROUTING_MAP`.
 
-### DNS Provider Credentials
+<Note>
+**Startup validation:** `dstack-ingress` validates configuration at startup. Booleans must be exact `true` or `false`, ports must be `1`–`65535` without leading zeros, counts and intervals must be whole numbers, and HAProxy timeouts must include a unit suffix (for example `10s` or `5m`).
+</Note>
 
-| Provider | Variables | Required Permissions |
-|----------|-----------|---------------------|
+#### Core Routing
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DOMAIN` | Empty | Single certificate name; one leading `*.` is supported with `dns-01` |
+| `TARGET_ENDPOINT` | Empty | Single backend as `host`, `host:port`, or an accepted URL form |
+| `DOMAINS` | Empty | Comma- or newline-separated certificate names |
+| `ROUTING_MAP` | Empty | Comma- or newline-separated `domain=backend:port` SNI routes |
+| `GATEWAY_DOMAIN` | Empty | DNS alias target, for example `gateway.${DSTACK_GATEWAY_DOMAIN}` |
+| `APP_ID` | Guest agent app ID | Optional routing identity override |
+
+URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing. HAProxy forwards a decrypted raw TCP stream, so `https://` does not enable backend TLS and URL paths are discarded.
+
+#### ACME & Certificates
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `CHALLENGE_TYPE` | `dns-01` | ACME mode: `dns-01` (certbot) or `tls-alpn-01` (lego) |
+| `ACME_PROFILE` | Empty | Certificate profile: `shortlived` (~6d / 160h, dashboard default), `tlsserver` (45d), `classic` (90d), or `preferred:<name>` (fallback mode; bare `<name>` fails closed) |
+| `ACME_EMAIL` | Empty | Optional public ACME contact email; published in `/evidences/acme-account.json` |
+| `ACME_STAGING` | `false` | Use Let's Encrypt staging environment |
+| `ACME_DIRECTORY_URL` | Let's Encrypt production | Custom ACME directory URL for direct `dns-01` issuance |
+| `RENEW_INTERVAL` | `43200` (`21600` for `shortlived`) | Seconds between renewal checks |
+| `RENEW_DAYS_BEFORE` | Client default | Remaining certificate lifetime (days) that triggers renewal; must be `< 5` when `ACME_PROFILE=shortlived` (values `>= 5` are rejected at startup, and existing certs `> 10d` re-issue immediately) |
+| `DETERMINISTIC_TLS_KEY` | `false` | Derive deterministic TLS private keys via the dstack socket; works in both `dns-01` and `tls-alpn-01` modes |
+| `CERTBOT_TIMEOUT` | Propagation wait + `180s` (min `300s`) | Maximum duration for one Certbot run |
+
+#### DNS & Challenge Delegation
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DNS_PROVIDER` | Auto-detected | `cloudflare`, `linode`, `namecheap`, or `route53` |
+| `SET_CAA` | `false` (`true` with `DELEGATION_ZONE`) | Request account-bound CAA records in `dns-01` mode; changing to `false` skips future writes without deleting existing DNS CAA records |
+| `TXT_PREFIX` | `_dstack-app-address` | Gateway routing TXT label prefix |
+| `DELEGATION_ZONE` | Empty | Enable full DNS challenge delegation for `dns-01` |
+| `DELEGATION_PROPAGATION_SECONDS` | `120` | Wait (seconds) after writing delegated challenge TXT records |
+| `DOH_RESOLVERS` | Google + Cloudflare | Comma-separated DNS-over-HTTPS resolvers used for record verification |
+
+#### Operator DNS Setup & Webhook (`tls-alpn-01`)
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DNS_SETUP_MODE` | `wait` | Operator workflow: `wait`, `print`, or `webhook` |
+| `DNS_WEBHOOK_URL` | Empty | Notification endpoint for `webhook` mode |
+| `DNS_WEBHOOK_TOKEN` | Empty | Shared secret used to HMAC-sign webhook payloads |
+| `DNS_WEBHOOK_TIMEOUT` | `15` | Webhook HTTP request timeout in seconds |
+| `DNS_SETUP_TIMEOUT` | `1800` | Seconds to wait for operator DNS setup |
+| `DNS_SETUP_INTERVAL` | `15` | Seconds between DNS verification checks |
+| `DNS_SETTLE_SECONDS` | `30` | Cache-settle delay in seconds before first issuance |
+
+`tls-alpn-01` requires operator-managed DNS and direct CA access to port `443`. It routes to one CVM instance. Wildcard certificates require `dns-01`.
+
+#### HAProxy & Network
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `PORT` | `443` | Public HAProxy and gateway routing port |
+| `MAXCONN` | `4096` | HAProxy global connection limit |
+| `TIMEOUT_CONNECT` | `10s` | Backend connection timeout |
+| `TIMEOUT_CLIENT` | `86400s` | Client inactivity timeout |
+| `TIMEOUT_SERVER` | `86400s` | Backend inactivity timeout |
+| `ALPN` | Empty | Comma-separated TLS ALPN protocols, such as `h2,http/1.1` |
+| `ACCEPT_PROXY_PROTOCOL` | `false` | Accept HAProxy PROXY protocol on incoming public connections |
+| `SEND_PROXY_PROTOCOL` | `false` | Send HAProxy PROXY protocol header to `TARGET_ENDPOINT` / `ROUTING_MAP` backends |
+| `TLSALPN_ADDRESS` | `127.0.0.1` | Loopback bind address for the `lego` TLS-ALPN-01 responder |
+| `TLSALPN_PORT` | `9443` | Loopback port for the `lego` TLS-ALPN-01 responder |
+| `TLS_TERMINATE_PORT` | `9444` | Loopback port for the TLS termination frontend in `tls-alpn-01` mode |
+
+#### Evidence Server
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `EVIDENCE_SERVER` | `true` | Serve evidence files through the HTTP/1.1 `/evidences/` handler |
+| `EVIDENCE_PORT` | `80` | Internal evidence HTTP server port |
+| `EVIDENCE_DIR` | `/evidences` | Output directory for generated evidence files |
+
+#### DNS Provider Credentials
+
+| Provider | Variables | Required Permissions / Notes |
+|----------|-----------|------------------------------|
 | Cloudflare | `CLOUDFLARE_API_TOKEN` | Zone:Read, DNS:Edit |
 | Linode | `LINODE_API_TOKEN` | Domains:Read/Write |
-| Namecheap | `NAMECHEAP_USERNAME`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP` | API enabled |
-| Route 53 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | Route 53 DNS edit permissions |
+| Namecheap | `NAMECHEAP_USERNAME`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP`, `NAMECHEAP_SANDBOX` (`false`) | API enabled with client IP allowlisted |
+| Route 53 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ROLE_ARN`, `AWS_REGION` (`us-east-1`) | `AssumeRole` plus hosted-zone read/write |
+
+Set `DNS_PROVIDER` to `cloudflare`, `linode`, `namecheap`, or `route53`. Credential-based auto-detection follows that order when `DNS_PROVIDER` is omitted.
+
+#### Legacy Aliases, Removed & Ignored Variables
+
+- **Legacy aliases**: `CERTBOT_EMAIL` → `ACME_EMAIL`, `CERTBOT_STAGING` → `ACME_STAGING`, `DOH_RESOLVER` → `DOH_RESOLVERS`.
+- **Removed**: `ACME_CHALLENGE_ALIAS` (replaced by `DELEGATION_ZONE`).
+- **Ignored L7 variables (warn at startup)**: `CLIENT_MAX_BODY_SIZE`, `PROXY_READ_TIMEOUT`, `PROXY_SEND_TIMEOUT`, `PROXY_CONNECT_TIMEOUT`, `PROXY_BUFFER_SIZE`, `PROXY_BUFFERS`, `PROXY_BUSY_BUFFERS_SIZE` — `dstack-ingress` is an L4 TCP proxy and does not enforce HTTP body limits or Nginx proxy buffering.
 
 ## Protocol Support
 

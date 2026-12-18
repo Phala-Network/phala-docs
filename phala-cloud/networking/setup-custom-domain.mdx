@@ -16,7 +16,7 @@ You do both from the **Domains** page. Open the dashboard, select your app, then
 ## Prerequisites
 
 - A deployed app on Phala Cloud
-- A domain whose DNS you can edit
+- A domain whose DNS is hosted on Cloudflare, Linode, Namecheap, or Route 53 (or operator-managed DNS with TLS-ALPN-01)
 - For the dashboard flow, an API token from your DNS provider. Cloudflare has a ready-made token link. Other providers can use the [docker-compose method](#set-up-with-docker-compose)
 
 ## Add a custom domain
@@ -156,6 +156,13 @@ Use this method if you want to write the dstack-ingress service yourself, or you
     2. Go to **Profile → Tools → API Access**
     3. Note your username and API key
   </Tab>
+
+  <Tab title="Route53">
+    1. Create an IAM role scoped to the hosted zone
+    2. Allow `route53:ChangeResourceRecordSets`, hosted-zone listing, record listing, and `route53:GetChange`
+    3. Create credentials that can assume that role
+    4. Note the access key, secret key, role ARN, and AWS region
+  </Tab>
 </Tabs>
 
 ### Step 2: Add dstack-ingress to your deployment
@@ -169,6 +176,7 @@ services:
     ports:
       - "443:443"
     environment:
+      - DNS_PROVIDER=cloudflare
       - DOMAIN=api.mycompany.com  # Your custom domain
       - TARGET_ENDPOINT=app:80  # Your app's internal endpoint
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
@@ -213,21 +221,32 @@ Set `DOMAIN` to your custom domain and `TARGET_ENDPOINT` to your app's internal 
 
 ### Step 3: Configure environment variables
 
-In the Phala Cloud dashboard, add these encrypted secrets. You can also add `ACME_EMAIL` (legacy alias: `CERTBOT_EMAIL`) and reference it in the compose file as `ACME_EMAIL=${ACME_EMAIL}`. It is optional, Let's Encrypt uses it for certificate notices, and any email provided is public in `/evidences/acme-account.json`.
+The Compose example above uses Cloudflare. For another provider, replace `DNS_PROVIDER=cloudflare` and remove `CLOUDFLARE_API_TOKEN`, then add the matching provider name and credentials below. Add these credentials as encrypted secrets in the Phala Cloud dashboard. You can also add `ACME_EMAIL` (legacy alias: `CERTBOT_EMAIL`) and reference it in the compose file as `ACME_EMAIL=${ACME_EMAIL}`. It is optional, Let's Encrypt uses it for certificate notices, and any email provided is public in `/evidences/acme-account.json`.
 
 <Tabs>
   <Tab title="Cloudflare">
+    - `DNS_PROVIDER`: `cloudflare`
     - `CLOUDFLARE_API_TOKEN`: Your API token from Step 1
   </Tab>
 
   <Tab title="Linode">
+    - `DNS_PROVIDER`: `linode`
     - `LINODE_API_TOKEN`: Your API token from Step 1
   </Tab>
 
   <Tab title="Namecheap">
+    - `DNS_PROVIDER`: `namecheap`
     - `NAMECHEAP_USERNAME`: Your Namecheap username
     - `NAMECHEAP_API_KEY`: Your API key from Step 1
     - `NAMECHEAP_CLIENT_IP`: Your whitelisted IP address
+  </Tab>
+
+  <Tab title="Route53">
+    - `DNS_PROVIDER`: `route53`
+    - `AWS_ACCESS_KEY_ID`: Credentials that can assume the DNS role
+    - `AWS_SECRET_ACCESS_KEY`: Secret for those credentials
+    - `AWS_ROLE_ARN`: Role scoped to the hosted zone
+    - `AWS_REGION`: AWS region; defaults to `us-east-1`
   </Tab>
 </Tabs>
 
@@ -307,27 +326,22 @@ The dstack-ingress image uses a SHA256 hash instead of a tag. You can audit the 
 - **Hybrid post-quantum key exchange**: Enabled by default (`X25519MLKEM768:SecP256r1MLKEM768:X25519:secp256r1:secp384r1`), with cipher preference prioritizing `AES-256-GCM` and `ChaCha20-Poly1305` ahead of `AES-128-GCM` across TLS 1.2+ and TLS 1.3.
 - **Short-lived certificates**: Setting `ACME_PROFILE=shortlived` (the dashboard default) issues ~6-day (160-hour) certificates, limiting the exposure window of any single certificate.
 
-When `SET_CAA=true` is enabled:
+With direct `dns-01` mode, `SET_CAA=true` asks the DNS provider integration to publish an account-bound Let's Encrypt CAA policy (`accounturi`) tied to the ingress ACME account (`SET_CAA` defaults to `false`, or `true` when `DELEGATION_ZONE` is set). Verify the effective CAA response after deployment:
 
-- CAA records restrict certificate issuance to the TEE managed Let's Encrypt account
-- Only certificates requested from within your TEE can be issued
-- Certificate transparency logs can be monitored for unauthorized certificates
+- Cloudflare, Linode, Namecheap, and Route 53 all support publishing account-bound CAA records when `SET_CAA=true`
+- Non-Cloudflare providers (Linode, Namecheap, Route 53) use an `A` record instead of a `CNAME` on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same name
+- Wildcard domains publish both `issue` and `issuewild` (RFC 8659) at the base domain
+
+CAA reduces certificate-misissuance risk while the DNS policy remains intact. DNS administrators can change the policy, changing `SET_CAA=false` only skips future writes without removing existing CAA records, and previously issued certificates remain valid until they expire or are revoked. Monitor Certificate Transparency logs alongside CAA.
 
 <Warning>
-**Cloudflare Users**: Cloudflare automatically overrides CAA records at the apex domain (e.g., `example.com`). This prevents domain attestation from working correctly.
-
-**Solution options:**
-
-1. **Use a subdomain** (recommended): Deploy to `app.example.com` instead of `example.com`
-2. **Disable Cloudflare's CAA management**: See [Cloudflare CAA documentation](https://developers.cloudflare.com/ssl/edge-certificates/caa-records/#caa-records-added-by-cloudflare)
-
-**To verify your CAA record is working:**
+**Cloudflare users**: Cloudflare Universal SSL can add partner-CA authorizations to an existing CAA RRset. These extra authorizations broaden the effective issuer policy while the dstack-ingress evidence binding remains independently verifiable. Review [Cloudflare's CAA behavior](https://developers.cloudflare.com/ssl/edge-certificates/caa-records/#caa-records-added-by-cloudflare) and inspect every returned authorization:
 
 ```bash
 dig @1.1.1.1 +short CAA your-domain.com
 ```
 
-Should return the Let's Encrypt account URI with `validationmethods=dns-01;accounturi=...`
+Confirm the result contains the intended Let's Encrypt account restriction and evaluate every additional issuer against your policy.
 </Warning>
 
 ## Troubleshooting
@@ -376,9 +390,11 @@ You may have forgotten to attach the `cert-data` volume. If you run multiple rep
 
 **Connection refused**: Ensure `TARGET_ENDPOINT` points to the correct service:port.
 
-**CAA record conflicts**: Some providers (like Linode) don't allow CAA and CNAME on the same subdomain. The system will automatically use A records instead.
+**CAA record conflicts**: Non-Cloudflare providers (Linode, Namecheap, Route 53) automatically use an `A` record instead of a `CNAME` on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same name.
 
 ## Next Steps
+
+- [Custom Domain and Ingress FAQ](/phala-cloud/networking/custom-domain-faq)
 
 - [Control access to the guest agent on port 8090](/phala-cloud/networking/guest-agent-access)
 - [Expose TCP services](/phala-cloud/networking/expose-tcp-service)

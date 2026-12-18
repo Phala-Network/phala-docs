@@ -219,6 +219,7 @@ services:
     environment:
       - DOMAIN=ai.mycompany.com
       - TARGET_ENDPOINT=vllm:8000
+      - DNS_PROVIDER=cloudflare
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
       - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
       - ACME_PROFILE=shortlived
