@@ -131,7 +131,7 @@ If step 2 exits non-zero, the served public key was not found in `quoted_hist_ke
 Next, cryptographically validate both `key-evidence.json` and `account-evidence.json` before trusting `report_data`:
 
 1. Submit each payload to a trusted verifier supporting the corresponding hardware platform (Intel DCAP / `dstack-verifier` for TDX or SEV-SNP).
-2. Validate vendor collateral, TCB status, debug policy, and the expected gateway application measurements.
+2. Validate vendor collateral, TCB status, debug policy, and the expected gateway application measurements against [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways) (see also [Phala Cloud Reference Values](https://cloud.phala.com/reference-values)).
 3. Verify the verifier-authenticated `report_data` equals:
    - `SHA512("zt-cert:" + public_key_der)` for `key-evidence.json`, and
    - `SHA512("acme-account:" + account_uri_bytes)` for `account-evidence.json`.
@@ -343,6 +343,7 @@ Set up alerts on [crt.sh](https://crt.sh) to detect unexpected certificate issua
 
 ### Security Auditing
 
-Review the source code to understand certificate management:
+Review the source code and published measurements to understand certificate management:
+- [Phala Cloud Reference Values](https://cloud.phala.com/reference-values): Published gateway, KMS, and OS image reference values
 - [Gateway implementation](https://github.com/Dstack-TEE/dstack/tree/next/dstack/gateway)
 - [Custom domain ingress](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress)

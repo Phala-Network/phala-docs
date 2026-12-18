@@ -71,7 +71,7 @@ Response shows `is_valid: true` when all checks pass. See [dstack-verifier READM
 
 ### What the Verifier Checks Automatically
 
-dstack-verifier automates cryptographic verification by fetching reference values and comparing them against your quote.
+dstack-verifier automates cryptographic verification by [fetching reference values](https://cloud.phala.com/reference-values) and comparing them against your quote.
 
 **Automatically fetched and verified**:
 - OS images downloaded from dstack releases (if not cached locally)
@@ -130,7 +130,7 @@ KMS boot policy controls which OS image hashes are approved. For on-chain policy
 
 ### How to Verify
 
-Use dstack-verifier to verify OS integrity automatically. It downloads the OS image, calculates MRTD and RTMR0-2 using the VM configuration, and compares them against the quote.
+Use dstack-verifier to verify OS integrity automatically. It downloads the OS image, calculates MRTD and RTMR0-2 using the VM configuration, and compares them against the quote. You can also inspect published `os_image_hash` and MRTD/RTMR0-2 values in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images).
 
 For reproducible builds, you can independently build the OS from [meta-dstack](https://github.com/Dstack-TEE/meta-dstack) source and verify it produces identical measurements.
 
@@ -161,7 +161,7 @@ Use dstack-verifier to extract the key provider information from RTMR3 events au
 3. **Source code verification**: Verify the KMS's compose hash matches known trustworthy KMS configurations
 4. **Governance verification**: Check that the KMS policy allows the aggregated MR. See [Platform governance](#platform-governance) to locate an on-chain policy and check its epoch.
 
-For production deployments, use [trust-center](https://github.com/Phala-Network/trust-center) which automates complete KMS verification including all reference value comparisons.
+For production deployments, use [trust-center](https://github.com/Phala-Network/trust-center) which automates complete KMS verification including all reference value comparisons. You can also inspect published builds and replicas in [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
 
 If your app uses Phala KMS, its allowed KMS builds, machines, and OS images are on chain too. They are in the Phala KMS DstackKms contract on Ethereum, [0x47ab4ae883632e73b3374b8d90e664412015db3a](https://etherscan.io/address/0x47ab4ae883632e73b3374b8d90e664412015db3a). The [Phala KMS reference values](https://cloud.phala.com/reference-values/kms/phala) page lists the same values for each root key epoch, each with its transaction, and the attestation of each live KMS replica. See [How can I check what Phala KMS allows?](/phala-cloud/key-management/cloud-vs-onchain-kms#how-can-i-check-what-phala-kms-allows)
 
@@ -203,7 +203,7 @@ See [Domain Attestation](/phala-cloud/networking/domain-attestation) for step-by
 
 `*.phala.network` domains use the gateway TEE for TLS termination. The gateway performs mutual attestation with your CVM to establish a secure tunnel.
 
-You don't need to verify TLS certificates for these domains. The gateway's attestation is verified separately.
+You don't need to verify TLS certificates for these domains. The gateway's attestation is verified separately against expected measurements published in [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways).
 
 ## 5. Governance Verification
 
@@ -306,6 +306,7 @@ Verify the full platform integrity by checking each component:
 
 ## Tools and Resources
 
+- **[Phala Cloud Reference Values](https://cloud.phala.com/reference-values)**: Published OS image, KMS, gateway, device, and script reference values
 - **[dstack-verifier](https://github.com/Dstack-TEE/dstack/tree/next/dstack/verifier)** - Automated platform verification tool
 - **[meta-dstack](https://github.com/Dstack-TEE/meta-dstack)** - Reproducible OS builds
 - **[dstack SDK](https://www.npmjs.com/package/@phala/dstack-sdk)** - Application info and quote retrieval
