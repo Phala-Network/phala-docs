@@ -26,7 +26,7 @@ graph LR
 
 Both the gateway and your CVM run inside Intel TDX Trusted Execution Environments. The infrastructure operator cannot access their memory or keys because the hardware prevents it. Before any connection is established, the gateway and your CVM verify each other through cryptographic attestation. This ensures you're always connecting to genuine TEE instances, not imposters.
 
-TLS certificate private keys are generated and used inside the TEE. Custom-domain operators persist the ACME account and certificate state on the CVM's encrypted storage. Supported DNS providers can add CAA issuance constraints when `SET_CAA=true`, and operators should verify the effective DNS policy.
+Gateway domains and custom domains running `dstack-ingress` generate and use TLS certificate private keys inside TEE hardware. If you bring your own certificate on a custom domain, your own key-management model applies instead. For `dstack-ingress`, operators persist the ACME account and certificate state on the CVM's encrypted storage and can optionally publish [CAA records](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work).
 
 For network topology and routing details, see [Architecture](/phala-cloud/networking/architecture).
 
@@ -91,7 +91,7 @@ This attestation requirement ensures you're always connecting to genuine TEE ins
 
 ## Zero-Trust HTTPS (zt-https)
 
-TLS certificate private keys are generated and used inside TEEs. `dstack-ingress` stores its ACME account and private-key files under `/etc/letsencrypt` on the CVM's encrypted persistent storage. Verify the dstack KMS and storage policy, ingress code measurement, and evidence binding as part of the trust review.
+Gateway domains and `dstack-ingress` custom domains generate and use TLS certificate private keys inside TEEs. Custom domains using your own certificate and TLS server follow your own key-management model instead. `dstack-ingress` stores its ACME account and private-key files under `/etc/letsencrypt` on the CVM's encrypted persistent storage. Verify the dstack KMS and storage policy, ingress code measurement, and evidence binding as part of the trust review.
 
 ### How TEEs Control Certificates
 
@@ -104,17 +104,13 @@ Phala Cloud gateway domains and `dstack-ingress` custom domains each run their c
 
 Persist `/etc/letsencrypt` on encrypted CVM storage and verify the ingress image, compose hash, attestation, and evidence binding as one trust chain.
 
-For custom domains, `dstack-ingress` (v2.9+) terminates TLS with hybrid post-quantum key exchange enabled by default (`X25519MLKEM768:SecP256r1MLKEM768:X25519:secp256r1:secp384r1`) and prioritizes `AES-256-GCM` and `ChaCha20-Poly1305` ahead of `AES-128-GCM` across TLS 1.2+ and TLS 1.3.
+For custom domains using `dstack-ingress`, TLS terminates with hybrid post-quantum key exchange and modern AEAD ciphers enabled by default. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-does-dstack-ingress-configure-tls-and-pqc) for the exact key-exchange groups and cipher preferences.
 
 ### Certificate Architecture
 
 Zero-Trust HTTPS uses three complementary mechanisms:
 
-**CAA DNS Records**: Constrain future issuance where the DNS provider supports the requested policy
-```
-your-domain.com CAA 0 issue "letsencrypt.org;accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/YOUR_TEE"
-```
-Direct `dns-01` uses CAA only when `SET_CAA=true` (`SET_CAA` defaults to `false`, or `true` when `DELEGATION_ZONE` is set). Cloudflare, Linode, Namecheap, and Route 53 all support publishing account-bound CAA records (wildcards publish both `issue` and `issuewild` at the base domain; non-Cloudflare providers use an `A` record on non-wildcard domains when CAA is set). Cloudflare Universal SSL may add partner-CA authorizations to the effective CAA response. Changing `SET_CAA=false` only skips future writes without deleting existing CAA records, and DNS administrators can change CAA, so monitor the effective response and Certificate Transparency logs.
+**CAA DNS Records**: Account-bound CAA records restrict future certificate issuance to a specific ACME account (`accounturi`) where the DNS provider supports it. For provider behavior, `SET_CAA` defaults, and wildcard rules in `dstack-ingress`, see [CAA records](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work).
 
 **Certificate Transparency Monitoring**: Every certificate issuance gets logged publicly. Monitor these logs to detect any unauthorized certificates immediately. Certificate Transparency logs are append-only and publicly auditable.
 
@@ -135,7 +131,7 @@ CAA records only protect future certificate issuance. Existing certificates rema
 
 This prevents attackers from using certificates obtained before your TEE deployment. Check Certificate Transparency logs for your domain to see all historical issuance.
 
-Once migrated, running `dstack-ingress` with `ACME_PROFILE=shortlived` (the dashboard default) limits newly issued certificates to ~6-day (160-hour) lifetimes, further minimizing the exposure window of any individual certificate compared to 45-day (`tlsserver`) or 90-day (`classic`) certificates.
+With `dstack-ingress`, choosing shorter certificate lifetimes limits the exposure window of any individual certificate. See [certificate profiles](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose) to compare `shortlived`, `tlsserver`, and `classic`.
 
 ### Verification Procedures
 

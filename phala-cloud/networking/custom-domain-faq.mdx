@@ -1,145 +1,56 @@
 ---
-title: Custom Domain and Ingress FAQ
-description: Answers to common questions about dstack-ingress, custom domains, DNS, TLS, and public endpoints
+title: Custom Domain FAQ
+description: Answers to common questions about custom domain DNS, routing, certificates, and TLS termination
 ---
 
-This FAQ collects common questions about exposing a CVM through a custom domain. Use the [custom domain setup guide](/phala-cloud/networking/setup-custom-domain) for the complete deployment procedure, and use [Troubleshooting](/phala-cloud/networking/troubleshooting) when an existing deployment does not respond.
+Custom domains use dstack gateway routing to pass encrypted TLS connections straight to your CVM. Use [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) to configure your domain, and check [Troubleshooting](/phala-cloud/networking/troubleshooting) if a live deployment stops responding.
 
-## Setup
+## Do I have to use dstack-ingress for a custom domain?
 
-### How do I add a custom domain to my CVM
+No. A custom domain only needs the gateway DNS records and a domain binding (set through the Dashboard, Phala Cloud API, or `phala domains` CLI). Because the gateway passes encrypted TLS straight to your CVM, you can terminate TLS with your own app, Caddy, Nginx, or any certificate you already own.
 
-Deploy `dstack-ingress` beside your application (or use **Set up HTTPS** on the **Domains** page in the dashboard), configure a DNS provider and `TARGET_ENDPOINT`, then point your hostname to the gateway target shown by the setup. The ingress container obtains and renews the Let's Encrypt certificate, terminates custom-domain TLS inside the CVM, and forwards the resulting TCP stream to your application.
+Add `dstack-ingress` only when you want TEE hardware to generate and hold the TLS private key, automate Let's Encrypt renewals, and publish hardware-attested evidence at `/evidences/`. See [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview).
 
-Start with [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain). The guide includes the pinned dstack-ingress image, Compose mounts, provider-specific variables, DNS setup, and evidence verification.
+## Can I use my own TLS certificate?
 
-### Where do I add the DNS provider credentials
+Yes. Bind the domain to your target port (default `443`), publish the gateway DNS records, and serve your certificate on that port inside your CVM. Make sure your TLS server listens on `0.0.0.0` and exposes the bound port in `docker-compose.yml`.
 
-Add them in the CVM's **Encrypted Secrets** section in the Phala Cloud dashboard. Common variables include:
+## Which DNS records do I need?
 
-- `DOMAIN`
-- `ACME_EMAIL` (legacy alias: `CERTBOT_EMAIL`)
-- `CLOUDFLARE_API_TOKEN`, `LINODE_API_TOKEN`, Namecheap credentials, or Route53 credentials, depending on `DNS_PROVIDER`
+You need two records for each custom domain:
 
-Keep provider credentials in Encrypted Secrets and out of tickets, public Compose files, and source repositories. When updating an existing CVM, save the complete required secret set again so the deployment receives every required value. See [Set Secure Environment Variables](/phala-cloud/cvm/set-secure-environment-variables).
+| Type | Name | Value |
+| --- | --- | --- |
+| TXT | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
+| CNAME | `<your domain>` | `gateway.<gateway base domain>` |
 
-### Which DNS records should I add
+Add the `TXT` record before the `CNAME` record so resolvers do not cache a missing lookup. Turn off Cloudflare proxy so the `CNAME` stays **DNS only**.
 
-The exact record names and values depend on the hostname, gateway domain, DNS mode, and provider. Follow the values generated for your deployment and verify the effective records with DNS queries. A record copied from another CVM or hostname can point to the wrong gateway or fail certificate validation.
+Always use `gateway.<gateway base domain>` as the `CNAME` target (`GATEWAY_DOMAIN`). Android rejects hostnames whose first label starts with an underscore (`_`).
 
-For a direct DNS-01 deployment, the provider integration creates the ACME challenge records. For TLS-ALPN-01, the operator manages the required DNS route and the gateway validates the challenge over TLS. See [Specifications](/phala-cloud/networking/specifications) for the supported modes and [Domain Attestation](/phala-cloud/networking/domain-attestation) for evidence checks.
+## How does custom-domain routing work with TLS passthrough?
 
-### Which DNS providers are supported
+The dstack gateway inspects the TLS SNI hostname on incoming connections, reads `_dstack-app-address.<your domain>`, and forwards the encrypted TCP stream to your CVM port without decrypting it. Your CVM owns the private key and terminates TLS itself. Read [TLS Passthrough](/phala-cloud/networking/tls-passthrough) for details on gateway termination vs passthrough.
 
-`dstack-ingress` v2.9 supports direct DNS-01 integrations for Cloudflare, Linode, Namecheap, and Route53. TLS-ALPN-01 supports operator-managed DNS without provider API credentials. Each provider uses its own variable names and permissions; follow the matching tab in the setup guide.
+## Can I expose gRPC or non-HTTP TCP services on a custom domain?
 
-### Why does the example use `gateway.<gateway-domain>` as the CNAME target
+Yes. Clients connect over TLS on port `443`, and your CVM terminates TLS and forwards HTTP/2 or raw TCP to your backend service.
 
-The first label of `GATEWAY_DOMAIN` should start with a letter or digit. Use a target such as `gateway.${DSTACK_GATEWAY_DOMAIN}`. Older deployments may use a target beginning with `_`; Android hostname validation can reject that form even when other resolvers accept it.
+For gRPC, configure HTTP/2 (`h2c` backend) as shown in [Set Up a gRPC Service](/phala-cloud/networking/setup-grpc-service) and [gRPC in Compose](/phala-cloud/networking/dstack-ingress/compose#grpc). For databases or other raw TCP protocols, see [Expose TCP Services](/phala-cloud/networking/expose-tcp-service).
 
-## TLS and protocols
+## Why is my domain unreachable even though DNS resolves?
 
-### Does dstack-ingress provide TLS passthrough
+DNS resolution only brings traffic to the dstack gateway. Your CVM must also listen for TLS on the bound port and forward to a healthy backend. Check these items in order:
 
-The Phala gateway's `s` suffix controls gateway-level TLS passthrough. It sends the encrypted stream into the CVM. When that stream enters `dstack-ingress`, `dstack-ingress` terminates the custom-domain TLS connection and forwards decrypted TCP to `TARGET_ENDPOINT`.
+1. Verify `dig CNAME <your domain>` points to `gateway.<gateway base domain>` and `dig TXT _dstack-app-address.<your domain>` returns `<app_id>:<port>`.
+2. Confirm a TLS server (your app, proxy, or `dstack-ingress`) is listening on the bound port (default `443`) on `0.0.0.0`.
+3. Verify your backend container is running and reachable from the TLS terminator on the internal Docker network.
+4. Test the TLS certificate with `openssl s_client -connect <your domain>:443 -servername <your domain>`.
 
-Application-managed TLS is a separate mode: the application terminates TLS, owns the certificate, and receives the gateway's encrypted stream through the `s` path. See [TLS Passthrough](/phala-cloud/networking/tls-passthrough) for the two termination models.
+If you use `dstack-ingress`, follow [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting). For general port or container issues, see [Troubleshooting](/phala-cloud/networking/troubleshooting).
 
-### Can I expose PostgreSQL or another non-HTTP TCP service
+## Where do I store DNS credentials or troubleshoot certificates?
 
-CVMs can expose TCP services through the gateway's TLS-wrapped TCP transport. The public connection uses TLS on port `443`; the gateway forwards the decrypted TCP stream to the service. Clients that expect plain TCP can use a local TLS-to-TCP bridge such as `socat` or the port-forwarding example.
+Store DNS API tokens in Phala Cloud **Encrypted Secrets**, never in `docker-compose.yml` or git repositories. See [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#dns-providers) for the exact variable names per provider.
 
-For application-managed TLS, use the `s` suffix and configure the service to handle TLS. For `dstack-ingress`, the ingress container owns the custom-domain certificate and the backend receives the decrypted stream. Direct plaintext TCP exposure on the public gateway is not the transport model.
-
-See [Expose TCP Services](/phala-cloud/networking/expose-tcp-service) and [TLS Passthrough](/phala-cloud/networking/tls-passthrough).
-
-### How do I expose gRPC through a custom domain
-
-Use the gRPC configuration in [Set Up a gRPC Service](/phala-cloud/networking/setup-grpc-service). The backend must speak HTTP/2, and the ingress or gateway path must preserve the required protocol settings. Test the endpoint with a gRPC-aware client such as `grpcurl`; a browser request is not a reliable gRPC test.
-
-## Certificates and evidence
-
-### The certificate was issued and DNS resolves. Why is the domain still unreachable
-
-Check the path from the public hostname to the backend in this order:
-
-1. Confirm the hostname resolves to the configured gateway target.
-2. Confirm the certificate SAN contains the hostname:
-
-   ```bash
-   openssl s_client -connect your-domain.example:443 \
-     -servername your-domain.example </dev/null 2>/dev/null | \
-     openssl x509 -noout -ext subjectAltName
-   ```
-
-3. Confirm `TARGET_ENDPOINT` uses a Compose service name and the correct internal port. Use `app:80` or `api:3000`; do not use `localhost` for another container.
-4. Confirm the backend listens on the container network interface and is healthy.
-5. Check the `dstack-ingress` and application logs.
-6. Test the evidence endpoint with HTTP/1.1:
-
-   ```bash
-   curl --http1.1 https://your-domain.example/evidences/
-   ```
-
-A valid certificate proves the ACME step completed. It does not prove that the backend service is listening or that the routing target is correct.
-
-### Where are the certificate and evidence files
-
-At `/evidences/`, `dstack-ingress` publishes files such as:
-
-- `acme-account.json`
-- `cert-<domain>.pem`
-- `sha256sum.txt`
-- `quote.json` (TDX platforms)
-- `attestation.json` (dstack 0.6+ `/v1/Attest`, across all platforms)
-
-A multi-domain deployment contains one `cert-<domain>.pem` file for each configured domain. Download every certificate named by the manifest before running `sha256sum -c sha256sum.txt`. Validate `quote.json` or `attestation.json` through a trusted DCAP / `dstack-verifier` first, then compare `report_data` (first 32 bytes = `sha256(sha256sum.txt)`, remaining 32 bytes zero). Follow [Domain Attestation](/phala-cloud/networking/domain-attestation) for complete verification steps.
-
-### Why do I see several certificates or attestations after redeploying
-
-Each new CVM can have a new app ID and a separate certificate or attestation history. Compare the app ID, deployment time, certificate SAN, and current CVM state before deciding which entry represents the live deployment. Evidence files and Trust Center records should be interpreted together with the current deployment identity.
-
-The certificate manifest and CAA records provide useful verification signals. They do not independently prove exclusive private-key use, DNS administrator behavior, or quote authenticity. Verify the TDX quote or attestation and TCB with a trusted verifier before relying on the authenticated `report_data` binding.
-
-### Does CAA guarantee that only my CVM can obtain a certificate
-
-CAA reduces the risk of unintended certificate issuance when the effective DNS policy is intact. It does not prevent a DNS administrator from changing the records, and it does not invalidate certificates that were already issued.
-
-`SET_CAA` defaults to `false` in direct DNS-01 mode (and `true` when `DELEGATION_ZONE` is set). When `SET_CAA=true`, Cloudflare, Linode, Namecheap, and Route53 all support publishing account-bound CAA (`accounturi`) records; wildcards publish both `issue` and `issuewild` at the base domain, and non-Cloudflare providers use an `A` record instead of a `CNAME` on non-wildcard domains so CAA can coexist at the same name. Cloudflare Universal SSL may add partner-CA authorizations to the effective CAA response. Changing `SET_CAA=false` only skips future writes and does not delete existing CAA records. Query the complete RRset after deployment and review Certificate Transparency records:
-
-```bash
-dig @1.1.1.1 +short CAA your-domain.example
-```
-
-## Renewals and deployment changes
-
-### How do I prevent rate-limit errors during redeployment
-
-Persist the `/etc/letsencrypt` directory across container replacement. It preserves the ACME account and certificate lineage, reducing unnecessary certificate requests. Persist `/evidences` as well so the certificate manifest and evidence remain aligned with the deployment.
-
-Let's Encrypt enforces a limit of 5 certificates per exact set of identifiers per 7 days. With the default `ACME_PROFILE=shortlived` (~6-day / 160-hour certificates), a single instance renews roughly every 3.3 days (~2.1/week), which fits comfortably. For multi-replica deployments without a shared `/etc/letsencrypt` volume, use `ACME_PROFILE=tlsserver` (45-day) or `ACME_PROFILE=classic` (90-day) to avoid hitting the 5-per-7-day rate limit.
-
-If issuance fails after a certificate or account reset, inspect existing CAA records and the Let's Encrypt rate-limit message before repeatedly redeploying. Reusing the persisted ACME state is usually the safer recovery path.
-
-### What should I include when asking for support
-
-Provide the following non-secret diagnostics:
-
-1. CVM or app ID
-2. Custom hostname and exact URL
-3. DNS provider and DNS mode
-4. The relevant DNS lookup output, including CNAME, TXT, or CAA records
-5. Complete `dstack-ingress` logs around certificate issuance or routing
-6. Backend container status and the internal service port
-7. `curl`, `openssl`, or `grpcurl` test output
-
-Remove API tokens, passwords, private keys, and other credentials before sharing logs or Compose files.
-
-## Related guides
-
-- [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain)
-- [Set Up a gRPC Service](/phala-cloud/networking/setup-grpc-service)
-- [Expose TCP Services](/phala-cloud/networking/expose-tcp-service)
-- [TLS Passthrough](/phala-cloud/networking/tls-passthrough)
-- [Domain Attestation](/phala-cloud/networking/domain-attestation)
-- [Troubleshooting](/phala-cloud/networking/troubleshooting)
+To understand certificate profiles, rate limits, CAA records, and `/evidences/`, read [Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates). For issuance errors and log events, check [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting).

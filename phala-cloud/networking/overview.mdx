@@ -36,7 +36,7 @@ Deploy it and you're done. No reverse proxy setup needed. No certificate managem
 
 ## Use Your Own Domain
 
-Want `api.mycompany.com` instead of the default URL? Open **Domains** for your app in the dashboard, or add the `dstack-ingress` container to your deployment. DNS-01 automation supports Cloudflare, Linode, Namecheap, and Route53, and TLS-ALPN-01 supports operator-managed DNS without provider credentials. See [Set up a custom domain](/phala-cloud/networking/setup-custom-domain).
+Want `api.mycompany.com` instead of the default URL? First bind your domain through the **Domains** page, API, or gateway DNS rules. Then terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar, which generates the TLS key inside the TEE. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) and [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview).
 
 ## Beyond HTTP
 

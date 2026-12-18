@@ -208,38 +208,7 @@ For programmatic attestation verification in your application, see [Verify Attes
 
 ## Add a custom domain
 
-Expose your model API on your own domain. You can add it from the **Domains** page of your app, or add dstack-ingress to your Docker Compose by hand as shown below. It handles TLS certificates automatically.
-
-```yaml
-services:
-  dstack-ingress:
-    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
-    ports:
-      - "443:443"
-    environment:
-      - DOMAIN=ai.mycompany.com
-      - TARGET_ENDPOINT=vllm:8000
-      - DNS_PROVIDER=cloudflare
-      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
-      - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
-      - ACME_PROFILE=shortlived
-      - SET_CAA=true
-    volumes:
-      - /var/run/dstack.sock:/var/run/dstack.sock
-      - /var/run/tappd.sock:/var/run/tappd.sock
-      - cert-data:/etc/letsencrypt
-      - evidences:/evidences
-
-  vllm:
-    image: vllm/vllm-openai:v0.8.5
-    # ... your vLLM config from above
-
-volumes:
-  cert-data:
-  evidences:
-```
-
-See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for the dashboard flow, DNS records, and troubleshooting.
+Bind your own domain from the **Domains** page of your app, or configure the gateway DNS rules directly. You can terminate TLS with your own certificate, or add the optional `dstack-ingress` sidecar with `TARGET_ENDPOINT=vllm:8000` to automate Let's Encrypt inside the CVM. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for the DNS setup and [dstack-ingress Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#single-domain) for the compose configuration.
 
 ## Next steps
 

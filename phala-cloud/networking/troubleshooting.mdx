@@ -119,100 +119,19 @@ With application-managed passthrough, the service owns TLS and must present a ce
 
 ## Custom Domain Issues
 
-If you added the domain from the **Domains** page, start with the status pills on the domain row. See [Set up a custom domain](/phala-cloud/networking/setup-custom-domain#troubleshooting) for what each one means and how to fix it.
+If you added the domain from the **Domains** page, start with the status pills on the domain row. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain#troubleshooting) for what each status means and how to fix it.
 
-### DNS Not Resolving
-
-```bash
-# Check if DNS records exist
-dig CNAME your-domain.com
-
-# Check TXT record for app identification
-dig TXT _dstack-app-address.your-domain.com
-
-# Wildcard certificates use this label at the base domain
-dig TXT _dstack-app-address-wildcard.example.com
-
-# View ingress container logs
-docker logs <dstack-ingress-container>
-```
-
-### Resolves Everywhere Except Android
+Check that DNS points to the gateway and names your app ID:
 
 ```bash
-# Check the CNAME target
 dig CNAME your-domain.com +short
+dig TXT _dstack-app-address.your-domain.com
+# Wildcard domains use _dstack-app-address-wildcard.<base-domain>
 ```
 
-Android rejects a target whose first label starts with an underscore — the old
-`_.<gateway-domain>` form. Set `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}`
-and redeploy.
+If the domain resolves everywhere except Android, check the `CNAME` target. Android rejects targets whose first label starts with an underscore, such as `_.<gateway-domain>`. Point the `CNAME` to `gateway.${DSTACK_GATEWAY_DOMAIN}` instead (or set `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}` if you use `dstack-ingress`).
 
-### Certificate Not Issued
-
-For custom domains using dstack-ingress:
-```bash
-# Check certificate evidence over HTTP/1.1 (required when ALPN=h2 is configured)
-curl --http1.1 https://your-domain.com/evidences/
-
-# Files available:
-# - acme-account.json
-# - cert-your-domain.com.pem
-# - sha256sum.txt
-# - quote.json (TDX platforms)
-# - attestation.json (dstack 0.6+ across all platforms)
-```
-
-DNS propagation takes:
-- Cloudflare: ~2 minutes
-- Linode: ~5 minutes
-- Namecheap: ~2 minutes
-
-#### Reading dstack-ingress v2.9 Structured Logs
-
-Check `docker logs <dstack-ingress-container>`. `dstack-ingress` v2.9 emits redacted single-line events prefixed with `[dstack-ingress]`:
-
-- `event=cert_ready domain=... profile=... lifetime_h=... expires_at=... expires_in_h=...` — certificate issued or validated and active.
-- `event=cert_error domain=... class=... attempt=... retry_in_s=... cert_expires_in_h=... reason="..."` — issuance or renewal failed for that domain.
-- `event=cert_recovered domain=... previous_class=... attempts=... cert_expires_in_h=...` — domain recovered after prior errors.
-- `event=cert_expiry_warning level=CRITICAL domain=... cert_expires_in_h=...` — active certificate is close to expiring while renewals are failing.
-- `event=loop_error ...` — unexpected scheduler loop error.
-
-Failed domains back off independently by error `class`:
-
-- `rate_limited`: honors CA `Retry-After` (+ 30–120s jitter) or backs off 1h–6h.
-- `config_error`: 15m → 30m → 1h → 2h (CAA refusals, unsupported profiles, DNS auth/zone errors).
-- `acme_transient`: 5m → 10m → 20m → 40m → 1h (protects Let's Encrypt's 5 failed validations/hostname/hour limit).
-- `transient`: 60s → 120s → ... → 30m (DNS setup waits, local evidence/reload retries).
-
-#### Short-lived Profile Notes (`ACME_PROFILE=shortlived`)
-
-- **`RENEW_DAYS_BEFORE` validation**: Values `>= 5` are rejected at startup under `ACME_PROFILE=shortlived`. Set `RENEW_DAYS_BEFORE` to `< 5` (and unset `RENEW_INTERVAL` defaults to `21600`, or 6h).
-- **Multi-replica rate limits**: Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance renews roughly every 3.3 days (~2.1/week), whereas multi-replica apps without a shared `cert-data` volume can hit the 5/7d limit and should use `tlsserver` (45-day) or `classic` (90-day) instead.
-- **Immediate re-issuance on upgrade**: Existing certificates with a lifetime `> 10 days` are automatically re-issued immediately when switching to `shortlived`.
-
-### CAA Record Blocking Certificate
-
-If you previously used `SET_CAA=true` and then wiped certificates/account, old CAA records may block new certificate issuance:
-
-```bash
-# Check existing CAA records
-dig CAA your-domain.com
-
-# If you see old accounturi values, they need to be removed
-# Example output that would block:
-# your-domain.com. 300 IN CAA 128 issue "letsencrypt.org;accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/123456789"
-```
-
-**Solution options:**
-
-1. **Wait for dstack-ingress to update CAA**: If `SET_CAA=true`, it will attempt to replace old CAA records, but DNS propagation may cause initial failures.
-
-2. **Manually remove old CAA records**: Use your DNS provider's control panel to delete CAA records before redeploying.
-
-3. **Restore the original ACME state**: Reattach the persisted `/etc/letsencrypt` volume when it contains the account named in CAA.
-
-`SET_CAA=false` only skips future CAA writes. Existing DNS CAA records continue to govern certificate issuance. All four DNS-01 providers (Cloudflare, Linode, Namecheap, and Route 53) write account-bound CAA records when `SET_CAA=true`.
+For `dstack-ingress` certificate issuance, structured `event=...` logs, retry backoff, Let's Encrypt rate limits, and CAA errors, see [dstack-ingress Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting).
 
 ## gRPC Connection Failed
 

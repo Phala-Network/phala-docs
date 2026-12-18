@@ -73,44 +73,9 @@ const client = new YourService(
 
 ## gRPC with Custom Domains
 
-Use dstack-ingress for custom domains:
+Custom domains route TLS traffic straight to your CVM. You can terminate TLS in your own gRPC server with your own certificate, or use the optional `dstack-ingress` sidecar. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for gateway DNS rules and TLS options.
 
-```yaml
-services:
-  dstack-ingress:
-    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
-    ports:
-      - "443:443"
-    environment:
-      - DOMAIN=api.mycompany.com
-      - TARGET_ENDPOINT=grpc-server:50051
-      - ALPN=h2  # Allow gRPC clients to negotiate HTTP/2
-      - DNS_PROVIDER=cloudflare
-      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
-      - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
-      - ACME_PROFILE=shortlived
-      - ACME_EMAIL=${ACME_EMAIL}
-    volumes:
-      - /var/run/dstack.sock:/var/run/dstack.sock
-      - /var/run/tappd.sock:/var/run/tappd.sock
-      - cert-data:/etc/letsencrypt
-      - evidences:/evidences
-
-  grpc-server:
-    image: your-grpc-service:latest
-
-volumes:
-  cert-data:
-  evidences:
-```
-
-Then connect to: `api.mycompany.com`. Learn more details at [Set up custom domains](/phala-cloud/networking/setup-custom-domain).
-
-`dstack-ingress` terminates TLS and forwards raw TCP to the backend. For gRPC custom domains, set `ALPN=h2` so clients can negotiate HTTP/2 over TLS; your backend should accept cleartext HTTP/2 on `TARGET_ENDPOINT`.
-
-The built-in `/evidences/` handler recognizes HTTP/1.1 request bytes. Use
-`curl --http1.1 https://api.mycompany.com/evidences/` when checking evidence on
-an ingress configured with `ALPN=h2`.
+If you use `dstack-ingress`, set `ALPN=h2` so clients negotiate HTTP/2 over TLS. `dstack-ingress` terminates TLS and forwards raw TCP to `TARGET_ENDPOINT`, so your gRPC backend must accept cleartext HTTP/2 (`h2c`) on that internal port. When checking `/evidences/` on an `ALPN=h2` ingress, force HTTP/1.1 with `curl --http1.1 https://api.mycompany.com/evidences/`. See [dstack-ingress Compose: gRPC](/phala-cloud/networking/dstack-ingress/compose#grpc) for a full example.
 
 ## Testing with grpcurl
 

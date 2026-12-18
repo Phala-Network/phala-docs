@@ -1,0 +1,64 @@
+---
+title: Certificates, TLS & Security
+description: Certificate profiles, multi-replica rate limits, post-quantum TLS, CAA records, and /evidences/ outputs
+---
+
+`dstack-ingress` v2.9 manages certificate lifecycles inside your CVM, enforces modern TLS defaults, and publishes cryptographic evidence for public verification.
+
+## Which certificate profile should I choose?
+
+Use `shortlived` (about 6 days / 160 hours) for single-instance deployments. It is the default in Phala Cloud because shorter lifetimes limit exposure if a certificate is ever compromised.
+
+| Profile | Lifetime | Renewal defaults | Failure behavior |
+| --- | --- | --- | --- |
+| `shortlived` | ~6 days (160h) | `RENEW_INTERVAL` defaults to `21600`s; `RENEW_DAYS_BEFORE` must be `< 5` | Fails closed if unsupported |
+| `tlsserver` | 45 days | `RENEW_INTERVAL` defaults to `43200`s | Fails closed if unsupported |
+| `classic` | 90 days | `RENEW_INTERVAL` defaults to `43200`s | Fails closed if unsupported |
+| `preferred:<name>` | Matches `<name>` | Same as `<name>` | Falls back if CA removes profile |
+
+When you switch an existing certificate with more than 10 days remaining to `shortlived`, `dstack-ingress` re-issues it immediately.
+
+## Does shortlived work with multiple replicas?
+
+Usually no, unless all replicas share the same `cert-data` (`/etc/letsencrypt`) volume.
+
+Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1 times per week), which stays within the limit. Multiple independent replicas without shared state renew separately and hit the 5-per-7-day rate limit.
+
+For multi-replica apps without shared storage, set `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (90 days).
+
+## How does dstack-ingress configure TLS and PQC?
+
+`dstack-ingress` v2.9 enables modern TLS defaults automatically with no extra flags.
+
+- **Hybrid post-quantum key exchange**: Enables `X25519MLKEM768:SecP256r1MLKEM768:X25519:secp256r1:secp384r1` by default.
+- **TLS versions and ciphers**: Requires TLS 1.2+, disables TLS session tickets (`no-tls-tickets`), and prioritizes `AES-256-GCM` and `ChaCha20-Poly1305` ahead of `AES-128-GCM`.
+
+## How do CAA records work?
+
+When `SET_CAA=true`, `dstack-ingress` writes an account-bound Let's Encrypt CAA (`accounturi`) record tied to your ingress ACME account. `SET_CAA` defaults to `false` in direct `dns-01` mode and `true` when `DELEGATION_ZONE` is set.
+
+Cloudflare, Linode, Namecheap, and Route 53 all support account-bound CAA records. Wildcard domains publish both `issue` and `issuewild` records at the base domain. Non-Cloudflare providers write an `A` record instead of a `CNAME` on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same DNS name.
+
+CAA constrains future issuance only while the DNS policy stays intact, so pair it with Certificate Transparency monitoring. Changing `SET_CAA=false` only skips future writes without deleting existing CAA records.
+
+<Warning>
+Cloudflare Universal SSL can add partner-CA authorizations to an existing CAA RRset. Check every returned authorization after deployment with `dig @1.1.1.1 +short CAA your-domain.com`.
+</Warning>
+
+## What does /evidences/ publish?
+
+`dstack-ingress` serves five evidence files over HTTP/1.1 at `https://<your domain>/evidences/`.
+
+| File | Contents |
+| --- | --- |
+| `acme-account.json` | Public ACME account metadata and optional contact email |
+| `cert-<domain>.pem` | Issued certificate chain for each configured domain |
+| `sha256sum.txt` | SHA-256 manifest covering the account and certificate files |
+| `quote.json` | TDX quote binding `sha256sum.txt` (TDX platforms) |
+| `attestation.json` | dstack 0.6+ `/v1/Attest` report across all TEE platforms |
+
+`dstack-ingress` binds `report_data` in `quote.json` and `attestation.json` to `sha256(sha256sum.txt)` (first 32 bytes, with the remaining 32 bytes zero). Set `DETERMINISTIC_TLS_KEY=true` to derive deterministic TLS private keys from the dstack socket for SPKI pinning. This works in both `dns-01` and `tls-alpn-01` modes. Follow [Domain Attestation](/phala-cloud/networking/domain-attestation) to verify these files.
+
+## Is my contact email public?
+
+Yes. `ACME_EMAIL` (legacy alias: `CERTBOT_EMAIL`) is optional, and any address you provide is written into `/evidences/acme-account.json`. Leave it empty unless you want a public contact address.

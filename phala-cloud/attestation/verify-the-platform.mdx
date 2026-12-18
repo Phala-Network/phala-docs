@@ -177,19 +177,19 @@ Without verification, users can't tell the legitimate TEE-controlled certificate
 
 ### How It's Secured
 
-Your TLS certificates are generated and controlled entirely within the TEE. For custom domains, the TEE creates its own ACME account and TLS private keys inside encrypted memory. The private keys never leave the TEE.
+Gateway domains and custom domains running `dstack-ingress` generate and control TLS certificates inside the TEE. If you use your own certificate and TLS server on a custom domain, your own PKI and key-management model apply instead.
 
-Evidence files published at `/evidences/` bind the certificate manifest to a TEE attestation (`quote.json` on TDX platforms, and `attestation.json` via `/v1/Attest` on dstack 0.6+ across all platforms). `dstack-ingress` places `sha256(sha256sum.txt)` in the first 32 bytes of `report_data` and fills the remaining 32 bytes with zeros.
+When using `dstack-ingress`, the TEE creates its own ACME account and TLS private keys inside encrypted memory so the private keys never leave the TEE. Evidence files published at `/evidences/` bind the certificate manifest to a TEE attestation (`quote.json` on TDX platforms, and `attestation.json` via `/v1/Attest` on dstack 0.6+ across all platforms). `dstack-ingress` places `sha256(sha256sum.txt)` in the first 32 bytes of `report_data` and fills the remaining 32 bytes with zeros.
 
-CAA (Certification Authority Authorization) DNS records add an issuance policy layer. Their protection depends on the effective provider-specific record remaining in DNS. Certificate Transparency monitoring covers issued certificates.
+CAA (Certification Authority Authorization) DNS records add an issuance policy layer. Certificate Transparency monitoring covers issued certificates, and shorter certificate profiles reduce per-certificate exposure. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates) for CAA behavior and certificate profiles.
 
 ### How to Verify
 
 The verification process differs based on your domain type.
 
-#### For custom domains
+#### For custom domains (`dstack-ingress`)
 
-Verify the evidence files:
+Verify the evidence files published at `/evidences/`:
 
 1. Download `quote.json` (TDX) and/or `attestation.json` (dstack 0.6+), `sha256sum.txt`, `acme-account.json`, and `cert-<domain>.pem` from `https://your-domain.com/evidences/` over HTTP/1.1 (`curl --http1.1`)
 2. Cryptographically validate the quote or attestation signature, collateral, TCB status, and debug policy via a trusted DCAP / `dstack-verifier`
@@ -197,7 +197,7 @@ Verify the evidence files:
 4. Run `sha256sum -c sha256sum.txt` and match `cert-<domain>.pem` to the served certificate
 5. Review the effective CAA response and Certificate Transparency history
 
-See **[Domain Attestation](/phala-cloud/networking/domain-attestation)** for complete step-by-step verification.
+See [Domain Attestation](/phala-cloud/networking/domain-attestation) for step-by-step verification and [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates) for CAA and certificate profile details.
 
 #### For Phala Cloud domains
 
@@ -282,7 +282,7 @@ Verify the full platform integrity by checking each component:
 - [ ] KMS's own attestation quote is valid
 - [ ] KMS boot policy allows the KMS aggregated MR for the root epoch in use
 
-**Network Security:**
+**Network Security (`dstack-ingress` custom domains):**
 - [ ] TLS certificate fingerprint matches served certificate
 - [ ] Evidence files at `/evidences/` are cryptographically bound to quote
 - [ ] Effective CAA policy matches the selected DNS provider and intended issuance policy

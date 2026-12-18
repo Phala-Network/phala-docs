@@ -166,7 +166,7 @@ When all checks pass, you've cryptographically proven:
 
 ## Custom Domains
 
-Custom domains use dstack-ingress running in your application's TEE to manage certificates. The application deployer operates the certificate infrastructure.
+The `/evidences/` attestation flow below applies to custom domains running `dstack-ingress`, which generates the TLS private key inside the TEE. If a custom domain uses an external certificate instead, verify it against your own PKI rather than `/evidences/`. For `dstack-ingress`, the application deployer operates the certificate infrastructure.
 
 ### What You'll Verify
 
@@ -251,14 +251,7 @@ jq -r '.uri' acme-account.json
 dig +short CAA "${DOMAIN}"
 ```
 
-Review every still-valid certificate and reconcile unexpected issuance. CAA behavior in `dstack-ingress` v2.9:
-
-- Cloudflare, Linode, Namecheap, and Route 53 all support publishing an account-bound CAA policy (`accounturi`) when `SET_CAA=true`
-- Non-Cloudflare providers (Linode, Namecheap, Route 53) use an `A` record instead of a `CNAME` on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same name
-- Wildcard domains publish both `issue` and `issuewild` (RFC 8659) at the base domain
-- `SET_CAA` defaults to `false` in direct `dns-01` mode (or `true` when `DELEGATION_ZONE` is set); changing `SET_CAA=false` only skips future writes and does not delete existing DNS CAA records
-- Cloudflare Universal SSL may add partner-CA authorizations to the effective CAA response
-- Full DNS delegation requires CAA in the delegated zone
+Review every still-valid certificate and reconcile unexpected issuance. Check that the active CAA record matches the ACME `accounturi` and your DNS provider's rules. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) for provider-specific CAA behavior, `SET_CAA` defaults, and delegation notes.
 
 CAA constrains future issuance while the DNS policy remains intact. DNS administrators can alter the record, and existing certificates remain valid until expiration or revocation.
 
@@ -272,9 +265,7 @@ CAA constrains future issuance while the DNS policy remains intact. DNS administ
 | `cert-<domain>.pem` | Current certificate for one configured domain |
 | `acme-account.json` | ACME directory, account URI, and optional public contact address |
 
-`sha256sum.txt` excludes itself, `quote.json`, and `attestation.json`. Its 32-byte SHA-256 digest is placed in the first 32 bytes of `report_data`, with the remaining 32 bytes set to zero.
-
-Evidence is regenerated after certificate issuance and actual renewal. Persist both `/etc/letsencrypt` and `/evidences` so a restart preserves the certificate state and its corresponding evidence.
+`sha256sum.txt` excludes itself, `quote.json`, and `attestation.json`. Its 32-byte SHA-256 digest sits in the first 32 bytes of `report_data`, followed by 32 zero bytes. For evidence configuration, regeneration timing, and volume persistence, see [What does /evidences/ publish?](/phala-cloud/networking/dstack-ingress/certificates#what-does-evidences-publish).
 
 ### Troubleshooting
 

@@ -1,0 +1,137 @@
+---
+title: Compose & DNS Providers
+description: Configure dstack-ingress v2.9 in docker-compose.yml for single domains, multi-domain SNI, wildcards, gRPC, and DNS providers
+---
+
+Add `dstack-ingress` to `docker-compose.yml` when you want to configure domains by hand or use a DNS provider outside the dashboard wizard. Keep API tokens in Phala Cloud **Encrypted Secrets** and reference them with `${VAR}` syntax.
+
+## Single domain
+
+Use `DOMAIN` and `TARGET_ENDPOINT` to terminate TLS for one hostname and forward decrypted TCP to your backend service.
+
+```yaml
+services:
+  dstack-ingress:
+    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
+    ports:
+      - "443:443"
+    environment:
+      - DNS_PROVIDER=cloudflare
+      - DOMAIN=api.mycompany.com
+      - TARGET_ENDPOINT=app:80
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+      - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
+      - ACME_PROFILE=shortlived
+      - SET_CAA=true
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - /var/run/tappd.sock:/var/run/tappd.sock
+      - cert-data:/etc/letsencrypt
+      - evidences:/evidences
+    restart: unless-stopped
+
+  app:
+    image: your-app:latest
+    volumes:
+      - evidences:/evidences:ro
+
+volumes:
+  cert-data:
+  evidences:
+```
+
+Set `TARGET_ENDPOINT` to `<service>:<port>` using the Compose service name, such as `app:80` or `api:3000`. Never use `localhost` for another container. URL prefixes such as `http://` or `grpc://` are stripped, and HAProxy forwards decrypted TCP rather than backend TLS.
+
+Keep `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}` so the first label starts with a letter or digit. Android rejects targets starting with an underscore (`_`).
+
+## Multiple domains
+
+Replace `DOMAIN` and `TARGET_ENDPOINT` with `DOMAINS` and `ROUTING_MAP` to route multiple SNI hostnames from one `dstack-ingress` container.
+
+```yaml
+services:
+  dstack-ingress:
+    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
+    ports:
+      - "443:443"
+    environment:
+      DNS_PROVIDER: cloudflare
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
+      GATEWAY_DOMAIN: gateway.${DSTACK_GATEWAY_DOMAIN}
+      ACME_PROFILE: shortlived
+      SET_CAA: true
+      DOMAINS: |
+        app.mycompany.com
+        api.mycompany.com
+      ROUTING_MAP: |
+        app.mycompany.com=frontend:3000
+        api.mycompany.com=api:8080
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - /var/run/tappd.sock:/var/run/tappd.sock
+      - cert-data:/etc/letsencrypt
+      - evidences:/evidences
+    restart: unless-stopped
+```
+
+## Wildcard domains
+
+Set `DOMAIN=*.example.com` with `CHALLENGE_TYPE=dns-01` to issue a wildcard certificate. `dstack-ingress` publishes `_dstack-app-address-wildcard.example.com` as the `TXT` routing record and writes both `issue` and `issuewild` CAA records when `SET_CAA=true`.
+
+## gRPC
+
+Set `ALPN=h2` and point `TARGET_ENDPOINT` to a cleartext HTTP/2 (`h2c`) backend port.
+
+```yaml
+environment:
+  - ALPN=h2
+  - TARGET_ENDPOINT=grpc-server:50051
+```
+
+Because `ALPN=h2` negotiates HTTP/2 by default, pass `--http1.1` when fetching evidence: `curl --http1.1 https://<domain>/evidences/`.
+
+## DNS providers
+
+Replace `DNS_PROVIDER` and its credentials with the matching values from your provider tab, and store all credentials in **Encrypted Secrets**.
+
+<Tabs>
+  <Tab title="Cloudflare">
+    - `DNS_PROVIDER=cloudflare`
+    - `CLOUDFLARE_API_TOKEN`: Token with **Zone → Zone → Read** and **Zone → DNS → Edit** scoped to your zone
+  </Tab>
+
+  <Tab title="Linode">
+    - `DNS_PROVIDER=linode`
+    - `LINODE_API_TOKEN`: Personal Access Token with **Domains: Read/Write**
+  </Tab>
+
+  <Tab title="Namecheap">
+    - `DNS_PROVIDER=namecheap`
+    - `NAMECHEAP_USERNAME`: Namecheap account username
+    - `NAMECHEAP_API_KEY`: API key from **Profile → Tools → API Access**
+    - `NAMECHEAP_CLIENT_IP`: Allowlisted client IP address
+  </Tab>
+
+  <Tab title="Route 53">
+    - `DNS_PROVIDER=route53`
+    - `AWS_ACCESS_KEY_ID`: Access key allowed to assume `AWS_ROLE_ARN`
+    - `AWS_SECRET_ACCESS_KEY`: Secret key for that access key
+    - `AWS_ROLE_ARN`: IAM role scoped to the hosted zone
+    - `AWS_REGION`: AWS region (defaults to `us-east-1`)
+  </Tab>
+</Tabs>
+
+## TLS-ALPN-01
+
+Use `CHALLENGE_TYPE=tls-alpn-01` when an operator manages DNS and you do not want to pass a DNS API token into the CVM. `DNS_SETUP_MODE` supports `wait`, `print`, or `webhook` to coordinate DNS creation before certificate issuance.
+
+```yaml
+environment:
+  - CHALLENGE_TYPE=tls-alpn-01
+  - DOMAIN=api.mycompany.com
+  - TARGET_ENDPOINT=app:80
+  - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
+  - DNS_SETUP_MODE=wait
+```
+
+This mode supports only a single CVM instance and does not support wildcard certificates. See [Configuration Reference](/phala-cloud/networking/dstack-ingress/reference#environment-variables) and [dns-delegation-and-tls-alpn.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/dns-delegation-and-tls-alpn.md).

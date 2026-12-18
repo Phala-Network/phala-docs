@@ -46,35 +46,7 @@ For application-managed TLS, the application itself terminates the stream and mu
 
 ### dstack-ingress custom domain
 
-```yaml
-services:
-  ingress:
-    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
-    ports:
-      - "443:443"
-    environment:
-      DOMAIN: api.example.com
-      TARGET_ENDPOINT: api:8080
-      GATEWAY_DOMAIN: gateway.${DSTACK_GATEWAY_DOMAIN}
-      DNS_PROVIDER: cloudflare
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
-      ACME_PROFILE: shortlived
-    volumes:
-      - /var/run/dstack.sock:/var/run/dstack.sock
-      - letsencrypt:/etc/letsencrypt
-      - evidences:/evidences
-
-  api:
-    image: your-api:latest
-    expose:
-      - "8080"
-
-volumes:
-  letsencrypt:
-  evidences:
-```
-
-Clients establish TLS with `dstack-ingress`. The `api` service receives the decrypted stream on port `8080`.
+With `dstack-ingress`, the gateway forwards the encrypted TLS stream directly into your CVM over the passthrough path. `dstack-ingress` terminates TLS inside the CVM and forwards decrypted TCP to `TARGET_ENDPOINT`, so your backend serves plaintext HTTP, `h2c`, or raw TCP internally. See [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) and [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#single-domain) for setup examples.
 
 ### Proxying External TLS Services
 
