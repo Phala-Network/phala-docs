@@ -176,6 +176,29 @@ DNS propagation takes:
 - Linode: ~5 minutes
 - Namecheap: ~2 minutes
 
+#### Reading dstack-ingress v2.9 Structured Logs
+
+Check `docker logs <dstack-ingress-container>`. `dstack-ingress` v2.9 emits redacted single-line events prefixed with `[dstack-ingress]`:
+
+- `event=cert_ready domain=... profile=... lifetime_h=... expires_at=... expires_in_h=...` — certificate issued or validated and active.
+- `event=cert_error domain=... class=... attempt=... retry_in_s=... cert_expires_in_h=... reason="..."` — issuance or renewal failed for that domain.
+- `event=cert_recovered domain=... previous_class=... attempts=... cert_expires_in_h=...` — domain recovered after prior errors.
+- `event=cert_expiry_warning level=CRITICAL domain=... cert_expires_in_h=...` — active certificate is close to expiring while renewals are failing.
+- `event=loop_error ...` — unexpected scheduler loop error.
+
+Failed domains back off independently by error `class`:
+
+- `rate_limited`: honors CA `Retry-After` (+ 30–120s jitter) or backs off 1h–6h.
+- `config_error`: 15m → 30m → 1h → 2h (CAA refusals, unsupported profiles, DNS auth/zone errors).
+- `acme_transient`: 5m → 10m → 20m → 40m → 1h (protects Let's Encrypt's 5 failed validations/hostname/hour limit).
+- `transient`: 60s → 120s → ... → 30m (DNS setup waits, local evidence/reload retries).
+
+#### Short-lived Profile Notes (`ACME_PROFILE=shortlived`)
+
+- **`RENEW_DAYS_BEFORE` validation**: Values `>= 5` are rejected at startup under `ACME_PROFILE=shortlived`. Set `RENEW_DAYS_BEFORE` to `< 5` (and unset `RENEW_INTERVAL` defaults to `21600`, or 6h).
+- **Multi-replica rate limits**: Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance renews roughly every 3.3 days (~2.1/week), whereas multi-replica apps without a shared `cert-data` volume can hit the 5/7d limit and should use `tlsserver` (45-day) or `classic` (90-day) instead.
+- **Immediate re-issuance on upgrade**: Existing certificates with a lifetime `> 10 days` are automatically re-issued immediately when switching to `shortlived`.
+
 ### CAA Record Blocking Certificate
 
 If you previously used `SET_CAA=true` and then wiped certificates/account, old CAA records may block new certificate issuance:

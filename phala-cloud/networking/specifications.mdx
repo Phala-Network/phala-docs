@@ -51,9 +51,13 @@ The variables you can change to config networking features.
 | `TARGET_ENDPOINT` | Conditional | string | Backend address for single-domain mode, such as `app:80`; protocol prefixes like `http://` and `grpc://` are accepted and stripped |
 | `ROUTING_MAP` | Conditional | string | Multi-domain routing entries, one `domain=service:port` entry per line |
 | `GATEWAY_DOMAIN` | Yes | string | `gateway.${DSTACK_GATEWAY_DOMAIN}` |
-| `CERTBOT_EMAIL` | No | string | Let's Encrypt email for certificate notices |
+| `ACME_PROFILE` | No | string | Certificate profile: `shortlived` (~6-day / 160h), `tlsserver` (45-day), `classic` (90-day), or `preferred:<name>` (fallback mode; bare `<name>` fails closed) |
+| `ACME_EMAIL` | No | string | Optional Let's Encrypt contact email for certificate notices (legacy alias: `CERTBOT_EMAIL`). Exposed publicly in `/evidences/acme-account.json` |
+| `CHALLENGE_TYPE` | No | string | ACME challenge type: `dns-01` (certbot) or `tls-alpn-01` (lego) |
+| `RENEW_INTERVAL` | No | integer | Renewal check interval in seconds (default: `43200`, or `21600` when `ACME_PROFILE=shortlived`) |
+| `RENEW_DAYS_BEFORE` | No | integer | Days before expiry to renew (must be `< 5` when `ACME_PROFILE=shortlived`; values `>= 5` are rejected at startup) |
 | `SET_CAA` | No | boolean | Enable CAA records (default: false) |
-| `DNS_PROVIDER` | No | string | `cloudflare|linode|namecheap` (auto-detected) |
+| `DNS_PROVIDER` | No | string | `cloudflare|linode|namecheap|route53` (auto-detected) |
 | `ALPN` | No | string | TLS ALPN protocols, such as `h2` for gRPC custom domains |
 
 ### DNS Provider Credentials
@@ -63,6 +67,7 @@ The variables you can change to config networking features.
 | Cloudflare | `CLOUDFLARE_API_TOKEN` | Zone:Read, DNS:Edit |
 | Linode | `LINODE_API_TOKEN` | Domains:Read/Write |
 | Namecheap | `NAMECHEAP_USERNAME`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP` | API enabled |
+| Route 53 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | Route 53 DNS edit permissions |
 
 ## Protocol Support
 
@@ -78,7 +83,7 @@ The variables you can change to config networking features.
 
 | Component | Image | Hash |
 |-----------|-------|------|
-| Custom domains | `dstacktee/dstack-ingress:2.2` | `sha256:d05a7b343c37c1cca1bba8dbf7e8f3c6d2118158af2d41c455103796db4f67f0` |
+| Custom domains | `ghcr.io/dstack-tee/dstack-ingress:2.9` | `sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a` |
 
 ## Rate Limits
 

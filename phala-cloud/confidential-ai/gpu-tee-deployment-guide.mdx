@@ -213,7 +213,7 @@ Expose your model API on your own domain. You can add it from the **Domains** pa
 ```yaml
 services:
   dstack-ingress:
-    image: dstacktee/dstack-ingress:2.2@sha256:d05a7b343c37c1cca1bba8dbf7e8f3c6d2118158af2d41c455103796db4f67f0
+    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
     ports:
       - "443:443"
     environment:
@@ -221,6 +221,7 @@ services:
       - TARGET_ENDPOINT=vllm:8000
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
       - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
+      - ACME_PROFILE=shortlived
       - SET_CAA=true
     volumes:
       - /var/run/dstack.sock:/var/run/dstack.sock

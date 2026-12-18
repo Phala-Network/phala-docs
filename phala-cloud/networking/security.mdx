@@ -104,6 +104,8 @@ Both Phala Cloud gateway domains (via gateway) and custom domains (via dstack-in
 
 The private keys never exist outside the TEE. They're stored on encrypted disk that only the TEE can decrypt, sealed to hardware measurements. Even with full host access, attackers can't extract or use these keys because the hardware cryptographically binds them to the TEE instance.
 
+For custom domains, `dstack-ingress` (v2.9+) terminates TLS with hybrid post-quantum key exchange enabled by default (`X25519MLKEM768:SecP256r1MLKEM768:X25519:secp256r1:secp384r1`) and prioritizes `AES-256-GCM` and `ChaCha20-Poly1305` ahead of `AES-128-GCM` across TLS 1.2+ and TLS 1.3.
+
 ### Certificate Architecture
 
 Zero-Trust HTTPS uses three mechanisms to prevent unauthorized certificate issuance:
@@ -132,6 +134,8 @@ CAA records only protect future certificate issuance. Existing certificates rema
 3. **Revoke if necessary**: Contact the CA to revoke any unexpired legacy certificates
 
 This prevents attackers from using certificates obtained before your TEE deployment. Check Certificate Transparency logs for your domain to see all historical issuance.
+
+Once migrated, running `dstack-ingress` with `ACME_PROFILE=shortlived` (the dashboard default) limits newly issued certificates to ~6-day (160-hour) lifetimes, further minimizing the exposure window of any individual certificate compared to 45-day (`tlsserver`) or 90-day (`classic`) certificates.
 
 ### Verification Procedures
 

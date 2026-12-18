@@ -102,12 +102,17 @@ Select the red **HTTPS not set up** pill. A form opens on the row.
 
 1. Choose your **DNS provider**.
 2. Select **Create Cloudflare API token**. It opens Cloudflare with DNS edit and zone read access already selected. Under **Zone Resources**, limit the token to your zone, create it, and paste it into **API token**.
-3. Optional: enter a **Certificate email**. Let's Encrypt uses it for certificate notices. Leave it empty if you do not want them.
-4. Select **Preview merge**.
+3. Choose a **Certificate profile**. It defaults to `shortlived` (~6-day / 160-hour certificates). `tlsserver` (45-day) and `classic` (90-day) are also available.
+4. Optional: enter a **Certificate email**. Let's Encrypt uses it for certificate notices. Leave it empty if you do not want them (any email provided is public in `/evidences/acme-account.json`).
+5. Select **Preview merge**.
+
+<Note>
+Let's Encrypt enforces a limit of 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1/week), which fits comfortably. For multi-replica apps without a shared `cert-data` volume, choose `tlsserver` or `classic` to avoid hitting this rate limit.
+</Note>
 
 The page adds a pinned dstack-ingress service to your app's compose file and shows you the result before anything changes. Read it, then deploy. The token is stored encrypted on your instances, and it cannot be shown again after you save it.
 
-dstack-ingress runs inside your app's TEE. It gets a Let's Encrypt certificate there, so the private key never leaves the TEE. It can also set CAA records so that only your TEE can get certificates for the domain. See [Security features](#security-features). dstack-ingress is open source; its code and full configuration reference are in [dstack-examples](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress).
+dstack-ingress runs inside your app's TEE. It gets a Let's Encrypt certificate there, so the private key never leaves the TEE, and enables hybrid post-quantum key exchange (`X25519MLKEM768` / `SecP256r1MLKEM768`) by default for TLS. It can also set CAA records so that only your TEE can get certificates for the domain. See [Security features](#security-features). dstack-ingress is open source; its source is in [dstack-examples](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress) and the full configuration reference is in [docs/configuration.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/configuration.md).
 
 The first deployment usually takes 3 to 5 minutes.
 
@@ -125,7 +130,7 @@ A separate row controls the guest agent on port 8090. See [Guest agent access](/
 
 ## Set up with docker-compose
 
-Use this method if you want to write the dstack-ingress service yourself, or your DNS provider is not in the dashboard form. It does the same job as **Set up HTTPS**. You edit the compose file and set the secrets by hand. The [dstack-ingress README](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress) lists every environment variable and more examples.
+Use this method if you want to write the dstack-ingress service yourself, or your DNS provider is not in the dashboard form. It does the same job as **Set up HTTPS**. You edit the compose file and set the secrets by hand. See [docs/configuration.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/configuration.md) for every environment variable and the [dstack-ingress docs](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress/docs) for certificate profiles, DNS providers, and more examples.
 
 ### Step 1: Create a DNS API token
 
@@ -160,7 +165,7 @@ Update your `docker-compose.yml` to include the dstack-ingress container:
 ```yaml
 services:
   dstack-ingress:
-    image: dstacktee/dstack-ingress:2.2@sha256:d05a7b343c37c1cca1bba8dbf7e8f3c6d2118158af2d41c455103796db4f67f0
+    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
     ports:
       - "443:443"
     environment:
@@ -168,6 +173,7 @@ services:
       - TARGET_ENDPOINT=app:80  # Your app's internal endpoint
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
       - GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}
+      - ACME_PROFILE=shortlived
       - SET_CAA=true
     volumes:
       - /var/run/dstack.sock:/var/run/dstack.sock
@@ -207,7 +213,7 @@ Set `DOMAIN` to your custom domain and `TARGET_ENDPOINT` to your app's internal 
 
 ### Step 3: Configure environment variables
 
-In the Phala Cloud dashboard, add these encrypted secrets. You can also add `CERTBOT_EMAIL` and reference it in the compose file as `CERTBOT_EMAIL=${CERTBOT_EMAIL}`. It is optional. Let's Encrypt uses it for certificate notices.
+In the Phala Cloud dashboard, add these encrypted secrets. You can also add `ACME_EMAIL` (legacy alias: `CERTBOT_EMAIL`) and reference it in the compose file as `ACME_EMAIL=${ACME_EMAIL}`. It is optional, Let's Encrypt uses it for certificate notices, and any email provided is public in `/evidences/acme-account.json`.
 
 <Tabs>
   <Tab title="Cloudflare">
@@ -248,13 +254,14 @@ You can route multiple custom domains from one ingress container by using `DOMAI
 ```yaml
 services:
   ingress:
-    image: dstacktee/dstack-ingress:2.2@sha256:d05a7b343c37c1cca1bba8dbf7e8f3c6d2118158af2d41c455103796db4f67f0
+    image: ghcr.io/dstack-tee/dstack-ingress:2.9@sha256:79c6db14c7e90e91b15f1fd2d48bb0789915945e6abb8b32b6c75a95056a221a
     ports:
       - "443:443"
     environment:
       DNS_PROVIDER: cloudflare
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
       GATEWAY_DOMAIN: gateway.${DSTACK_GATEWAY_DOMAIN}
+      ACME_PROFILE: shortlived
       SET_CAA: true
       DOMAINS: |
         app.mycompany.com
@@ -294,6 +301,11 @@ The dstack-ingress image uses a SHA256 hash instead of a tag. You can audit the 
 - **Reproducibility**: Domain handling is consistent across all deployments
 
 ## Security Features
+
+`dstack-ingress` v2.9 enables modern TLS hardening out of the box:
+
+- **Hybrid post-quantum key exchange**: Enabled by default (`X25519MLKEM768:SecP256r1MLKEM768:X25519:secp256r1:secp384r1`), with cipher preference prioritizing `AES-256-GCM` and `ChaCha20-Poly1305` ahead of `AES-128-GCM` across TLS 1.2+ and TLS 1.3.
+- **Short-lived certificates**: Setting `ACME_PROFILE=shortlived` (the dashboard default) issues ~6-day (160-hour) certificates, limiting the exposure window of any single certificate.
 
 When `SET_CAA=true` is enabled:
 
@@ -338,17 +350,23 @@ Check that the API token has DNS edit and zone read access, and that **Zone Reso
 
 ### Check Logs
 
-Look for dstack-ingress container logs in the dashboard:
+Look for `dstack-ingress` container logs in the dashboard. Version 2.9 emits redacted single-line structured events:
 
 ```text
-Successfully received certificate.
-Generated evidences successfully
-Next renewal check in 12 hours
+[dstack-ingress] event=cert_ready domain=api.mycompany.com profile=shortlived lifetime_h=160 expires_at=2026-01-07T00:00:00Z expires_in_h=159.9
 ```
+
+If issuance or renewal fails, `dstack-ingress` logs an `event=cert_error` line and retries each domain independently with per-class backoff (`rate_limited`, `config_error`, `acme_transient`, or `transient`):
+
+```text
+[dstack-ingress] event=cert_error domain=api.mycompany.com class=acme_transient attempt=1 retry_in_s=300 cert_expires_in_h=none reason="..."
+```
+
+See [Troubleshooting: Certificate Not Issued](/phala-cloud/networking/troubleshooting#certificate-not-issued) for all event types and backoff schedules.
 
 ### Certbot Error: "too many certificates (5) already issued for this exact set of identifiers"
 
-You may have forgotten to attach the data volume.
+You may have forgotten to attach the `cert-data` volume. If you run multiple replicas without a shared `cert-data` volume and use `ACME_PROFILE=shortlived`, switch to `tlsserver` (45-day) or `classic` (90-day) so renewals stay well within Let's Encrypt's 5-certificates-per-7-days limit.
 
 ### Other Common Issues
 
@@ -366,4 +384,4 @@ You may have forgotten to attach the data volume.
 - [Expose TCP services](/phala-cloud/networking/expose-tcp-service)
 - [Learn about domain attestation](/phala-cloud/networking/domain-attestation)
 - [Set up gRPC with custom domain](/phala-cloud/networking/setup-grpc-service)
-- [dstack-ingress source and configuration reference](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress)
+- [dstack-ingress source](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress) and [detailed docs](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress/docs) ([configuration.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/configuration.md), [acme-and-certificates.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/acme-and-certificates.md), [dns-providers.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/dns-providers.md), [dns-delegation-and-tls-alpn.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/dns-delegation-and-tls-alpn.md), [networking-and-attestation.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/networking-and-attestation.md))
