@@ -18,7 +18,7 @@ Open the dashboard, select your app, then select **Domains**. You can also add a
 1. Enter your domain, such as `api.example.com`. The port defaults to `443`. Keep port `443` if you plan to use the dashboard's one-click **Set up HTTPS**; change it only if you manage TLS yourself or configure `dstack-ingress` manually in Compose.
 2. Select **Add domain**.
 
-The new row shows three status pills.
+The new row shows up to three status pills.
 
 | Pill | Red | Green |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Select the red **DNS records need attention** pill. If the dialog lists a `TXT` 
 
 | Type | Name | Value |
 | --- | --- | --- |
-| TXT | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
+| TXT | `_dstack-app-address.<your domain>` (or `_dstack-app-address-wildcard.<base domain>` for wildcards) | `<app_id>:<port>` |
 | CNAME | `<your domain>` | `<target shown on Domains page>` (for example, `gateway.<gateway base domain>`) |
 
 When required, the `TXT` record maps your hostname to your app ID and port. The `CNAME` record sends visitors to the target hostname shown in the dashboard. Adding `TXT` first avoids negative DNS caching, which can block routing for 30 to 60 minutes if visitors query the domain too early.
@@ -54,7 +54,7 @@ When your `CNAME` target uses a gateway hostname, it must start with a letter or
     </Frame>
 
     1. Select **Open Cloudflare DNS**.
-    2. Add the `TXT` record using the name and value from the dialog, then select **Save**.
+    2. If the dialog lists a `TXT` record, add it using the name and value shown, then select **Save**.
     3. Return to the dashboard and select **Check again**.
     4. Add the `CNAME` record and set **Proxy status** to **DNS only**. Cloudflare proxy must be off so encrypted TLS reaches your CVM directly.
     5. Select **Save**, then select **Check again**.
@@ -66,7 +66,7 @@ When your `CNAME` target uses a gateway hostname, it must start with a letter or
     </Frame>
 
     1. Sign in to your DNS provider.
-    2. Add the `TXT` record. Omit your domain suffix if your provider appends it automatically.
+    2. If the dialog lists a `TXT` record, add it. Omit your domain suffix if your provider appends it automatically.
     3. Save, then select **Check again** in the dashboard.
     4. Add the `CNAME` record with any proxy or CDN feature turned off.
     5. Save, then select **Check again**.

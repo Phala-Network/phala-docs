@@ -34,10 +34,10 @@ When your `CNAME` target uses a gateway hostname (`GATEWAY_DOMAIN`), use `gatewa
 
 ### Standalone dstack-ingress DNS behavior
 
-Standalone `dstack-ingress` writes different records in two cases:
+Standalone `dstack-ingress` differs from the dashboard defaults in two cases:
 
-- In `tls-alpn-01` mode, `dstack-ingress` uses `<instance_id>:<port>` in the `TXT` record so ACME validation hits the exact instance running `lego`.
-- On Linode, `dstack-ingress` writes an `A` record instead of a `CNAME`. On Namecheap or Route 53, it writes an `A` record when CAA must coexist at a non-wildcard name.
+- In `tls-alpn-01` mode, `dstack-ingress` does not write DNS records itself. It requires the DNS operator to publish `<instance_id>:<port>` in the `TXT` record so ACME validation reaches the exact instance running `lego`.
+- In `dns-01` mode on Linode, `dstack-ingress` writes an `A` record instead of a `CNAME`. On Namecheap or Route 53, it writes an `A` record when CAA must coexist at a non-wildcard name.
 
 These setups can serve traffic normally even though they do not satisfy the Dashboard's `CNAME` or `<app_id>:<port>` DNS check.
 

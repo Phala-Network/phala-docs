@@ -87,10 +87,14 @@ curl -fsS "https://${GATEWAY_HOST}/.dstack/app-info" -o app-info.json
 3. Branch on whether the entry provides `quote` or `attestation`, parse its JSON string, and submit the payload to a verifier supporting that hardware platform.
 
 ```bash
-# 1. Extract the served TLS public key as lowercase hex DER
+set -euo pipefail
+
+# 1. Extract the served TLS public key as lowercase hex DER (also verifies the certificate chain and hostname)
 SERVED_PUBKEY_HEX=$(echo | openssl s_client \
   -connect "${APP_HOST}:443" \
-  -servername "${APP_HOST}" 2>/dev/null | \
+  -servername "${APP_HOST}" \
+  -verify_hostname "${APP_HOST}" \
+  -verify_return_error 2>/dev/null | \
   openssl x509 -pubkey -noout | \
   openssl pkey -pubin -outform DER | \
   xxd -p -c 0)
@@ -101,7 +105,10 @@ KEY_ENTRY=$(jq -ce --arg pk "${SERVED_PUBKEY_HEX}" '
     .quoted_hist_keys[]
     | select((.public_key | ascii_downcase) == ($pk | ascii_downcase))
   )
-' acme-info.json)
+' acme-info.json) || {
+  echo "The served TLS public key is not in the gateway evidence." >&2
+  exit 1
+}
 
 # 3. Extract the verifier input for the matched public key (TDX quote or platform attestation)
 printf '%s\n' "${KEY_ENTRY}" | jq -e '
@@ -126,7 +133,7 @@ jq -e '
 ' acme-info.json > account-evidence.json
 ```
 
-If step 2 exits non-zero, the served public key was not found in `quoted_hist_keys`. An empty `.quote` alone is expected on AMD SEV-SNP gateways when `.attestation` is populated.
+With `set -euo pipefail`, any mismatch or TLS verification error stops the script immediately before writing output files. Passing `-verify_hostname` and `-verify_return_error` keeps normal WebPKI certificate verification in place alongside the public-key match. An empty `.quote` alone is expected on AMD SEV-SNP gateways when `.attestation` is populated.
 
 Next, cryptographically validate both `key-evidence.json` and `account-evidence.json` before trusting `report_data`:
 
@@ -135,6 +142,8 @@ Next, cryptographically validate both `key-evidence.json` and `account-evidence.
 3. Verify the verifier-authenticated `report_data` equals:
    - `SHA512("zt-cert:" + public_key_der)` for `key-evidence.json`, and
    - `SHA512("acme-account:" + account_uri_bytes)` for `account-evidence.json`.
+
+When using `dstack-verifier`, require `is_valid` to be `true` before accepting `details.report_data`. A response can contain `report_data` (and even `quote_verified: true`) when later OS image or event log verification fails. Also check the verified measurements against your expected gateway policy.
 
 A hash found in raw quote text is only a byte-presence check. Follow the [Attestation Verification tutorial](/phala-cloud/attestation/verification-guide) for cryptographic quote validation.
 
@@ -179,7 +188,7 @@ Review the following:
 | Endpoint | Contains | Purpose |
 |----------|----------|---------|
 | `/.dstack/index` | List of available endpoints | Gateway discovery |
-| `/.dstack/app-info` | App ID, instance ID, device ID, TCB info | Gateway application identity |
+| `/.dstack/app-info` | App ID, instance ID, device ID, and TCB info (when `public_tcbinfo` is enabled) | Gateway application identity |
 | `/.dstack/acme-info` | ACME account URI, quoted public keys, JSON-serialized quote/attestation evidence | TLS public key and ACME account attestation |
 
 The `acme-info` response structure:
@@ -229,6 +238,8 @@ You need your domain name plus `curl`, `jq`, `openssl`, `sha256sum`, `xxd`, and 
 #### Step 1: Authenticate the evidence manifest
 
 ```bash
+set -euo pipefail
+
 # Hostname you connect to (for example, api.example.com)
 HOSTNAME=api.example.com
 # Certificate name in sha256sum.txt (use "*.example.com" for wildcard certs -> cert-*.example.com.pem)
@@ -238,15 +249,20 @@ BASE_URL="https://${HOSTNAME}/evidences"
 
 # Fetch over HTTP/1.1 (required when ALPN=h2 is configured)
 curl --fail --http1.1 -sS -O "${BASE_URL}/sha256sum.txt"
-# Download quote.json (TDX) and/or attestation.json (dstack 0.6+ across all platforms)
-curl --fail --http1.1 -sS -O "${BASE_URL}/quote.json"
-curl --fail --http1.1 -sS -O "${BASE_URL}/attestation.json"
+
+# Download the platform evidence file that exists (dstack 0.6+ serves attestation.json; TDX also serves quote.json)
+curl --fail --http1.1 -sS -O "${BASE_URL}/attestation.json" 2>/dev/null || true
+curl --fail --http1.1 -sS -O "${BASE_URL}/quote.json" 2>/dev/null || true
+test -s attestation.json -o -s quote.json || {
+  echo "Neither attestation.json nor quote.json could be downloaded." >&2
+  exit 1
+}
 ```
 
 Keep `HOSTNAME` separate from `CERT_NAME`. For a wildcard certificate covering `api.example.com`, `HOSTNAME` is `api.example.com`, while `CERT_NAME` is `*.example.com` so `CERT_FILE` is `cert-*.example.com.pem` (not `cert-api.example.com.pem`).
 
-1. Cryptographically validate `quote.json` (on TDX) or `attestation.json` (on dstack 0.6+) — including signature, collateral, TCB status, and debug policy — with a trusted DCAP verifier or `dstack-verifier`.
-2. Read `details.report_data` (or `report_data`) from the verifier's authenticated result.
+1. Cryptographically validate `attestation.json` (on dstack 0.6+) or `quote.json` (on TDX), including signature, collateral, TCB status, and debug policy, with a trusted DCAP verifier or `dstack-verifier`.
+2. When using `dstack-verifier`, require `is_valid` to be `true` before accepting `details.report_data`. A response can contain `report_data` (and even `quote_verified: true`) when later OS image or event log verification fails. Also check the verified measurements against your expected application policy.
 3. Compute `sha256sum sha256sum.txt`.
 4. Compare that 32-byte digest with the first 32 bytes of `report_data`; the remaining 32 bytes must be zero.
 
@@ -316,7 +332,7 @@ CAA constrains future issuance while the DNS policy remains intact. DNS administ
 
 ### Troubleshooting
 
-**Files missing at `/evidences/`**: Check that certificate issuance completed, `EVIDENCE_SERVER=true`, the `/evidences` volume is mounted, and the logs contain the evidence-generation step. When `ALPN=h2` is enabled, fetch `/evidences/` over HTTP/1.1 (`curl --http1.1`). `SET_CAA` does not control evidence generation.
+**Files missing at `/evidences/`**: Check that certificate issuance completed, `EVIDENCE_SERVER=true`, and the logs contain the evidence-generation step. Mounting the `/evidences` volume is only needed if your backend container reads or serves those files itself, not for the built-in evidence server to run. When `ALPN=h2` is enabled, fetch `/evidences/` over HTTP/1.1 (`curl --http1.1`). `SET_CAA` does not control evidence generation.
 
 **Certificate mismatch**: Renewal may have completed after the download. Download the full evidence set again and repeat the manifest and attestation checks.
 

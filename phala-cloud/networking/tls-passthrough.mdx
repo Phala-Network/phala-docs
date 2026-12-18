@@ -40,13 +40,13 @@ The `s` suffix immediately after the port number tells the gateway to use passth
 
 The `s` suffix controls the Phala gateway. It forwards the encrypted TLS stream to the selected CVM port.
 
-For a `dstack-ingress` custom domain, the same gateway passthrough path carries the encrypted stream into the CVM, where `dstack-ingress` terminates TLS and forwards decrypted TCP to `TARGET_ENDPOINT`. The backend application therefore serves cleartext HTTP, h2c, or another plaintext TCP protocol on its internal port.
+For a `dstack-ingress` custom domain, Phala Cloud forwards the encrypted TLS stream into the CVM without decrypting it, where `dstack-ingress` terminates TLS and forwards decrypted TCP to `TARGET_ENDPOINT`. The backend application therefore serves cleartext HTTP, h2c, or another plaintext TCP protocol on its internal port.
 
 For application-managed TLS, the application itself terminates the stream and must provision a certificate matching the client hostname. Use the [tcp-port-forwarding example](https://github.com/Dstack-TEE/dstack-examples/tree/main/tcp-port-forwarding) for the required domain registration, certificate lifecycle, and forwarding setup.
 
 ### dstack-ingress custom domain
 
-With `dstack-ingress`, the gateway forwards the encrypted TLS stream directly into your CVM over the passthrough path. `dstack-ingress` terminates TLS inside the CVM and forwards decrypted TCP to `TARGET_ENDPOINT`, so your backend serves plaintext HTTP, `h2c`, or raw TCP internally. See [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) and [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#single-domain) for setup examples.
+With `dstack-ingress`, encrypted TLS traffic reaches your CVM directly without being terminated upstream. `dstack-ingress` terminates TLS inside the CVM and forwards decrypted TCP to `TARGET_ENDPOINT`, so your backend serves plaintext HTTP, `h2c`, or raw TCP internally. See [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) and [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#single-domain) for setup examples.
 
 ### Proxying External TLS Services
 
