@@ -1,20 +1,13 @@
 ---
 title: "Receipt"
 description: "The signed receipt for a response, with the full transparency event log."
-api: "GET https://inference.phala.com/v1/aci/receipts/{id}"
+openapi: "inference-openapi.yaml GET /aci/receipts/{id}"
 ---
 
-import SharedContent from "/snippets/aci/api-receipts.mdx";
+import SharedContent from "/snippets/aci/api-get-receipt.mdx";
 import { site } from "/snippets/site.jsx";
 
 `https://inference.phala.com/v1` is a TEE-only endpoint, so its inference streams are never
 early-committed; a completed stream returns `x-receipt-id`.
 
 <SharedContent site={site} />
-
-## Related
-
-<CardGroup cols={2}>
-  <Card title="Get attestation report" icon="microchip" href="/phala-cloud/confidential-ai/confidential-model/api-reference/attestation" />
-  <Card title="Get session" icon="link" href="/phala-cloud/confidential-ai/confidential-model/api-reference/sessions" />
-</CardGroup>

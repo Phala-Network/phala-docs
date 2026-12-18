@@ -1,22 +1,10 @@
 ---
 title: "Attestation report"
 description: "The gateway TEE attestation report, bound to a caller-supplied nonce."
-api: "GET https://inference.phala.com/v1/aci/attestation"
+openapi: "inference-openapi.yaml GET /aci/attestation"
 ---
 
-import SharedContent from "/snippets/aci/api-attestation.mdx";
+import SharedContent from "/snippets/aci/api-get-attestation.mdx";
 import { site } from "/snippets/site.jsx";
 
-
 <SharedContent site={site} />
-
-## Related
-
-<CardGroup cols={2}>
-  <Card title="Get receipt" icon="receipt" href="/phala-cloud/confidential-ai/confidential-model/api-reference/receipts">
-    The signed per-response receipt.
-  </Card>
-  <Card title="Attestation report concept" icon="microchip" href="/phala-cloud/confidential-ai/verify/verify-attestation">
-    What each field proves.
-  </Card>
-</CardGroup>

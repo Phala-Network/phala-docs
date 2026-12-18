@@ -1,18 +1,10 @@
 ---
 title: "Session"
 description: "The immutable attested-session record behind a confidential response."
-api: "GET https://inference.phala.com/v1/aci/sessions/{session_id}"
+openapi: "inference-openapi.yaml GET /aci/sessions/{session_id}"
 ---
 
-import SharedContent from "/snippets/aci/api-sessions.mdx";
+import SharedContent from "/snippets/aci/api-get-session.mdx";
 import { site } from "/snippets/site.jsx";
 
-
 <SharedContent site={site} />
-
-## Related
-
-<CardGroup cols={2}>
-  <Card title="Verified upstreams" icon="link" href="/phala-cloud/confidential-ai/confidential-model/receipts-and-sessions#attested-sessions" />
-  <Card title="Get receipt" icon="receipt" href="/phala-cloud/confidential-ai/confidential-model/api-reference/receipts" />
-</CardGroup>
