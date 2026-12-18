@@ -1,0 +1,26 @@
+Returns the gateway's attestation report: the hardware-backed proof of which TEE workload is serving
+the API, plus the public keys it signs with. Verify this report before trusting any
+<a href={site.paths.apiReceipts}>receipt</a>. For what each field proves, see
+<a href={site.paths.attestation}>Attestation report</a>.
+
+Recompute digests over the complete report returned by the service. `not_after` is part of the JCS-encoded keyset. Changing it changes `workload_keyset_digest`, even when the public keys stay the same. Cache and verify the complete keyset; pin release approvals to reviewed compose hashes rather than
+the keyset digest.
+
+## Verifying the report
+
+1. Verify `attestation.evidence.quote` against Intel DCAP collateral, and confirm its report data
+   binds your `nonce` and the `workload_keyset`.
+2. Recompute the JCS digest of `workload_keyset` and compare it with `workload_keyset_digest`.
+3. Confirm `workload_keyset_digest` matches the receipts you verify.
+4. Confirm `workload_keyset.not_after` is in the future.
+5. Replay the event log to RTMR3 and confirm the measured compose hash equals
+   `sha256(app_compose)`.
+6. For reviewed-release enforcement, require that compose hash in an independently obtained
+   allowlist. Do not treat `source_provenance` as the trust anchor.
+
+The full verification procedure is in <a href={site.paths.verify}>Verify a response</a>.
+
+## Legacy alias
+
+`GET /v1/attestation/report` is a compatibility endpoint for legacy clients, with a legacy
+signer-and-nonce binding. See <a href={site.paths.apiAttestationLegacy}>Get attestation report (legacy)</a>.

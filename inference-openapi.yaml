@@ -1,0 +1,4512 @@
+# Synced from redpill-ai/redpill-docs openapi.yaml at 0fa0df90d34d519898316e767b1b72e5b81c2930. Edit it there.
+openapi: 3.1.0
+info:
+  title: RedPill AI API
+  description: >
+    OpenAI-compatible inference served by an Attested Confidential Inference (ACI) gateway
+    running in a TEE. Responses carry an x-receipt-id header; verification artifacts are
+    available under /aci; /attestation/report and /signature/{id} are legacy aliases.
+  version: 2.0.0
+  contact:
+    name: RedPill AI Support
+    url: https://redpill.ai
+    email: support@redpill.ai
+servers:
+  - url: https://inference.phala.com/v1
+    description: Production API
+
+security:
+  - bearerAuth: []
+
+paths:
+  /models:
+    get:
+      summary: List models
+      description: >-
+        Returns the model catalog: model ids, context windows, providers, modalities, and pricing.
+      operationId: listModels
+      tags: [Models]
+      security: []
+      x-mint:
+        content: |
+          Listing models is free, and the catalog is available without an API key.
+
+          Send a [subscription key](/get-started/subscriptions#create-a-subscription-key) as a
+          bearer token to see the catalog for that key. With **Use balance beyond the plan** off,
+          the response lists only the models available on the plan and omits `pricing`. With the
+          switch on, it includes the full catalog.
+
+          The two filters compose: combining them returns the models that satisfy both. Filters
+          do not change the fields of a model object.
+
+          Ids ending in `-latest` are [latest aliases](/guides/latest-aliases). Embedding models
+          have their own catalog, [`GET /v1/embeddings/models`](/api-reference/embedding-models).
+
+          For how to choose an id and confirm which provider served a response, see
+          [Models](/get-started/models).
+      parameters:
+        - name: zdr
+          in: query
+          required: false
+          description: >-
+            Set to `true` to return only models that can be served under zero data retention,
+            meaning the upstream provider does not retain prompt or completion content. A model is
+            included when at least one provider that can serve it operates under zero data
+            retention, so a request for it with `provider: {"zdr": true}` can be served. `true` is
+            the only accepted value. Any other value, including `false`, returns `400`. See
+            [Zero data retention](/guides/zero-data-retention).
+          schema:
+            type: string
+            enum: [ 'true' ]
+        - name: tee
+          in: query
+          required: false
+          description: >-
+            Set to `true` to return only models offered confidentially, meaning the model object
+            carries `is_tee: true`. This reports a model's own capability. Every request on
+            `inference.phala.com` is served on an attested provider. See
+            [Attested routing](/guides/attested-routing). Any value returns `200`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The model catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Model'
+              examples:
+                catalog:
+                  summary: A model and a latest alias
+                  value:
+                    data:
+                      - id: z-ai/glm-5.3
+                        name: "Z.ai: GLM 5.3"
+                        created: 1788145378
+                        is_tee: true
+                        input_modalities: [text]
+                        output_modalities: [text]
+                        context_length: 1048576
+                        max_output_length: 131072
+                        pricing:
+                          prompt: "0.0000014"
+                          completion: "0.0000044"
+                          input_cache_read: "0.00000026"
+                        supported_parameters: [frequency_penalty, include_reasoning, logit_bias, logprobs, max_completion_tokens, max_tokens, min_p, parallel_tool_calls, presence_penalty, reasoning, reasoning_effort, repetition_penalty, response_format, seed, stop, structured_outputs, temperature, tool_choice, tools, top_k, top_logprobs, top_p]
+                        supported_features: [json_mode, logprobs, reasoning, structured_outputs, tools]
+                        providers: [0g-private-computer, phala, privatemode, tinfoil]
+                      - id: deepseek/deepseek-flash-latest
+                        name: "DeepSeek: DeepSeek Flash Latest"
+                        created: 1797388312
+                        is_tee: true
+                        input_modalities: [text, image]
+                        output_modalities: [text]
+                        context_length: 1048576
+                        max_output_length: 393216
+                        pricing:
+                          prompt: "0.0000003"
+                          completion: "0.0000012"
+                          input_cache_read: "0.000000006"
+                        supported_parameters: [frequency_penalty, include_reasoning, logprobs, max_tokens, presence_penalty, reasoning, reasoning_effort, response_format, stop, structured_outputs, temperature, tool_choice, tools, top_k, top_logprobs, top_p]
+                        supported_features: [json_mode, logprobs, reasoning, structured_outputs, tools]
+                        providers: [phala, privatemode]
+                        alias_target:
+                          slug: deepseek/deepseek-v4.1-flash-1214
+                          name: "DeepSeek: DeepSeek V4.1 Flash 1214"
+        '400':
+          description: A filter has a value that is not accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: "Invalid 'zdr' query parameter. The only accepted value is 'true'; omit it for unfiltered results."
+                  type: invalid_request_error
+
+  /chat/completions:
+    post:
+      summary: Create a chat completion
+      description: Creates a model response for the given chat conversation.
+      operationId: createChatCompletion
+      tags: [Chat]
+      x-mint:
+        content: |
+          Requests are served through the attested TEE gateway, which does not retain request
+          bodies. Requests that require attested serving run on a verified upstream enclave,
+          confirmed per response from the receipt's `upstream.verified` event. Normal responses
+          include an `x-receipt-id` header for [verification](/guides/verify-a-response). For an
+          [early-committed stream](/confidential-ai/receipts#streaming), look up the receipt by
+          response `id` after the stream succeeds.
+
+          Which fields a model accepts is listed in its `supported_parameters` in
+          [`GET /v1/models`](/api-reference/models/list-models). The sampling fields are explained
+          one by one in [Parameters](/api-reference/parameters).
+
+          Guides: [Streaming](/guides/streaming), [Function calling](/guides/function-calling),
+          [Structured outputs](/guides/structured-outputs), [Vision](/guides/vision),
+          [Reasoning](/guides/reasoning), [Prompt caching](/guides/prompt-caching),
+          [Zero data retention](/guides/zero-data-retention),
+          [Attested routing](/guides/attested-routing), and
+          [Error handling](/guides/error-handling).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "messages": [
+                  {"role": "user", "content": "What is confidential AI?"}
+                ]
+              }'
+        - lang: bash
+          label: With parameters
+          source: |
+            curl https://inference.phala.com/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "messages": [
+                  {"role": "system", "content": "You are a helpful assistant."},
+                  {"role": "user", "content": "Explain TEE"}
+                ],
+                "temperature": 0.7,
+                "max_tokens": 500
+              }'
+        - lang: bash
+          label: Zero data retention
+          source: |
+            curl https://inference.phala.com/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "messages": [
+                  {"role": "user", "content": "What is confidential AI?"}
+                ],
+                "provider": {"zdr": true}
+              }'
+        - lang: bash
+          label: Attested session pin
+          source: |
+            curl https://inference.phala.com/v1/chat/completions \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "messages": [
+                  {"role": "user", "content": "What is confidential AI?"}
+                ],
+                "provider": {
+                  "aci_verified": true,
+                  "aci_session_ids": ["c352e3e6f871bcb370d89bec98785c9311ddb062e31b33c556bd2ece0b7d0d86"]
+                }
+              }'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from openai import OpenAI
+
+            client = OpenAI(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com/v1"
+            )
+
+            response = client.chat.completions.create(
+                model="z-ai/glm-5.3",
+                messages=[
+                    {"role": "system", "content": "You are helpful."},
+                    {"role": "user", "content": "Hello!"}
+                ],
+                temperature=0.7,
+                max_tokens=100
+            )
+
+            print(response.choices[0].message.content)
+        - lang: javascript
+          label: JavaScript
+          source: |
+            import OpenAI from 'openai';
+
+            const client = new OpenAI({
+              baseURL: 'https://inference.phala.com/v1',
+              apiKey: process.env.PHALA_AI_API_KEY
+            });
+
+            const response = await client.chat.completions.create({
+              model: 'z-ai/glm-5.3',
+              messages: [
+                { role: 'system', content: 'You are helpful.' },
+                { role: 'user', content: 'Hello!' }
+              ],
+              temperature: 0.7,
+              max_tokens: 100
+            });
+
+            console.log(response.choices[0].message.content);
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+            examples:
+              basic:
+                summary: A single user message
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is confidential AI?
+              with_parameters:
+                summary: System message and sampling parameters
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: system
+                      content: You are a helpful assistant.
+                    - role: user
+                      content: Explain TEE
+                  temperature: 0.7
+                  max_tokens: 500
+              streaming:
+                summary: Streamed response
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: Write a short story.
+                  stream: true
+              tools:
+                summary: Function calling
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is the weather in Paris?
+                  tools:
+                    - type: function
+                      function:
+                        name: get_weather
+                        description: Get current weather
+                        parameters:
+                          type: object
+                          properties:
+                            location: { type: string }
+                          required: [location]
+              zero_data_retention:
+                summary: Only providers with zero data retention
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is confidential AI?
+                  provider:
+                    zdr: true
+              verified_upstream:
+                summary: Only an upstream verified inside the TEE
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is confidential AI?
+                  provider:
+                    aci_verified: true
+              session_pin:
+                summary: Pinned to an attested session
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is confidential AI?
+                  provider:
+                    aci_verified: true
+                    aci_session_ids:
+                      - c352e3e6f871bcb370d89bec98785c9311ddb062e31b33c556bd2ece0b7d0d86
+      responses:
+        '200':
+          description: >-
+            The completion. With `stream: true` the body is a stream of server-sent events, each
+            carrying one chunk, and ends with `data: [DONE]`.
+          headers:
+            x-request-id:
+              description: Gateway request id. Quote it when reporting a problem with a request.
+              schema: { type: string }
+            x-receipt-id:
+              description: Id of the signed receipt, except on streams committed before the upstream answers. Fetch those receipts by response id after completion.
+              schema: { type: string }
+            x-aci-keyset-digest:
+              description: Digest of the workload's published keyset.
+              schema: { type: string }
+            x-aci-version:
+              description: ACI version, for example aci/1.
+              schema: { type: string }
+            x-e2ee-applied:
+              description: Whether response fields were encrypted on a normal completed inference response.
+              schema: { type: boolean }
+            x-e2ee-version:
+              description: E2EE wire version when encryption was applied.
+              schema: { type: string }
+            x-e2ee-algo:
+              description: Selected E2EE key algorithm when encryption was applied.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCompletionResponse'
+              examples:
+                completion:
+                  summary: Text answer
+                  value:
+                    id: req_5806a21d96ead6a0e88b654218f03548
+                    object: chat.completion
+                    created: 1797604428
+                    model: z-ai/glm-5.3
+                    choices:
+                      - index: 0
+                        message:
+                          role: assistant
+                          content: Hello there, friend!
+                          reasoning_content: null
+                        logprobs: null
+                        finish_reason: stop
+                    usage:
+                      prompt_tokens: 23
+                      completion_tokens: 7
+                      total_tokens: 30
+                      prompt_tokens_details:
+                        cached_tokens: 0
+                      completion_tokens_details:
+                        reasoning_tokens: 1
+                      cost: 0.000063
+                tool_call:
+                  summary: Tool call
+                  value:
+                    id: req_2151bbd4ae85e65eda2ff08f1be8b277
+                    object: chat.completion
+                    created: 1797604429
+                    model: z-ai/glm-5.3
+                    choices:
+                      - index: 0
+                        message:
+                          role: assistant
+                          content: ""
+                          reasoning_content: null
+                          tool_calls:
+                            - id: call_dec52e7faf1644aebec89814
+                              index: 0
+                              type: function
+                              function:
+                                name: get_weather
+                                arguments: '{"location": "Paris"}'
+                        logprobs: null
+                        finish_reason: tool_calls
+                    usage:
+                      prompt_tokens: 163
+                      completion_tokens: 12
+                      total_tokens: 175
+                      prompt_tokens_details:
+                        cached_tokens: 0
+                      completion_tokens_details:
+                        reasoning_tokens: 1
+                      cost: 0.000281
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatCompletionChunk'
+              example:
+                id: req_6199bc6200017b4f768886e33a6bc730
+                object: chat.completion.chunk
+                created: 1797604426
+                model: z-ai/glm-5.3
+                choices:
+                  - index: 0
+                    delta:
+                      content: Hi there, friend!
+                      reasoning_content: null
+                    logprobs: null
+                    finish_reason: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /responses:
+    post:
+      summary: Create a response
+      description: Creates a model response using the Responses API request and response format.
+      operationId: createResponse
+      tags: [Responses]
+      x-mint:
+        content: |
+          Requests are served through the attested TEE gateway. Normal completed responses include
+          `x-receipt-id` for [verification](/guides/verify-a-response). An
+          [early-committed stream](/confidential-ai/receipts#streaming) omits that header; fetch
+          its receipt by response `id` after the stream succeeds.
+
+          The gateway stores no responses, so `previous_response_id` is not supported. Send the
+          earlier turns again in `input`.
+
+          See also [Create a chat completion](/api-reference/chat/create-a-chat-completion) and
+          [Models](/get-started/models).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/responses \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "input": "Say hello in 3 words."
+              }'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from openai import OpenAI
+
+            client = OpenAI(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com/v1",
+            )
+
+            response = client.responses.create(
+                model="z-ai/glm-5.3",
+                input="Say hello in 3 words.",
+            )
+            print(response.output_text)
+        - lang: javascript
+          label: JavaScript
+          source: |
+            import OpenAI from "openai";
+
+            const client = new OpenAI({
+              baseURL: "https://inference.phala.com/v1",
+              apiKey: process.env.PHALA_AI_API_KEY,
+            });
+
+            const response = await client.responses.create({
+              model: "z-ai/glm-5.3",
+              input: "Say hello in 3 words.",
+            });
+            console.log(response.output_text);
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResponsesRequest'
+            examples:
+              basic:
+                summary: A text prompt
+                value:
+                  model: z-ai/glm-5.3
+                  input: Say hello in 3 words.
+              tools:
+                summary: Function calling
+                value:
+                  model: z-ai/glm-5.3
+                  instructions: Answer briefly.
+                  input:
+                    - role: user
+                      content: What is the weather in Paris?
+                  tools:
+                    - type: function
+                      name: get_weather
+                      description: Get weather
+                      parameters:
+                        type: object
+                        properties:
+                          location: { type: string }
+                        required: [location]
+              verified_upstream:
+                summary: Only an upstream verified inside the TEE
+                value:
+                  model: z-ai/glm-5.3
+                  input: Say hello in 3 words.
+                  provider:
+                    aci_verified: true
+      responses:
+        '200':
+          description: >-
+            The response. With `stream: true` the body is a stream of server-sent events and ends
+            with a `response.completed` event that carries the whole response.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+            x-receipt-id:
+              $ref: '#/components/headers/ReceiptId'
+            x-aci-keyset-digest:
+              $ref: '#/components/headers/AciKeysetDigest'
+            x-aci-version:
+              $ref: '#/components/headers/AciVersion'
+            x-e2ee-applied:
+              $ref: '#/components/headers/E2eeApplied'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+              examples:
+                message:
+                  summary: Text answer from a reasoning model
+                  value:
+                    id: req_b3431551da34df7cd8258aa5c7fad4f4
+                    object: response
+                    created_at: 1797607727
+                    model: z-ai/glm-5.3
+                    status: completed
+                    incomplete_details: null
+                    error: null
+                    store: false
+                    output:
+                      - id: rs_req_b3431551da34df7cd8258aa5c7fad4f4_0
+                        type: reasoning
+                        summary: []
+                        content:
+                          - type: reasoning_text
+                            text: '"Hello there, friend!" — three words.'
+                        status: completed
+                      - id: msg_req_b3431551da34df7cd8258aa5c7fad4f4_1
+                        type: message
+                        role: assistant
+                        status: completed
+                        content:
+                          - type: output_text
+                            text: Hello there, friend!
+                            annotations: []
+                    usage:
+                      input_tokens: 19
+                      input_tokens_details:
+                        cached_tokens: 0
+                      output_tokens: 17
+                      output_tokens_details:
+                        reasoning_tokens: 11
+                      total_tokens: 36
+                      cost: 0.0001014
+                function_call:
+                  summary: Function call
+                  value:
+                    id: req_3d3875e3d3820427367cc3cef092575a
+                    object: response
+                    created_at: 1797607727
+                    model: z-ai/glm-5.3
+                    status: completed
+                    incomplete_details: null
+                    error: null
+                    store: false
+                    output:
+                      - id: fc_call_31eb73139d124308b59df890
+                        type: function_call
+                        call_id: call_31eb73139d124308b59df890
+                        name: get_weather
+                        arguments: '{"location": "Paris"}'
+                        status: completed
+                    usage:
+                      input_tokens: 166
+                      input_tokens_details:
+                        cached_tokens: 0
+                      output_tokens: 12
+                      output_tokens_details:
+                        reasoning_tokens: 1
+                      total_tokens: 178
+                      cost: 0.0002852
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ResponsesStreamEvent'
+              example:
+                type: response.output_text.delta
+                sequence_number: 4
+                item_id: msg_req_b350f842af75fbaea115d9b5ad424dd4_0
+                output_index: 0
+                content_index: 0
+                delta: Hi
+                logprobs: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /messages:
+    post:
+      summary: Create a message
+      description: Creates a model response using the Anthropic Messages request and response format.
+      operationId: createMessage
+      tags: [Messages]
+      x-mint:
+        content: |
+          Requests are served through the attested TEE gateway. Normal completed responses include
+          `x-receipt-id` for [verification](/guides/verify-a-response). An
+          [early-committed stream](/confidential-ai/receipts#streaming) omits that header; fetch
+          its receipt by response `id` after the stream succeeds.
+
+          Send the API key as a bearer token. With the Anthropic SDK, use `auth_token` in Python
+          or `authToken` in TypeScript; see [Anthropic SDK](/guides/integrations/anthropic-sdk).
+          On this endpoint the gateway request id is returned in the `request-id` header, and
+          errors use the Anthropic error shape.
+
+          See also [Create a chat completion](/api-reference/chat/create-a-chat-completion) and
+          [Create a response](/api-reference/responses/create-a-response).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/messages \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "max_tokens": 100,
+                "messages": [
+                  {"role": "user", "content": "Say hello in 3 words."}
+                ]
+              }'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from anthropic import Anthropic
+
+            client = Anthropic(
+                auth_token=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com",
+            )
+
+            message = client.messages.create(
+                model="z-ai/glm-5.3",
+                max_tokens=100,
+                messages=[{"role": "user", "content": "Say hello in 3 words."}],
+            )
+            for block in message.content:
+                if block.type == "text":
+                    print(block.text)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessagesRequest'
+            examples:
+              basic:
+                summary: A single user message
+                value:
+                  model: z-ai/glm-5.3
+                  max_tokens: 100
+                  messages:
+                    - role: user
+                      content: Say hello in 3 words.
+              tools:
+                summary: Tool use
+                value:
+                  model: z-ai/glm-5.3
+                  max_tokens: 400
+                  system: Answer briefly.
+                  messages:
+                    - role: user
+                      content: What is the weather in Paris?
+                  tools:
+                    - name: get_weather
+                      description: Get weather
+                      input_schema:
+                        type: object
+                        properties:
+                          location: { type: string }
+                        required: [location]
+              verified_upstream:
+                summary: Only an upstream verified inside the TEE
+                value:
+                  model: z-ai/glm-5.3
+                  max_tokens: 100
+                  messages:
+                    - role: user
+                      content: Say hello in 3 words.
+                  provider:
+                    aci_verified: true
+      responses:
+        '200':
+          description: >-
+            The message. With `stream: true` the body is a stream of server-sent events:
+            `message_start`, then `content_block_start`, `content_block_delta`, and
+            `content_block_stop` for each content block, then `message_delta` with `stop_reason`
+            and `usage`, and `message_stop`.
+          headers:
+            request-id:
+              description: Gateway request id. Quote it when reporting a problem with a request.
+              schema: { type: string }
+            x-receipt-id:
+              $ref: '#/components/headers/ReceiptId'
+            x-aci-keyset-digest:
+              $ref: '#/components/headers/AciKeysetDigest'
+            x-aci-version:
+              $ref: '#/components/headers/AciVersion'
+            x-e2ee-applied:
+              $ref: '#/components/headers/E2eeApplied'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesResponse'
+              examples:
+                text:
+                  summary: Text answer
+                  value:
+                    id: req_3ecc1c23463349c29e325ff741d95db9
+                    type: message
+                    role: assistant
+                    model: z-ai/glm-5.3
+                    content:
+                      - type: text
+                        text: Hello there, friend!
+                    stop_reason: end_turn
+                    stop_sequence: null
+                    usage:
+                      input_tokens: 19
+                      output_tokens: 23
+                      cache_read_input_tokens: 0
+                      cost: 0.0001278
+                tool_use:
+                  summary: Tool use
+                  value:
+                    id: req_a516494185912ab2037dadec91356f63
+                    type: message
+                    role: assistant
+                    model: z-ai/glm-5.3
+                    content:
+                      - type: tool_use
+                        id: call_8c80f96ceac64fafa1cfbb1a
+                        name: get_weather
+                        input:
+                          location: Paris
+                    stop_reason: tool_use
+                    stop_sequence: null
+                    usage:
+                      input_tokens: 166
+                      output_tokens: 12
+                      cache_read_input_tokens: 0
+                      cost: 0.0002852
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/MessagesStreamEvent'
+              example:
+                type: content_block_delta
+                index: 0
+                delta:
+                  type: text_delta
+                  text: Hello
+        '400':
+          description: >-
+            The request is malformed, a field has a value that is not accepted, or the model or
+            its provider rejected a parameter (`invalid_request_error`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '401':
+          description: The API key is missing or invalid (`authentication_error`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+              example:
+                type: error
+                error:
+                  type: authentication_error
+                  message: Invalid API key provided
+                request_id: req_e6188560b678cd37b243aff50d1964c7
+        '402':
+          description: >-
+            The account quota or the key's spending limit is used up, or the subscription is not
+            active. See [Billing](/get-started/billing).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '403':
+          description: >-
+            The key may not use this model or provider, for example a model outside the plan of a
+            [subscription key](/get-started/subscriptions).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '404':
+          description: >-
+            The model id is unknown or has no route for this endpoint (`model_not_found`), or no
+            provider for the model satisfies the request's routing constraints. No prompt is sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+              example:
+                type: error
+                error:
+                  type: model_not_found
+                  message: no route available for model z-ai/does-not-exist
+                request_id: req_bfdca53e5de2c2ab7b7436b7042bf998
+        '412':
+          description: >-
+            None of the sessions pinned in `provider.aci_session_ids` could serve the request
+            (`session_not_accepted`). No prompt is sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '429':
+          description: >-
+            A request or token limit, a concurrency limit, or temporary capacity exhaustion
+            (`rate_limit_error`). Follow `Retry-After` when present.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '500':
+          description: A gateway fault (`api_error`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '502':
+          description: The upstream provider failed or is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+        '503':
+          description: >-
+            The service is temporarily unavailable, or required upstream verification did not
+            succeed, in which case no prompt is sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesErrorResponse'
+
+  /completions:
+    post:
+      summary: Create a completion (legacy)
+      description: Creates a text completion for a prompt. Legacy; use chat completions for new work.
+      operationId: createCompletion
+      deprecated: true
+      tags: [Completions]
+      x-mint:
+        content: |
+          <Warning>
+          This endpoint is legacy. Use
+          [Create a chat completion](/api-reference/chat/create-a-chat-completion) instead for
+          better results.
+          </Warning>
+
+          Choose a catalog model with a route for legacy completions. The model id in the examples
+          illustrates the request format. Use chat completions for models that only have a chat
+          route.
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/completions \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "z-ai/glm-5.3",
+                "prompt": "Say this is a test",
+                "max_tokens": 7,
+                "temperature": 0
+              }'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionRequest'
+            example:
+              model: z-ai/glm-5.3
+              prompt: Say this is a test
+              max_tokens: 7
+              temperature: 0
+      responses:
+        '200':
+          description: The completion.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+            x-receipt-id:
+              $ref: '#/components/headers/ReceiptId'
+            x-aci-keyset-digest:
+              $ref: '#/components/headers/AciKeysetDigest'
+            x-aci-version:
+              $ref: '#/components/headers/AciVersion'
+            x-e2ee-applied:
+              $ref: '#/components/headers/E2eeApplied'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletionResponse'
+              example:
+                id: req_e318733c75748c096fac1e2b901d1fbb
+                object: text_completion
+                created: 1797607727
+                model: z-ai/glm-5.3
+                choices:
+                  - index: 0
+                    text: " of the emergency broadcast system. This"
+                    logprobs: null
+                    finish_reason: length
+                usage:
+                  prompt_tokens: 5
+                  completion_tokens: 7
+                  total_tokens: 12
+                  prompt_tokens_details:
+                    cached_tokens: 0
+                  completion_tokens_details:
+                    reasoning_tokens: 0
+                  cost: 0.0000378
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /embeddings:
+    post:
+      summary: Create embeddings
+      description: >-
+        Generates vector embeddings from text for semantic search, similarity, clustering, and
+        retrieval.
+      operationId: createEmbeddings
+      tags: [Embeddings]
+      x-mint:
+        content: |
+          Requests are served through the attested TEE gateway, which does not retain request
+          bodies. Check the embedding catalog before choosing a model and verify the receipt for
+          the actual request.
+
+          ## Model catalog
+
+          The public [`GET /v1/embeddings/models`](/api-reference/embedding-models) catalog is
+          authoritative. It accepts the same `zdr` filter as the chat model catalog:
+
+          ```bash
+          curl -s "https://inference.phala.com/v1/embeddings/models?zdr=true" \
+            | jq -r '.data[].id'
+          ```
+
+          To list embedding models offered confidentially, use the `tee` filter:
+
+          ```bash
+          curl -s "https://inference.phala.com/v1/embeddings/models?tee=true" \
+            | jq -r '.data[].id'
+          ```
+
+          Keep one model and one dimension count per index. Vectors from different models are not
+          comparable.
+
+          See also [Models](/get-started/models) and
+          [Trust boundary](/confidential-ai/trust-boundary).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/embeddings \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "qwen/qwen3-embedding-8b",
+                "input": "Confidential AI you can verify."
+              }'
+        - lang: bash
+          label: Batch input
+          source: |
+            curl https://inference.phala.com/v1/embeddings \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "qwen/qwen3-embedding-8b",
+                "input": ["first document", "second document"]
+              }'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from openai import OpenAI
+
+            client = OpenAI(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com/v1",
+            )
+
+            resp = client.embeddings.create(
+                model="qwen/qwen3-embedding-8b",
+                input="Confidential AI you can verify.",
+            )
+            print(len(resp.data[0].embedding))
+        - lang: javascript
+          label: JavaScript
+          source: |
+            import OpenAI from "openai";
+
+            const client = new OpenAI({
+              baseURL: "https://inference.phala.com/v1",
+              apiKey: process.env.PHALA_AI_API_KEY,
+            });
+
+            const resp = await client.embeddings.create({
+              model: "qwen/qwen3-embedding-8b",
+              input: "Confidential AI you can verify.",
+            });
+            console.log(resp.data[0].embedding.length);
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbeddingRequest'
+            examples:
+              single:
+                summary: One string
+                value:
+                  model: qwen/qwen3-embedding-8b
+                  input: Confidential AI you can verify.
+              batch:
+                summary: Batch input
+                value:
+                  model: qwen/qwen3-embedding-8b
+                  input: [first document, second document]
+      responses:
+        '200':
+          description: The embeddings, in input order. Responses are never streamed.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+            x-receipt-id:
+              $ref: '#/components/headers/ReceiptId'
+            x-aci-keyset-digest:
+              $ref: '#/components/headers/AciKeysetDigest'
+            x-aci-version:
+              $ref: '#/components/headers/AciVersion'
+            x-e2ee-applied:
+              $ref: '#/components/headers/E2eeApplied'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingResponse'
+              example:
+                object: list
+                data:
+                  - object: embedding
+                    index: 0
+                    embedding: [0.029052734375, 0.01361083984375, -0.00946044921875]
+                model: qwen/qwen3-embedding-8b
+                usage:
+                  prompt_tokens: 6
+                  total_tokens: 6
+                  cost: 0.00000006
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /images/generations:
+    post:
+      summary: Generate an image
+      description: Generates images from a text prompt.
+      operationId: generateImages
+      tags: [Images]
+      x-mint:
+        content: |
+          Requests go through the attested TEE gateway. This endpoint returns a buffered JSON
+          response with inline base64 image data and an `x-receipt-id` header for verification.
+
+          The gateway checks the types of the string options; supported values and defaults
+          depend on the model and are validated upstream. `user` and `style` are accepted as
+          strings but removed before forwarding. Other fields, including `seed`, return
+          `400 unknown_parameter`. Omit `stream` and `partial_images` entirely, including
+          `stream: false`: streaming is not supported. ACI E2EE is not supported on this endpoint.
+
+          The examples save the first image as `image.bin` without assuming an encoding. The cURL
+          example also saves response headers to `image-headers.txt`, including the receipt id.
+
+          ## Receipts
+
+          Read `x-receipt-id` from the response headers and fetch `GET /v1/aci/receipts/{id}`
+          using the same bearer token as the generation request. Image receipts have
+          `chat_id: null`, so use the receipt id rather than a chat id. See
+          [Get receipt](/api-reference/verification/get-receipt) for the response format and
+          [Verify a response](/guides/verify-a-response) for verification.
+
+          ## Errors
+
+          Errors use a JSON `error` object. Parameter validation errors have
+          `error.type: invalid_request_error` and include `error.code` and `error.param` where
+          applicable.
+
+          | Status | Error field | Condition |
+          | --- | --- | --- |
+          | 400 | `code: unknown_parameter` | Unrecognized field, such as `seed`; `param` names the field. |
+          | 400 | `code: invalid_parameter`, `param: n` | `n` is a non-integer, `null`, or an integer outside `1` through `10`. |
+          | 400 | `code: invalid_parameter` | `response_format: "url"`, any `stream` or `partial_images` field, missing required strings, invalid types for other parameters, prompt over 32,000 characters, or `output_compression` outside 0–100. |
+          | 400 | `type: invalid_request_error`, `code: null` | Invalid JSON or a malformed provider constraint. |
+          | 400 | `type: e2ee_unsupported_endpoint` | E2EE headers are present; refusal is decided before parsing or admission, and the gateway may then drain the remaining upload within bounded limits. |
+          | 404 | `type: model_not_found` | No eligible route supports image generation for the requested model. |
+          | 429 | `type: rate_limit_error`, `code: rate_limit_exceeded` | Image generation capacity is full, or a rate limit is reached. Capacity requests are rejected without queueing; respect `Retry-After` when present. |
+          | 502 | `type: upstream_error` | Upstream failure, buffered response over 64 MiB, or malformed success response, including empty `data`, more images than requested, or an item without a string `b64_json`. |
+
+          Authentication, budget, and routing constraint errors follow the shared
+          [error handling reference](/guides/error-handling).
+
+          Find image model ids and capabilities in
+          [`GET /v1/models`](/api-reference/models/list-models).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl --fail-with-body --silent --show-error \
+              https://inference.phala.com/v1/images/generations \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -D image-headers.txt -o image-response.json \
+              -d '{
+                "model": "black-forest-labs/flux.2-klein-4b",
+                "prompt": "A blue circle on a white background."
+              }' && \
+            python3 - <<'PY'
+            import base64
+            import json
+            from pathlib import Path
+
+            response = json.loads(Path("image-response.json").read_text())
+            image = base64.b64decode(response["data"][0]["b64_json"], validate=True)
+            Path("image.bin").write_bytes(image)
+            PY
+        - lang: python
+          label: Python
+          source: |
+            import base64
+            import os
+            from pathlib import Path
+            from openai import OpenAI
+
+            client = OpenAI(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com/v1",
+            )
+
+            response = client.images.generate(
+                model="black-forest-labs/flux.2-klein-4b",
+                prompt="A blue circle on a white background.",
+            )
+            if not response.data or not response.data[0].b64_json:
+                raise ValueError("The response did not contain an inline image")
+            image = base64.b64decode(response.data[0].b64_json, validate=True)
+            Path("image.bin").write_bytes(image)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageGenerationRequest'
+            example:
+              model: black-forest-labs/flux.2-klein-4b
+              prompt: A blue circle on a white background.
+      responses:
+        '200':
+          description: >-
+            The images. `data` is a non-empty array; image URLs are never returned. The top-level
+            fields `size`, `quality`, `output_format`, and `background` are optional; do not
+            assume they are present in every response.
+          headers:
+            x-receipt-id:
+              description: >-
+                Id of the signed receipt. Retrieve /aci/receipts/{id} with the original bearer
+                token; image receipts have chat_id=null.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGenerationResponse'
+              examples:
+                image:
+                  summary: Image data shortened; the cost is illustrative, not a model price
+                  value:
+                    created: 1793059200
+                    data:
+                      - b64_json: /9j/...
+                    usage:
+                      input_tokens: 0
+                      output_tokens: 0
+                      total_tokens: 0
+                      input_tokens_details:
+                        text_tokens: 0
+                        image_tokens: 0
+                      cost: 0.01
+        '400':
+          description: >-
+            Unknown fields return `error.code: unknown_parameter` with `error.param` naming the
+            field. A non-integer or `null` `n`, or an integer outside 1 through 10, returns
+            `error.type: invalid_request_error`, `error.code: invalid_parameter`, and
+            `error.param: n`. Invalid types for other parameters, a prompt over 32,000 characters,
+            an out-of-range `output_compression`, a `response_format` other than `b64_json`, or
+            the presence of `stream` (even `false`) or `partial_images` return
+            `error.code: invalid_parameter`. Invalid JSON or malformed provider constraints return
+            `error.type: invalid_request_error` with `error.code: null`. E2EE headers return
+            `error.type: e2ee_unsupported_endpoint`; refusal is decided before parsing or
+            admission, and the gateway may then drain the remaining upload within bounded limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No eligible image generation route (`model_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          description: >-
+            Image generation capacity or a rate limit was reached (`rate_limit_error`, code
+            `rate_limit_exceeded`). Capacity requests are rejected immediately without queueing.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying, when provided.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          description: >-
+            Upstream failure, buffered response over 64 MiB, or malformed success body (empty
+            `data`, more images than requested, or any item missing a string `b64_json`)
+            (`upstream_error`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /audio/transcriptions:
+    post:
+      summary: Create transcription
+      description: Transcribes one audio file sent as `multipart/form-data`.
+      operationId: createTranscription
+      tags: [Audio]
+      x-mint:
+        metadata:
+          playground: simple
+        content: |
+          Requests go through the attested TEE gateway. Responses are buffered JSON with an
+          `X-Receipt-Id` header for verification.
+
+          Duplicate scalar fields, malformed multipart, and invalid UTF-8 text return `400`. Other
+          fields, including `provider`, `chunking_strategy`, `include[]`, and speaker fields,
+          return `400 unknown_parameter`. ACI E2EE is not supported on this endpoint.
+
+          The upload must complete within 60 seconds, the file must be at most 25 MiB, and
+          malformed or oversized multipart metadata returns `400` or `413`.
+
+          Let the client set the multipart `Content-Type` boundary. Name Node SDK files
+          explicitly: `toFile(buf)` uses `unknown_file`, which has no extension and returns `400`.
+
+          ## Verified-serving constraints
+
+          Send routing constraints in the `X-ACI-Provider` header: a JSON object with the same
+          constraints as the JSON `provider` field, for example `{"aci_verified":true}`. The
+          header is consumed by the gateway and never forwarded upstream. A `provider` form field
+          is not accepted.
+
+          `aci_verified: true` requires a verified upstream. `aci_session_ids` pins a nonempty
+          list of 64-hex session ids and implies verified serving; combining pins with
+          `aci_verified: false` is invalid. Unavailable pins return `412 session_not_accepted`;
+          failed required verification returns `503 upstream_verification_failed`, before
+          forwarding the audio. The header must appear once, contain only ASCII bytes, and be at
+          most 8,192 bytes. Malformed or non-object JSON, invalid pins, and unknown `aci_` members
+          return `400`. JSON endpoints reject this header.
+
+          Before uploading with constraints, obtain the attestation report over the accepted
+          attested, SPKI-pinned channel, accept its workload provenance, and confirm that
+          `service_capabilities.supported_multipart_constraint_endpoints` contains
+          `/v1/audio/transcriptions`. Refuse the upload locally if support is absent. Intersect
+          caller session pins with locally accepted sessions and refuse disjoint sets. Retain the
+          effective policy and check the receipt's cited session against it: receipt body hashes
+          do not commit to this header. The `inference.phala.com` endpoint always serves requests on an
+          attested provider.
+
+          To require verified serving with cURL, add `-H 'X-ACI-Provider: {"aci_verified":true}'`
+          after checking the capability above.
+
+          For Private AI Proxy, `auth-headers.txt` contains `Authorization: Bearer <key>`;
+          restrict its permissions to your user and remove it after use. `pap curl` verifies and
+          pins the gateway channel; it does not audit receipts. Use `pap serve` or ACI verifier
+          SDK clients for receipt audits ([Verify a response](/guides/verify-a-response)); the
+          plain OpenAI SDK examples do not audit receipts.
+
+          ## Receipts
+
+          Read `X-Receipt-Id` and fetch `GET /v1/aci/receipts/{id}` using the same bearer token.
+          Audio receipts have `chat_id: null`, so use the receipt id. See
+          [Get receipt](/api-reference/verification/get-receipt) and
+          [Verify a response](/guides/verify-a-response).
+
+          ## Errors
+
+          Errors use a JSON `error` object, with `error.code` and `error.param` where applicable.
+
+          | Status | Error field | Condition |
+          | --- | --- | --- |
+          | 400 | `code: unknown_parameter` | Unrecognized form field; `param` names the field. |
+          | 400 | `code: invalid_parameter` | Missing or invalid required fields, unsupported filename extension, response format other than `json` or `verbose_json`, invalid timestamp options, duplicate scalar fields, invalid UTF-8, malformed multipart, or exceeded multipart metadata limits. |
+          | 400 | `type: invalid_request_error` | Invalid or duplicate `X-ACI-Provider` header, including malformed constraints. |
+          | 400 | `type: e2ee_unsupported_endpoint` | E2EE headers are present; the refusal is decided before parsing or admission. |
+          | 404 | `type: model_not_found` | No eligible route supports transcription for the requested model. |
+          | 408 | `code: upload_timeout` | Upload exceeds the 60-second deadline; the connection closes. |
+          | 413 | `code: request_too_large` | File or whole-body size limit exceeded; the connection closes. |
+          | 429 | `type: rate_limit_error`, `code: rate_limit_exceeded` | Capacity is full or a rate limit is reached; respect `Retry-After` when present. |
+          | 502 | `type: upstream_error` | Upstream failure, response over 8 MiB, missing string `text`, or invalid duration. Without a valid duration, the transcript is withheld and no audio is billed. |
+
+          Authentication, budget, and other routing constraint errors follow the shared
+          [error handling reference](/guides/error-handling).
+
+          Find transcription model ids in [`GET /v1/models`](/api-reference/models/list-models).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl --fail-with-body --silent --show-error \
+              https://inference.phala.com/v1/audio/transcriptions \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -D audio-headers.txt \
+              -F 'model=openai/whisper-large-v3' \
+              -F 'file=@audio.wav' \
+              -F 'response_format=json'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from openai import OpenAI
+
+            client = OpenAI(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com/v1",
+            )
+
+            with open("audio.wav", "rb") as audio:
+                response = client.audio.transcriptions.create(
+                    model="openai/whisper-large-v3",
+                    file=audio,
+                    response_format="json",
+                )
+            print(response.text)
+        - lang: javascript
+          label: Node.js
+          source: |
+            import { readFile } from 'node:fs/promises';
+            import OpenAI, { toFile } from 'openai';
+
+            const client = new OpenAI({
+              apiKey: process.env.PHALA_AI_API_KEY,
+              baseURL: 'https://inference.phala.com/v1',
+            });
+
+            const buf = await readFile('audio.wav');
+            const response = await client.audio.transcriptions.create({
+              model: 'openai/whisper-large-v3',
+              file: await toFile(buf, 'audio.wav'),
+              response_format: 'json',
+            });
+            console.log(response.text);
+        - lang: bash
+          label: Private AI Proxy
+          source: |
+            pap curl https://inference.phala.com/v1/audio/transcriptions -- \
+              --fail-with-body --silent --show-error \
+              -H @auth-headers.txt \
+              -F 'file=@audio.wav' \
+              -F 'model=openai/whisper-large-v3' \
+              -H 'X-ACI-Provider: {"aci_verified":true}'
+      parameters:
+        - name: X-ACI-Provider
+          in: header
+          required: false
+          description: >-
+            JSON verified-serving or session-pin constraints, for example `{"aci_verified":true}`.
+            Follow the rules under Verified-serving constraints above before uploading.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCompletionRequest/properties/provider'
+              example:
+                aci_verified: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AudioTranscriptionRequest'
+      responses:
+        '200':
+          description: >-
+            The transcript. `json` returns `text`, `usage`, and optional `languages`. For a
+            compatible upstream response, `verbose_json` also includes `duration` and `language`,
+            and Whisper responses may include `segments`. Word-level timestamps are not returned.
+            Without a valid duration, the transcript is withheld with `502` and no audio is
+            billed.
+          headers:
+            X-Receipt-Id:
+              description: >-
+                Id of the signed receipt. Retrieve /aci/receipts/{id} with the original bearer
+                token; audio receipts have chat_id=null. request.received hashes the raw
+                client multipart body; request.forwarded hashes the exact re-encoded body.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioTranscriptionResponse'
+              examples:
+                transcript:
+                  summary: The cost is illustrative, not a model price
+                  value:
+                    text: Hello, world.
+                    usage:
+                      type: duration
+                      seconds: 3
+                      cost: 0.0003
+        '400':
+          description: >-
+            Invalid multipart fields, routing constraints, or E2EE headers. The error codes are
+            listed under Errors above. Upstream response-format support may vary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No eligible transcription route (`model_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '408':
+          description: Upload exceeds 60 seconds (`upload_timeout`). The connection closes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          description: No pinned session can serve (`session_not_accepted`). Audio is not forwarded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: File or whole-body size limit exceeded (`request_too_large`). The connection closes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: >-
+            Upload or inference capacity is full, or a rate limit is reached (`rate_limit_error`,
+            code `rate_limit_exceeded`). Capacity requests are rejected without queueing; upload
+            exhaustion sets `Retry-After` to 1.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying, when provided.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          description: >-
+            Upstream failure, response over 8 MiB, missing string `text`, or invalid duration
+            (`upstream_error`). Without a valid duration, the transcript is withheld and no audio
+            is billed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: >-
+            Required upstream verification failed (`upstream_verification_failed`). Audio is not
+            forwarded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /systemone:
+    post:
+      summary: Create System One decisions
+      description: >-
+        Answers typed questions about a piece of content with a model whose `output_modalities`
+        include `decisions`.
+      operationId: createSystemOneDecisions
+      tags: [System One]
+      x-mint:
+        content: |
+          System One models answer typed questions about a piece of content instead of generating
+          text. Each answer is a calibrated probability, a choice among options, or a level on a
+          scale, so software can act on it directly. The endpoint follows the TypeSafe System One
+          protocol, so the official TypeSafe SDKs work with RedPill by changing the base URL and
+          disabling request compression. The gateway does not accept compressed request bodies.
+
+          System One models list `decisions` in `output_modalities` in
+          [`GET /v1/models`](/api-reference/models/list-models). They do not serve chat: a chat
+          completion request to one returns `404 model_not_found`. Responses are never streamed.
+
+          The `provider` block is used for routing and is not sent to the upstream. Other fields
+          are not forwarded.
+
+          The SDKs append `/v1/systemone` themselves, so set their base URL to
+          `https://inference.phala.com` without `/v1`. Install them with `pip install typesafe-sdk` or
+          `npm install @typesafe-ai/sdk`.
+
+          The response carries `x-typesafe-request-id`, which the SDKs read, and the gateway's
+          `x-receipt-id` for [receipt verification](/api-reference/verification/get-receipt). Errors use the same
+          error format as the other endpoints.
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/systemone \
+              -H "Authorization: Bearer $PHALA_AI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{
+                "model": "jaredpalmer/kev-4b",
+                "state": "I was charged twice this month. Please fix it today.",
+                "questions": {
+                  "billing": { "type": "noul", "instructions": "Is this about billing?" },
+                  "tone": {
+                    "type": "choice",
+                    "instructions": "What is the tone?",
+                    "criteria": { "calm": null, "upset": null }
+                  },
+                  "urgency": {
+                    "type": "score",
+                    "instructions": "How urgent is it?",
+                    "criteria": ["low", "medium", "high"]
+                  }
+                }
+              }'
+        - lang: python
+          label: Python
+          source: |
+            import os
+            from typesafe_sdk import Choice, Noul, Score, TypeSafeClient
+
+            client = TypeSafeClient(
+                api_key=os.environ["PHALA_AI_API_KEY"],
+                base_url="https://inference.phala.com",
+                compression=False,
+                model="jaredpalmer/kev-4b",
+            )
+
+            result = client.system_one(
+                state="I was charged twice this month. Please fix it today.",
+                questions={
+                    "billing": Noul(instructions="Is this about billing?"),
+                    "tone": Choice(instructions="What is the tone?", criteria={"calm": None, "upset": None}),
+                    "urgency": Score(instructions="How urgent is it?", criteria=["low", "medium", "high"]),
+                },
+            )
+            print(result.nouls["billing"].noul, result.choices["tone"].choice, result.scores["urgency"].score)
+        - lang: javascript
+          label: JavaScript
+          source: |
+            import { TypeSafeClient, choice, noul, score } from "@typesafe-ai/sdk";
+
+            const client = new TypeSafeClient({
+              baseURL: "https://inference.phala.com",
+              compression: false,
+              apiKey: process.env.PHALA_AI_API_KEY,
+            });
+
+            const result = await client.systemOne({
+              model: "jaredpalmer/kev-4b",
+              state: "I was charged twice this month. Please fix it today.",
+              questions: {
+                billing: noul("Is this about billing?"),
+                tone: choice("What is the tone?", { calm: null, upset: null }),
+                urgency: score("How urgent is it?", ["low", "medium", "high"]),
+              },
+            });
+            console.log(result.answers.billing.noul, result.answers.tone.choice, result.answers.urgency.score);
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SystemOneRequest'
+            example:
+              model: jaredpalmer/kev-4b
+              state: I was charged twice this month. Please fix it today.
+              questions:
+                billing:
+                  type: noul
+                  instructions: Is this about billing?
+                tone:
+                  type: choice
+                  instructions: What is the tone?
+                  criteria:
+                    calm: null
+                    upset: null
+                urgency:
+                  type: score
+                  instructions: How urgent is it?
+                  criteria: [low, medium, high]
+      responses:
+        '200':
+          description: One answer per question id. Responses are never streamed.
+          headers:
+            x-receipt-id:
+              $ref: '#/components/headers/ReceiptId'
+            x-aci-keyset-digest:
+              $ref: '#/components/headers/AciKeysetDigest'
+            x-aci-version:
+              $ref: '#/components/headers/AciVersion'
+            x-e2ee-applied:
+              $ref: '#/components/headers/E2eeApplied'
+            x-typesafe-request-id:
+              description: Request id read by the TypeSafe SDKs.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemOneResponse'
+              example:
+                model: jaredpalmer/kev-4b
+                answers:
+                  billing:
+                    type: noul
+                    noul: 0.886
+                  tone:
+                    type: choice
+                    choice: upset
+                    confidence: 0.4869
+                    probabilities:
+                      calm: 0.2565
+                      upset: 0.7435
+                  urgency:
+                    type: score
+                    score: 1.411
+                    legend:
+                      '0': low
+                      '1': medium
+                      '2': high
+                    probabilities:
+                      '0': 0.1245
+                      '1': 0.34
+                      '2': 0.5355
+                    confidence: 0.1165
+                usage:
+                  input_tokens: 57
+                  output_tokens: 163
+                  cost: 0.000002394
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/SessionNotAccepted'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /embeddings/models:
+    get:
+      summary: List embedding models
+      description: >-
+        Returns the embedding models. Embedding models are listed here and not in the model
+        catalog.
+      operationId: listEmbeddingModels
+      tags: [Models]
+      security: []
+      x-mint:
+        href: /api-reference/embedding-models
+        content: |
+          The catalog is available without an API key and accepts the same filters as
+          [`GET /v1/models`](/api-reference/models/list-models).
+
+          Keep one model and one dimension count per index. Vectors from different models are not
+          comparable.
+      parameters:
+        - name: zdr
+          in: query
+          required: false
+          description: >-
+            Set to `true` to return only models that can be served under zero data retention.
+            `true` is the only accepted value. Any other value returns `400`.
+          schema:
+            type: string
+            enum: [ 'true' ]
+        - name: tee
+          in: query
+          required: false
+          description: Set to `true` to return only models offered confidentially.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The embedding models.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Model'
+              example:
+                data:
+                  - id: qwen/qwen3-embedding-8b
+                    name: "Qwen: Qwen3 Embedding 8B"
+                    created: 1768428445
+                    is_tee: true
+                    input_modalities: [text, embeddings]
+                    output_modalities: [embeddings]
+                    context_length: 32768
+                    max_output_length: 32768
+                    pricing:
+                      prompt: "0.00000001"
+                      completion: "0"
+                    supported_parameters: []
+                    supported_features: []
+                    providers: [phala]
+        '400':
+          description: A filter has a value that is not accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /usage:
+    get:
+      summary: Get API key usage
+      description: >-
+        Returns usage and remaining allowance for the API key sent as a bearer token. A
+        subscription key reports its weekly allowance. A Balance key reports its spending limits.
+      operationId: getKeyUsage
+      tags: [Usage]
+      x-mint:
+        content: |
+          The response depends on the kind of key.
+
+          **Subscription keys** report the shared weekly allowance as a percentage. `quota.limit`
+          is `100`, `quota.used` is rounded down to a whole percent and capped at `100`, and
+          `rate_limits` holds one `7d` window with the same amounts and the time it resets. These
+          fields report the subscription allowance even when Balance use is on. An inactive
+          subscription returns `200` with `isValid: false`.
+
+          **Balance keys** report spending limits in USD. Remaining budgets are floored at zero,
+          and `isValid: true` can still accompany a zero remaining budget.
+
+          See [Subscriptions](/get-started/subscriptions) and [Billing](/get-started/billing).
+      responses:
+        '200':
+          description: Usage for the calling key.
+          headers:
+            Cache-Control:
+              description: Always no-store.
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageResponse'
+              examples:
+                subscription:
+                  summary: Subscription key
+                  value:
+                    mode: quota_limited
+                    isValid: true
+                    status: active
+                    planName: Pro
+                    expires_at: '2027-01-08T18:00:00.000Z'
+                    quota: { limit: 100, used: 34, remaining: 66, unit: '%' }
+                    rate_limits:
+                      - { window: 7d, limit: 100, used: 34, remaining: 66, reset_at: '2026-12-22T18:00:00.000Z' }
+                subscription_inactive:
+                  summary: Inactive subscription
+                  value:
+                    mode: quota_limited
+                    isValid: false
+                    status: subscription_inactive
+                    planName: Pro
+                    expires_at: '2026-12-01T18:00:00.000Z'
+                balance_with_key_limit:
+                  summary: Balance key with a spending limit
+                  value:
+                    mode: quota_limited
+                    isValid: true
+                    status: active
+                    planName: Balance
+                    unit: USD
+                    remaining: 37.5
+                    quota: { limit: 50, used: 12.5, remaining: 37.5, unit: USD }
+                balance_without_key_limit:
+                  summary: Balance key without a spending limit
+                  value:
+                    mode: unrestricted
+                    isValid: true
+                    status: active
+                    planName: Balance
+                    unit: USD
+        '401':
+          description: The API key is missing, unknown, or revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: { message: Invalid API key., type: authentication_error }
+        '503':
+          description: Usage is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /aci/attestation:
+    get:
+      summary: Get attestation report
+      description: >-
+        Returns the gateway's attestation report: the hardware-backed proof of which TEE workload
+        is serving the API, plus the public keys it signs with.
+      operationId: getAciAttestationReport
+      tags: [Verification]
+      security: []
+      parameters:
+        - name: nonce
+          in: query
+          required: false
+          description: >-
+            Exactly 64 lowercase hex characters (32 random bytes). The gateway binds it into the
+            quote's `report_data` so you can prove the report is not a replay.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: The bare attestation report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AciAttestationReport'
+              examples:
+                report:
+                  summary: Long values truncated; a subset of the keys, custody entries omitted
+                  value:
+                    api_version: aci/1
+                    workload_keyset_digest: "sha256:3eff0836cd104d8cb5f8e8ee361789cf9…"
+                    attestation:
+                      tee_type: tdx
+                      report_data: 7b7daf62d7e9e31f5d17e70d32c010bda9ead273…
+                      source_provenance:
+                        repo_url: https://github.com/Dstack-TEE/private-ai-gateway.git
+                        repo_commit: <gateway-commit>
+                        image_digest: null
+                        image_provenance: null
+                      workload_keyset:
+                        subject: null
+                        not_after: 1795221116
+                        receipt_signing_keys:
+                          - key_id: dstack-kms-receipt-ed25519-v1
+                            algo: ed25519
+                            public_key: 211c…
+                        e2ee_public_keys:
+                          - key_id: dstack-kms-e2ee-x25519-v1
+                            algo: x25519-aes-256-gcm-hkdf-sha256
+                            public_key: 8b7e…
+                          - key_id: dstack-kms-e2ee-v1
+                            algo: secp256k1-aes-256-gcm-hkdf-sha256
+                            public_key: 0494…
+                        tls_public_keys:
+                          - spki_sha256: 943c…
+                            domain: inference.phala.com
+                      evidence:
+                        quote: 040002008100…
+                        quote_report_data: 7b7daf…
+                        event_log: "[{…}]"
+                        vm_config: "{…}"
+                        app_compose: "{…}"
+                        downstream_tls_binding:
+                          domain: inference.phala.com
+                          spki_sha256: 943c…
+                        key_custody:
+                          provider: dstack-kms
+                          keys: []
+                    service_capabilities:
+                      supported_e2ee_versions: ["2"]
+                      supported_multipart_constraint_endpoints: [/v1/audio/transcriptions, /v1/images/edits]
+                      serving: aggregator
+        '400':
+          description: The `nonce` is not exactly 64 lowercase hex characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: "invalid attestation nonce: nonce must be exactly 64 lowercase hex characters (32 bytes)"
+                  type: invalid_request_error
+                  code: null
+                  param: null
+
+  /aci/receipts/{id}:
+    get:
+      summary: Get receipt
+      description: >-
+        Returns the signed receipt for a response: a transparency event log that binds the request
+        and response hashes to the attested gateway, signed by a key from the attested keyset.
+      operationId: getAciReceipt
+      tags: [Verification]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: >-
+            A receipt id (`rcpt-…`) or the response `id` (chat id). The receipt id is returned in
+            the `x-receipt-id` response header on `/v1/chat/completions`. Only unconstrained,
+            non-E2EE streams on an endpoint where verification is optional can be early-committed
+            and omit it; for those, use the response `id` after a successful stream.
+            ACI-constrained and E2EE streams are never early-committed, including all inference
+            streams on a TEE-only endpoint.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The bare canonical receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              examples:
+                receipt:
+                  summary: Truncated. The session id is a snapshot; use the id in your own receipt
+                  value:
+                    api_version: aci/1
+                    receipt_id: rcpt-e0eefe63b3673e2a5984951f
+                    chat_id: d3ad808b20a444c29e798db35f112033
+                    workload_keyset_digest: "sha256:3eff0836…"
+                    model: phala/gemma-4-26b-a4b-uncensored
+                    endpoint: /v1/chat/completions
+                    method: POST
+                    served_at: 1781588857
+                    event_log:
+                      - type: request.received
+                        body_hash: "sha256:111d08a5…"
+                      - type: route.selected
+                        target_route_id: "phala:gemma-4"
+                      - type: upstream.verified
+                        model_id: phala/gemma-4-26b-a4b-uncensored
+                        result: verified
+                        required: true
+                        session_id: ecda679a01d29724ccb12f24e5007f536a50668b544d9c87d04c5ef8a1bddd3a
+                      - type: response.returned
+                        body_hash: "sha256:07703fb4…"
+                    key_id: dstack-kms-receipt-ed25519-v1
+                    signature: …
+        '401':
+          description: The receipt belongs to an API key and the request carries no bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: this receipt is owned; authenticate with the original bearer token
+                  type: unauthorized
+                  code: null
+                  param: null
+        '404':
+          description: >-
+            The id is unknown or expired, or the receipt belongs to a different API key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: receipt id (receipt_id or chat_id) not found or expired
+                  type: not_found
+                  code: null
+                  param: null
+
+  /aci/sessions:
+    get:
+      summary: List sessions
+      description: >-
+        Lists the current attested sessions accepted for pins at the time of the query. No API key
+        is needed.
+      operationId: listAciSessions
+      tags: [Verification]
+      security: []
+      parameters:
+        - name: upstream_name
+          in: query
+          required: false
+          description: >-
+            Only sessions of this upstream. A service-chosen route label such as `chutes` or
+            `phala-267`, rather than a catalog provider id.
+          schema: { type: string }
+        - name: model
+          in: query
+          required: false
+          description: Only sessions that can serve this model id.
+          schema: { type: string }
+      responses:
+        '200':
+          description: >-
+            The current sessions. Each entry includes its `session_id` but omits the bulky
+            `evidence.data`; fetch the full record before verifying its content hash.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AciSessionList'
+              example:
+                api_version: aci/1
+                sessions:
+                  - session_id: ecda679a01d29724ccb12f24e5007f536a50668b544d9c87d04c5ef8a1bddd3a
+                    api_version: aci/1
+                    upstream_name: near-ai
+                    endpoint: https://cloud-api.near.ai
+                    verifier_id: private-ai-verifier/near-ai-gateway/v1
+                    established_at: 1781588840
+                    expires_at: 1781589140
+                    channel_binding:
+                      - type: tls_spki_sha256
+                        origin: https://cloud-api.near.ai
+                        spki_sha256: …
+                    claims:
+                      tee_attested:
+                        status: asserted
+                        source: hardware_proven
+                        reason: verified TDX quote
+                      no_unattested_accelerators:
+                        status: unknown
+                      tcb_up_to_date:
+                        status: asserted
+                        source: hardware_proven
+                        reason: platform TCB status UpToDate
+                    evidence:
+                      digest: "sha256:…"
+
+  /aci/sessions/{session_id}:
+    get:
+      summary: Get session
+      description: >-
+        Returns an attested session: the immutable, content-addressed record of the verified TEE
+        channel a confidential request was bound to. No API key is needed.
+      operationId: getAciSession
+      tags: [Verification]
+      security: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          description: >-
+            The bare 64-character lowercase hex id (no prefix) from a receipt's
+            `upstream.verified.session_id`.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: The full session document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AciSession'
+              example:
+                api_version: aci/1
+                upstream_name: near-ai
+                endpoint: https://cloud-api.near.ai
+                verifier_id: private-ai-verifier/near-ai-gateway/v1
+                established_at: 1781588840
+                expires_at: 1781589140
+                channel_binding:
+                  - type: tls_spki_sha256
+                    origin: https://cloud-api.near.ai
+                    spki_sha256: …
+                claims:
+                  tee_attested:
+                    status: asserted
+                    source: hardware_proven
+                    reason: verified TDX quote
+                  no_unattested_accelerators:
+                    status: unknown
+                  tcb_up_to_date:
+                    status: asserted
+                    source: hardware_proven
+                    reason: platform TCB status UpToDate
+                evidence:
+                  digest: "sha256:…"
+                  data: data:application/json;base64,…
+        '404':
+          description: The session is unknown or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: attested session not found or expired
+                  type: not_found
+                  code: null
+                  param: null
+
+  /attestation/report:
+    get:
+      summary: Get attestation report (legacy)
+      description: >-
+        Compatibility endpoint for legacy clients. Its hardware quote uses a legacy
+        signer-and-nonce binding instead of the canonical keyset-and-nonce statement. New
+        integrations should use `/v1/aci/attestation`.
+      operationId: getAttestationReport
+      deprecated: true
+      tags: [Verification]
+      security: []
+      parameters:
+        - name: nonce
+          in: query
+          required: false
+          description: >-
+            Fresh random value in the legacy flexible nonce format.
+          schema: { type: string }
+        - name: signing_algo
+          in: query
+          schema: { type: string, enum: [ecdsa, ed25519], default: ecdsa }
+          description: Selects the legacy signer, separate from the canonical receipt signer.
+        - name: version
+          in: query
+          schema: { type: integer, minimum: 0, default: 1 }
+          description: >-
+            Legacy binding version; version 2 and above also bind the TLS SPKI fingerprint.
+        - name: model
+          in: query
+          required: false
+          description: >-
+            Model id. For a model whose report comes from Chutes, the response is the Chutes
+            attestation (`attestation_type` is `chutes`) instead of the gateway report, and
+            `nonce` is not used.
+          schema: { type: string }
+      responses:
+        '200':
+          description: >-
+            The legacy report. Check `attestation_type` on every response: when it is `chutes`,
+            the body is the Chutes attestation and not the shape below.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttestationReport'
+
+  /signature/{id}:
+    get:
+      summary: Get receipt (legacy)
+      description: >-
+        Returns the same receipt as `/v1/aci/receipts/{id}` wrapped in a legacy envelope, for
+        clients written against earlier API versions. New integrations should use
+        `/v1/aci/receipts/{id}`.
+      operationId: getReceipt
+      deprecated: true
+      tags: [Verification]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: A receipt id or a response id.
+          schema: { type: string }
+        - name: signing_algo
+          in: query
+          schema: { type: string, enum: [ecdsa, ed25519], default: ecdsa }
+          description: >-
+            Selects the legacy wrapper signer. The canonical receipt keeps its own `key_id` and
+            signature independently of this selection.
+      responses:
+        '200':
+          description: The legacy envelope with the receipt inside.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedReceipt'
+        '401':
+          description: The receipt belongs to an API key and the request carries no bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >-
+            The id is unknown or expired, or the receipt belongs to a different API key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API Key
+
+  headers:
+    RequestId:
+      description: Gateway request id. Quote it when reporting a problem with a request.
+      schema: { type: string }
+    ReceiptId:
+      description: Id of the signed receipt, except on streams committed before the upstream answers. Fetch those receipts by response id after completion.
+      schema: { type: string }
+    AciKeysetDigest:
+      description: Digest of the workload's published keyset.
+      schema: { type: string }
+    AciVersion:
+      description: ACI version, for example aci/1.
+      schema: { type: string }
+    E2eeApplied:
+      description: Whether response fields were encrypted on a normal completed inference response.
+      schema: { type: boolean }
+
+  responses:
+    BadRequest:
+      description: >-
+        The request is malformed, a field has a value that is not accepted, or the model or its
+        provider rejected a parameter (`invalid_request_error`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              message: reasoning.effort and reasoning_effort must not differ
+              type: invalid_request_error
+              code: null
+              param: null
+    Unauthorized:
+      description: The API key is missing or invalid (`authentication_error`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              message: Invalid API key provided
+              type: authentication_error
+              code: null
+              param: null
+    PaymentRequired:
+      description: >-
+        The account quota or the key's spending limit is used up (`insufficient_quota`), or the
+        subscription is not active. See [Billing](/get-started/billing).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: >-
+        The key may not use this model or provider, for example a model outside the plan of a
+        [subscription key](/get-started/subscriptions).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: >-
+        The model id is unknown or has no route for this endpoint (`model_not_found`), or no
+        provider for the model satisfies the request's routing constraints, for example
+        `provider.zdr` (`not_found_error`). No prompt is sent.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              message: no route available for model z-ai/does-not-exist
+              type: model_not_found
+              code: null
+              param: null
+    SessionNotAccepted:
+      description: >-
+        None of the sessions pinned in `provider.aci_session_ids` could serve the request
+        (`session_not_accepted`). No prompt is sent.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              message: >-
+                none of the requested attested sessions is available for model glm-5.3; pinned
+                sessions may have been superseded by re-verification, so re-list /v1/aci/sessions
+                and retry
+              type: session_not_accepted
+              code: null
+              param: null
+    RateLimited:
+      description: >-
+        A request or token limit, a concurrency limit, or temporary capacity exhaustion
+        (`rate_limit_error`). Follow `Retry-After` when present.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying, when known.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: A gateway fault (`internal_error`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UpstreamError:
+      description: The upstream provider failed or is unavailable (`upstream_error`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: >-
+        The service is temporarily unavailable, or required upstream verification did not
+        succeed (`upstream_verification_failed`), in which case no prompt is sent and
+        `x-receipt-id` names a signed refusal receipt.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying, when known.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UpstreamTimeout:
+      description: The upstream did not answer in time (`timeout_error`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Model:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Model identifier for API calls.
+          example: z-ai/glm-5.3
+        name:
+          type: string
+          description: Human-readable name.
+          example: "Z.ai: GLM 5.3"
+        created:
+          type: integer
+          description: Unix timestamp when the model was added.
+          example: 1788145378
+        is_tee:
+          type: boolean
+          description: True when the model is offered through a confidential TEE deployment.
+          example: true
+        input_modalities:
+          type: array
+          description: Accepted inputs, for example text, image, file, or video.
+          items: { type: string }
+          example: [text]
+        output_modalities:
+          type: array
+          description: >-
+            Produced outputs: text, image ([Image generation](/api-reference/images/generate-an-image)), transcription
+            ([Audio transcription](/api-reference/audio/create-transcription)), or embeddings. System One models produce
+            decisions and are called through [`POST /v1/systemone`](/api-reference/system-one/create-system-one-decisions), not chat.
+          items: { type: string }
+          example: [text]
+        context_length:
+          type: integer
+          description: Maximum context window, in tokens.
+          example: 1048576
+        max_output_length:
+          type: integer
+          description: Maximum output length, in tokens.
+          example: 131072
+        pricing:
+          type: object
+          description: Prices in USD. Omitted for a subscription key that cannot use the balance.
+          properties:
+            prompt:
+              type: string
+              description: Price per prompt token. Multiply by 1,000,000 for the per-million-token price.
+              example: "0.0000014"
+            completion:
+              type: string
+              description: Price per completion token. Multiply by 1,000,000 for the per-million-token price.
+              example: "0.0000044"
+            input_cache_read:
+              type: string
+              description: Price per cached input token when the model exposes cache pricing.
+            image_generation:
+              type: string
+              description: Price per returned image for image generation models.
+              example: "0.015"
+            audio_transcription:
+              type: string
+              description: Price per second of input audio for transcription models, billed per started second.
+              example: "0.0001"
+        supported_parameters:
+          type: array
+          description: Request parameters this model accepts. See [Parameters](/api-reference/parameters).
+          items: { type: string }
+        supported_features:
+          type: array
+          description: Higher-level capabilities declared for the model, for example tools, reasoning, or structured_outputs.
+          items: { type: string }
+        providers:
+          type: array
+          description: Providers that can serve the model.
+          items: { type: string }
+          example: [phala, tinfoil]
+        alias_target:
+          type: object
+          description: Present only on a [latest alias](/guides/latest-aliases). Names the model the alias points to now.
+          properties:
+            slug:
+              type: string
+              description: Id of the model the alias points to.
+              example: deepseek/deepseek-v4.1-flash-1214
+            name:
+              type: string
+              description: Name of that model.
+
+
+    ChatCompletionRequest:
+      type: object
+      required: [model, messages]
+      properties:
+        model:
+          type: string
+          description: >-
+            Model id returned by [`GET /v1/models`](/api-reference/models/list-models). A
+            [latest alias](/guides/latest-aliases) is accepted.
+          example: z-ai/glm-5.3
+        messages:
+          type: array
+          minItems: 1
+          description: The conversation so far, oldest message first.
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        stream:
+          type: boolean
+          default: false
+          description: >-
+            When `true`, the response is sent as server-sent events while it is generated. The
+            last chunk before `data: [DONE]` carries `usage`. See [Streaming](/guides/streaming).
+        max_tokens:
+          type: integer
+          minimum: 1
+          description: >-
+            The most tokens the model may generate. The largest usable value is the context length
+            minus the prompt length. For reasoning models this limit usually covers reasoning
+            tokens and visible output together, so a small value can be used up by reasoning and
+            return `finish_reason: "length"` with empty content. The gateway forwards this field
+            to OpenAI-compatible providers; do not assume it is interchangeable with
+            `max_completion_tokens`.
+        max_completion_tokens:
+          type: integer
+          minimum: 1
+          description: >-
+            The most tokens the model may generate, for the models that list this parameter in
+            `supported_parameters`. Providers do not all treat it the same as `max_tokens`; follow
+            the upstream error message if a request is rejected.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+          default: 1
+          description: >-
+            Controls how varied the output is. Lower values give more predictable text, higher
+            values give more diverse text. At 0 the model picks the most likely token each time.
+        top_p:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 1
+          description: >-
+            Limits sampling to the most likely tokens whose probabilities add up to this value.
+            Lower values narrow the choice.
+        top_k:
+          type: integer
+          minimum: 0
+          default: 0
+          description: >-
+            Limits sampling to the K most likely tokens at each step. 1 always picks the most
+            likely token. 0 turns the limit off.
+        frequency_penalty:
+          type: number
+          minimum: -2
+          maximum: 2
+          default: 0
+          description: >-
+            Lowers the chance of a token in proportion to how often it has already appeared.
+            Negative values encourage reuse.
+        presence_penalty:
+          type: number
+          minimum: -2
+          maximum: 2
+          default: 0
+          description: >-
+            Lowers the chance of any token that has already appeared, by the same amount however
+            often it appeared. Negative values encourage reuse.
+        repetition_penalty:
+          type: number
+          minimum: 0
+          maximum: 2
+          default: 1
+          description: >-
+            Reduces repetition of tokens from the input. A value that is too high can make the
+            output less coherent. 1 applies no penalty.
+        min_p:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0
+          description: >-
+            The lowest probability a token may have, relative to the most likely token. At 0.1,
+            only tokens at least one tenth as likely as the top token are kept.
+        top_a:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0
+          description: >-
+            Keeps only tokens whose probability is high enough relative to the most likely token. It
+            works like a Top P that adapts to how confident the model is.
+        seed:
+          type: integer
+          description: >-
+            Asks for deterministic sampling, so that repeated requests with the same seed and
+            parameters return the same result. Determinism is not guaranteed for every model.
+        stop:
+          type: array
+          items: { type: string }
+          description: Generation stops as soon as the model produces any sequence in the array.
+        n:
+          type: integer
+          minimum: 1
+          default: 1
+          description: Number of completions to generate. Each one is an entry in `choices`.
+        logit_bias:
+          type: object
+          additionalProperties:
+            type: number
+            minimum: -100
+            maximum: 100
+          description: >-
+            Maps token ids to a bias from -100 to 100. The bias is added to the token's logit
+            before sampling, so negative values make a token less likely and positive values more
+            likely.
+        logprobs:
+          type: boolean
+          description: When `true`, the response includes the log probability of each output token.
+        top_logprobs:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: >-
+            How many of the most likely tokens to return at each position, each with its log
+            probability. `logprobs` must be `true`.
+        response_format:
+          description: >-
+            Asks for a specific output format. With JSON mode, also tell the model to produce JSON
+            in a system or user message. See [Structured outputs](/guides/structured-outputs).
+          oneOf:
+            - title: JSON mode
+              type: object
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  enum: [json_object]
+            - title: JSON schema
+              type: object
+              required: [type, json_schema]
+              properties:
+                type:
+                  type: string
+                  enum: [json_schema]
+                json_schema:
+                  type: object
+                  required: [name, schema]
+                  properties:
+                    name:
+                      type: string
+                      description: A name for the schema.
+                    strict:
+                      type: boolean
+                      description: When `true`, the output must match the schema exactly.
+                    schema:
+                      type: object
+                      description: The JSON Schema the output must follow.
+        tools:
+          type: array
+          description: >-
+            Functions the model may call, in the OpenAI tool calling shape. Works on models whose
+            `supported_features` include `tools`. See
+            [Function calling](/guides/function-calling).
+          items:
+            type: object
+            required: [type, function]
+            properties:
+              type:
+                type: string
+                enum: [function]
+              function:
+                type: object
+                required: [name]
+                properties:
+                  name:
+                    type: string
+                    description: The function name the model uses to call it.
+                  description:
+                    type: string
+                    description: What the function does. The model uses it to decide when to call.
+                  parameters:
+                    type: object
+                    description: The function's arguments, as a JSON Schema object.
+        tool_choice:
+          description: >-
+            Controls which tool the model calls, if any. `none` means the model answers without
+            calling a tool. `auto` lets the model choose between answering and calling tools.
+            `required` means it must call at least one tool. An object names one specific tool.
+          oneOf:
+            - title: Mode
+              type: string
+              enum: [none, auto, required]
+            - title: A specific function
+              type: object
+              required: [type, function]
+              properties:
+                type:
+                  type: string
+                  enum: [function]
+                function:
+                  type: object
+                  required: [name]
+                  properties:
+                    name: { type: string }
+        parallel_tool_calls:
+          type: boolean
+          default: true
+          description: >-
+            Whether the model may call several tools in one turn. Applies only when tools are
+            provided.
+        reasoning:
+          type: object
+          description: >-
+            Controls thinking for models whose `supported_features` include `reasoning`. Set
+            either `effort` or `max_tokens`, not both. See [Reasoning](/guides/reasoning).
+          properties:
+            effort:
+              type: string
+              enum: [none, minimal, low, medium, high, xhigh, max]
+              description: How much the model thinks before it answers.
+            max_tokens:
+              type: integer
+              description: >-
+                A token budget for thinking. A model that cannot express a budget returns `400`.
+            exclude:
+              type: boolean
+              description: >-
+                Set to `true` to leave the reasoning text out of the response. The tokens are
+                still generated and billed.
+        reasoning_effort:
+          type: string
+          enum: [none, minimal, low, medium, high, xhigh, max]
+          description: >-
+            OpenAI-style alias of `reasoning.effort`. If both are sent they must match, otherwise
+            the request returns `400`.
+        include_reasoning:
+          type: boolean
+          description: >-
+            Set to `false` to leave reasoning out of the response. The reasoning tokens are still
+            generated and billed.
+        prompt_cache_key:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: >-
+            Keeps later requests that send the same key on the provider that served the earlier
+            ones, so the provider's prompt cache can be reused. Without it, requests are grouped
+            by the opening of the conversation. A longer value is ignored. See
+            [Prompt caching](/guides/prompt-caching#provider-sticky-routing).
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    ChatMessage:
+      description: >-
+        One message of the conversation. Roles are `system`, `developer`, `user`, `assistant`, and
+        `tool`.
+      oneOf:
+        - title: System or developer message
+          type: object
+          required: [role, content]
+          properties:
+            role:
+              type: string
+              enum: [system, developer]
+            content:
+              description: Instructions for the model.
+              oneOf:
+                - title: Text
+                  type: string
+                - title: Content parts
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ChatTextPart'
+        - title: User message
+          type: object
+          required: [role, content]
+          properties:
+            role:
+              type: string
+              enum: [user]
+            content:
+              description: >-
+                Text, or an array of content parts to mix text and images. Images need a model
+                whose `input_modalities` include `image`. See [Vision](/guides/vision).
+              oneOf:
+                - title: Text
+                  type: string
+                - title: Content parts
+                  type: array
+                  items:
+                    oneOf:
+                      - $ref: '#/components/schemas/ChatTextPart'
+                      - $ref: '#/components/schemas/ChatImagePart'
+        - title: Assistant message
+          type: object
+          required: [role]
+          properties:
+            role:
+              type: string
+              enum: [assistant]
+            content:
+              type: [string, "null"]
+              description: An earlier answer from the model. Can be empty when `tool_calls` is set.
+            tool_calls:
+              type: array
+              description: The tool calls the model made in this turn, sent back unchanged.
+              items:
+                $ref: '#/components/schemas/ChatToolCall'
+        - title: Tool message
+          type: object
+          required: [role, tool_call_id, content]
+          properties:
+            role:
+              type: string
+              enum: [tool]
+            tool_call_id:
+              type: string
+              description: The `id` of the tool call this message answers.
+            content:
+              type: string
+              description: The result of the tool call, usually as a JSON string.
+
+    ChatTextPart:
+      title: Text part
+      type: object
+      required: [type, text]
+      properties:
+        type:
+          type: string
+          enum: [text]
+        text:
+          type: string
+        cache_control:
+          type: object
+          description: >-
+            Cache marker for Anthropic models, passed through to the provider. See
+            [Prompt caching](/guides/prompt-caching).
+
+    ChatImagePart:
+      title: Image part
+      type: object
+      required: [type, image_url]
+      properties:
+        type:
+          type: string
+          enum: [image_url]
+        image_url:
+          type: object
+          required: [url]
+          properties:
+            url:
+              type: string
+              description: An image URL, or a base64 data URL such as `data:image/jpeg;base64,...`.
+
+    ChatToolCall:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Id of the call. Send it back as `tool_call_id` in the tool message.
+        index:
+          type: integer
+          description: Position of the call among the calls of this turn.
+        type:
+          type: string
+          enum: [function]
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+              description: The function to call.
+            arguments:
+              type: string
+              description: The arguments as a JSON string. Parse and validate it before use.
+
+    ChatUsage:
+      type: object
+      description: Token counts and the charge for this response. See [Billing](/get-started/billing).
+      properties:
+        prompt_tokens:
+          type: integer
+          description: Tokens in the prompt.
+        completion_tokens:
+          type: integer
+          description: Tokens generated, reasoning included.
+        total_tokens:
+          type: integer
+          description: '`prompt_tokens` plus `completion_tokens`.'
+        prompt_tokens_details:
+          type: object
+          properties:
+            cached_tokens:
+              type: integer
+              description: >-
+                Prompt tokens the provider served from its cache. Billed at the model's
+                `pricing.input_cache_read` when it lists one. See
+                [Prompt caching](/guides/prompt-caching).
+        completion_tokens_details:
+          type: object
+          properties:
+            reasoning_tokens:
+              type: integer
+              description: Part of `completion_tokens` spent on reasoning.
+        cost:
+          type: number
+          description: Amount charged for this response, in USD. Present on balance-funded requests.
+
+    ChatCompletionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: >-
+            Id of the response. It is the same value as the `x-request-id` header, and it finds
+            the receipt of a stream that committed before the upstream answered.
+        object:
+          type: string
+          enum: [chat.completion]
+        created:
+          type: integer
+          description: Unix timestamp of the response.
+        model:
+          type: string
+          description: The model id as sent in the request, including an alias.
+        choices:
+          type: array
+          description: One entry per completion. There is one unless `n` is higher.
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              message:
+                type: object
+                properties:
+                  role:
+                    type: string
+                    enum: [assistant]
+                  content:
+                    type: [string, "null"]
+                    description: The answer. Empty when the model only calls tools.
+                  reasoning_content:
+                    type: [string, "null"]
+                    description: >-
+                      The model's reasoning text, for models that return it. See
+                      [Reasoning](/guides/reasoning).
+                  tool_calls:
+                    type: array
+                    description: Tool calls the model wants you to run. Present only when it calls tools.
+                    items:
+                      $ref: '#/components/schemas/ChatToolCall'
+              logprobs:
+                type: [object, "null"]
+                description: >-
+                  Log probabilities of the output tokens when `logprobs` was `true`, otherwise
+                  `null`.
+                properties:
+                  content:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        token: { type: string }
+                        logprob: { type: number }
+                        bytes:
+                          type: array
+                          items: { type: integer }
+                        top_logprobs:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              token: { type: string }
+                              logprob: { type: number }
+                              bytes:
+                                type: array
+                                items: { type: integer }
+              finish_reason:
+                type: string
+                description: >-
+                  Why generation ended, for example `stop` for a natural end or a stop sequence,
+                  `length` when a token limit was reached, and `tool_calls` when the model calls
+                  tools.
+        usage:
+          $ref: '#/components/schemas/ChatUsage'
+
+    ChatCompletionChunk:
+      type: object
+      description: >-
+        One server-sent event of a streamed response. Each event is a line starting with `data: `
+        followed by this object. The stream ends with `data: [DONE]`.
+      properties:
+        id:
+          type: string
+          description: Id of the response, the same on every chunk.
+        object:
+          type: string
+          enum: [chat.completion.chunk]
+        created:
+          type: integer
+          description: Unix timestamp of the response.
+        model:
+          type: string
+          description: The model id as sent in the request, including an alias.
+        choices:
+          type: array
+          description: Empty on the last chunk, which carries `usage`.
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              delta:
+                type: object
+                description: The part of the message added by this chunk.
+                properties:
+                  role:
+                    type: [string, "null"]
+                    description: '`assistant` on the first chunk.'
+                  content:
+                    type: [string, "null"]
+                    description: The next piece of the answer.
+                  reasoning_content:
+                    type: [string, "null"]
+                    description: The next piece of the reasoning text, for models that return it.
+                  tool_calls:
+                    type: array
+                    description: >-
+                      Pieces of tool calls. The first piece of a call has its `id` and function
+                      `name`; later pieces add to `function.arguments`. Join the pieces that share
+                      an `index`.
+                    items:
+                      $ref: '#/components/schemas/ChatToolCall'
+              logprobs:
+                type: [object, "null"]
+              finish_reason:
+                type: [string, "null"]
+                description: '`null` until the last chunk of the choice.'
+        usage:
+          description: Present on the last chunk.
+          oneOf:
+            - $ref: '#/components/schemas/ChatUsage'
+            - type: "null"
+
+    CompletionRequest:
+      type: object
+      required: [model, prompt]
+      properties:
+        model:
+          type: string
+          description: >-
+            Model id returned by [`GET /v1/models`](/api-reference/models/list-models), for a
+            model with a route for legacy completions.
+          example: z-ai/glm-5.3
+        prompt:
+          type: string
+          description: The text to continue.
+          example: Say this is a test
+        max_tokens:
+          type: integer
+          minimum: 1
+          description: The most tokens the model may generate.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+          description: >-
+            Controls how varied the output is. Lower values give more predictable text. See
+            [Parameters](/api-reference/parameters).
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    CompletionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Id of the response. It is the same value as the `x-request-id` header.
+        object:
+          type: string
+          enum: [text_completion]
+        created:
+          type: integer
+          description: Unix timestamp of the response.
+        model:
+          type: string
+          description: The model id as sent in the request.
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              text:
+                type: string
+                description: The generated text.
+              logprobs:
+                type: [object, "null"]
+              finish_reason:
+                type: string
+                description: >-
+                  Why generation ended, for example `stop` for a natural end and `length` when
+                  the token limit was reached.
+        usage:
+          $ref: '#/components/schemas/ChatUsage'
+
+    EmbeddingRequest:
+      type: object
+      required: [model, input]
+      properties:
+        model:
+          type: string
+          description: >-
+            Model id returned by
+            [`GET /v1/embeddings/models`](/api-reference/embedding-models).
+          example: qwen/qwen3-embedding-8b
+        input:
+          description: >-
+            Text to embed. Pass a single string, or an array of strings to embed several in one
+            request. Results are returned in input order, each with its `index`.
+          oneOf:
+            - title: One string
+              type: string
+            - title: Several strings
+              type: array
+              items: { type: string }
+        encoding_format:
+          type: string
+          enum: [float, base64]
+          default: float
+          description: >-
+            How each vector is returned: `float` for an array of numbers, or `base64` for a
+            base64 string of little-endian 32-bit floats.
+        dimensions:
+          type: integer
+          minimum: 1
+          description: >-
+            Number of dimensions of the returned vectors, for models that can shorten their
+            output. Keep one dimension count per index.
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    EmbeddingResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          enum: [list]
+        data:
+          type: array
+          description: One entry per input, in input order.
+          items:
+            type: object
+            properties:
+              object:
+                type: string
+                enum: [embedding]
+              index:
+                type: integer
+                description: Position of the input this vector belongs to.
+              embedding:
+                description: The vector, in the requested `encoding_format`.
+                oneOf:
+                  - title: float
+                    type: array
+                    items: { type: number }
+                  - title: base64
+                    type: string
+        model:
+          type: string
+          description: The model id as sent in the request.
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+              description: Tokens in the input.
+            total_tokens:
+              type: integer
+            cost:
+              type: number
+              description: Amount charged for this request, in USD. Present on balance-funded requests.
+
+    ImageGenerationRequest:
+      type: object
+      required: [model, prompt]
+      additionalProperties: false
+      properties:
+        model:
+          type: string
+          description: Image model id from GET /models.
+          example: black-forest-labs/flux.2-klein-4b
+        prompt:
+          type: string
+          maxLength: 32000
+          description: Text describing the image, at most 32000 Unicode characters.
+        n:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 1
+          description: >-
+            Request up to n images, from 1 through 10 (default 1). Providers may return fewer
+            images; image charges use the returned count. Non-integers, null, or integers
+            outside this range return 400 with error.type=invalid_request_error,
+            error.code=invalid_parameter, and error.param=n.
+        size:
+          type: string
+          description: Model-specific dimensions, for example 512x512. auto is accepted and removed before forwarding so the provider default applies.
+        quality:
+          type: string
+          description: Model-specific quality setting, validated upstream. auto is removed before forwarding.
+        background:
+          type: string
+          description: Model-specific background setting, validated upstream. auto is removed before forwarding.
+        output_format:
+          type: string
+          description: >-
+            Image encoding option, for example png. For black-forest-labs/flux.2-klein-4b,
+            the NEAR provider may not honor this option; returned bytes may be JPEG.
+            Inspect the decoded bytes before choosing a file extension.
+        output_compression:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Compression setting, if supported by the model and output format.
+        moderation:
+          type: string
+          description: Model-specific moderation setting, validated upstream.
+        response_format:
+          type: string
+          enum: [b64_json]
+          description: Omit or use b64_json. The gateway always forwards b64_json; url is rejected.
+        safety_identifier:
+          type: string
+          description: Accepted for SDK compatibility but removed before forwarding upstream.
+        provider:
+          $ref: '#/components/schemas/ChatCompletionRequest/properties/provider'
+        user:
+          type: string
+          description: Accepted for compatibility but removed before forwarding.
+        style:
+          type: string
+          description: Accepted for compatibility but removed before forwarding.
+
+    ImageGenerationResponse:
+      type: object
+      required: [created, data, usage]
+      additionalProperties: false
+      properties:
+        created:
+          type: integer
+          description: Unix timestamp in seconds, supplied upstream or filled in by the gateway.
+        data:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [b64_json]
+            additionalProperties: false
+            properties:
+              b64_json:
+                type: string
+                contentEncoding: base64
+                description: Inline image bytes encoded as base64. URLs are never returned.
+              revised_prompt:
+                type: [string, "null"]
+                description: Revised prompt, when supplied upstream.
+        size: { type: string }
+        quality: { type: string }
+        output_format: { type: string }
+        background: { type: string }
+        usage:
+          type: object
+          required: [input_tokens, output_tokens, total_tokens, input_tokens_details]
+          additionalProperties: false
+          description: >-
+            Complete token usage fields when present, with missing counts filled with 0,
+            including when the provider reports no token usage. Gateway-calculated cost is
+            added when pricing is available; zero token counts do not imply free images.
+          properties:
+            input_tokens: { type: integer }
+            output_tokens: { type: integer }
+            total_tokens: { type: integer }
+            input_tokens_details:
+              type: object
+              required: [text_tokens, image_tokens]
+              properties:
+                text_tokens: { type: integer }
+                image_tokens: { type: integer }
+            output_tokens_details: { type: object }
+            cost:
+              type: number
+              description: >-
+                Request cost in USD: returned image count times the applicable per-image price,
+                plus token charges when token usage and rates are available.
+
+    ProviderRouting:
+      type: object
+      description: >-
+        Routing constraints for this request. Fields are applied together, and the request is
+        served only by a provider that satisfies all of them. The constraints hold for the whole
+        request, including failover, so a retry cannot fall back to a provider that does not
+        satisfy them. See [Attested routing](/guides/attested-routing).
+      properties:
+        zdr:
+          type: boolean
+          default: false
+          description: >-
+            Set `true` to route only to providers that operate under zero data retention, meaning
+            they do not retain prompt or completion content after serving the request. `false`, or
+            omitting the field, applies no retention constraint. If no provider for the model
+            satisfies the constraint, the request returns `404` and no prompt is sent. Find models
+            that can satisfy it ahead of time with
+            [`GET /v1/models?zdr=true`](/api-reference/models/list-models). See
+            [Zero data retention](/guides/zero-data-retention).
+        aci_verified:
+          type: boolean
+          default: false
+          description: >-
+            Set `true` to route only to an upstream the gateway verified inside the TEE before
+            sending the prompt. If no upstream for the model is both classified as attested and
+            currently verified, the request returns `503` (`upstream_verification_failed`) and no
+            prompt is sent. Every request on `inference.phala.com` is served on an attested provider;
+            `false`, or omitting the field, cannot waive that. The `X-Upstream-Verification`
+            header is retired, and requests that send it return `400`.
+        aci_session_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+          example: [c352e3e6f871bcb370d89bec98785c9311ddb062e31b33c556bd2ece0b7d0d86]
+          description: >-
+            Restricts the request further to specific attested channels, identified by the session
+            ids from [`GET /v1/aci/sessions`](/api-reference/verification/list-sessions). Any one of the listed ids
+            may serve the request; if none matches a currently verified channel, the request
+            returns `412` (`session_not_accepted`). Ids are 64 lowercase hex characters and imply
+            `aci_verified`. Passing them with `"aci_verified": false` returns `400`, as does an
+            empty array or a malformed id. The example id is a snapshot from the public sessions
+            list; replace it with a current id for your model. `aci_verified` and
+            `aci_session_ids` are read by the gateway and removed before the request reaches a
+            provider.
+
+    ResponsesRequest:
+      type: object
+      required: [model, input]
+      properties:
+        model:
+          type: string
+          description: >-
+            Model id returned by [`GET /v1/models`](/api-reference/models/list-models), for
+            example `z-ai/glm-5.3`.
+          example: z-ai/glm-5.3
+        input:
+          description: The input prompt. A string, or an array of input items.
+          oneOf:
+            - title: Text
+              type: string
+            - title: Input items
+              type: array
+              items:
+                type: object
+                description: >-
+                  A message with `role` and `content`, or another Responses API input item such
+                  as a `function_call_output` that returns a tool result.
+                properties:
+                  role:
+                    type: string
+                    enum: [user, assistant, system, developer]
+                  content:
+                    oneOf:
+                      - type: string
+                      - type: array
+                        items: { type: object }
+        instructions:
+          type: string
+          description: A system message placed before the input.
+        max_output_tokens:
+          type: integer
+          minimum: 1
+          description: The most tokens the model may generate, reasoning included.
+        temperature:
+          type: number
+          description: Sampling temperature. See [Parameters](/api-reference/parameters).
+        top_p:
+          type: number
+          description: Nucleus sampling. See [Parameters](/api-reference/parameters).
+        stream:
+          type: boolean
+          default: false
+          description: When `true`, the response is sent as server-sent events while it is generated.
+        tools:
+          type: array
+          description: Tool definitions the model may call.
+          items:
+            type: object
+            required: [type, name]
+            properties:
+              type:
+                type: string
+                enum: [function]
+              name:
+                type: string
+                description: The function name the model uses to call it.
+              description:
+                type: string
+                description: What the function does.
+              parameters:
+                type: object
+                description: The function's arguments, as a JSON Schema object.
+        tool_choice:
+          description: >-
+            Controls which tool the model calls, if any: `none`, `auto`, `required`, or an object
+            naming one function. How strictly a model follows it depends on the model.
+          oneOf:
+            - type: string
+              enum: [none, auto, required]
+            - type: object
+        reasoning:
+          type: object
+          description: Controls thinking for models that support it.
+          properties:
+            effort:
+              type: string
+              enum: [none, minimal, low, medium, high, xhigh, max]
+              description: How much the model thinks before it answers.
+        text:
+          type: object
+          description: Output format options.
+          properties:
+            format:
+              type: object
+              description: >-
+                Set `type` to `json_schema` with `name`, `schema`, and optionally `strict` to get
+                output that follows a JSON Schema.
+              properties:
+                type:
+                  type: string
+                  enum: [json_schema]
+                name: { type: string }
+                strict: { type: boolean }
+                schema: { type: object }
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    ResponsesResponse:
+      type: object
+      description: >-
+        The response. It also repeats the settings sent in the request, such as `instructions`,
+        `tools`, and `max_output_tokens`.
+      properties:
+        id:
+          type: string
+          description: >-
+            Id of the response. It is the same value as the `x-request-id` header, and it finds
+            the receipt of a stream that committed before the upstream answered.
+        object:
+          type: string
+          enum: [response]
+        created_at:
+          type: integer
+          description: Unix timestamp of the response.
+        model:
+          type: string
+          description: The model id sent in the request.
+          example: z-ai/glm-5.3
+        status:
+          type: string
+          description: '`completed` for a finished response, `in_progress` while streaming.'
+          example: completed
+        incomplete_details:
+          type: [object, "null"]
+        error:
+          type: [object, "null"]
+        store:
+          type: boolean
+          description: Always `false`. The gateway stores no responses.
+        output:
+          type: array
+          description: >-
+            Output items by `type`. A `message` item holds the assistant content; a `reasoning`
+            item appears for reasoning models; a `function_call` item asks you to run a tool.
+            Read assistant text from `content[].text` on the `message` item.
+          items:
+            oneOf:
+              - title: message
+                type: object
+                properties:
+                  id: { type: string }
+                  type:
+                    type: string
+                    enum: [message]
+                  role:
+                    type: string
+                    enum: [assistant]
+                  status: { type: string }
+                  content:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum: [output_text]
+                        text: { type: string }
+                        annotations:
+                          type: array
+                          items: { type: object }
+              - title: reasoning
+                type: object
+                properties:
+                  id: { type: string }
+                  type:
+                    type: string
+                    enum: [reasoning]
+                  status: { type: string }
+                  summary:
+                    type: array
+                    items: { type: object }
+                  content:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum: [reasoning_text]
+                        text: { type: string }
+              - title: function_call
+                type: object
+                properties:
+                  id: { type: string }
+                  type:
+                    type: string
+                    enum: [function_call]
+                  status: { type: string }
+                  call_id:
+                    type: string
+                    description: Send it back with the tool result in a `function_call_output` item.
+                  name:
+                    type: string
+                    description: The function to call.
+                  arguments:
+                    type: string
+                    description: The arguments as a JSON string.
+        usage:
+          type: object
+          description: Token counts and the charge for this response. Counts depend on the upstream.
+          properties:
+            input_tokens: { type: integer }
+            input_tokens_details:
+              type: object
+              properties:
+                cached_tokens:
+                  type: integer
+                  description: Input tokens the provider served from its cache.
+            output_tokens:
+              type: integer
+              description: Tokens generated, reasoning included.
+            output_tokens_details:
+              type: object
+              properties:
+                reasoning_tokens:
+                  type: integer
+                  description: Part of `output_tokens` spent on reasoning.
+            total_tokens: { type: integer }
+            cost:
+              type: number
+              description: Amount charged for this response, in USD. Present on balance-funded requests.
+
+    ResponsesStreamEvent:
+      type: object
+      description: >-
+        One server-sent event of a streamed response. Each event has an `event:` line with its
+        type and a `data:` line with this object. Events arrive in this order:
+        `response.created`, `response.in_progress`, then for each output item
+        `response.output_item.added`, `response.content_part.added`, one
+        `response.output_text.delta` per piece of text, `response.output_text.done`,
+        `response.content_part.done`, and `response.output_item.done`, and last
+        `response.completed`, which carries the whole response with `usage`.
+      properties:
+        type:
+          type: string
+          description: The event type, for example `response.output_text.delta`.
+        sequence_number:
+          type: integer
+          description: Position of the event in the stream, starting at 0.
+        response:
+          $ref: '#/components/schemas/ResponsesResponse'
+          description: The response so far. On `response.created`, `response.in_progress`, and `response.completed`.
+        item_id:
+          type: string
+          description: Id of the output item the event belongs to.
+        output_index:
+          type: integer
+          description: Position of that item in `output`.
+        content_index:
+          type: integer
+        delta:
+          type: string
+          description: The next piece of text, on `response.output_text.delta`.
+
+    MessagesRequest:
+      type: object
+      required: [model, max_tokens, messages]
+      properties:
+        model:
+          type: string
+          description: >-
+            Model id returned by [`GET /v1/models`](/api-reference/models/list-models), for
+            example `z-ai/glm-5.3`.
+          example: z-ai/glm-5.3
+        max_tokens:
+          type: integer
+          minimum: 1
+          description: Maximum number of tokens to generate.
+        messages:
+          type: array
+          description: Conversation turns, oldest first.
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                description: A string, or an array of content blocks.
+                oneOf:
+                  - title: Text
+                    type: string
+                  - title: Content blocks
+                    type: array
+                    items:
+                      type: object
+                      description: >-
+                        A block with a `type`: `text` with `text`, `tool_use` to repeat a tool
+                        call the model made, or `tool_result` with `tool_use_id` and `content` to
+                        return a tool's result.
+                      properties:
+                        type:
+                          type: string
+                        text:
+                          type: string
+        system:
+          type: string
+          description: A system prompt, sent as a top-level field rather than a message.
+        temperature:
+          type: number
+          description: Sampling temperature. See [Parameters](/api-reference/parameters).
+        top_p:
+          type: number
+          description: Nucleus sampling. See [Parameters](/api-reference/parameters).
+        top_k:
+          type: integer
+          description: Limits sampling to the K most likely tokens at each step.
+        stop_sequences:
+          type: array
+          items: { type: string }
+          description: Sequences that stop generation when the model produces one of them.
+        stream:
+          type: boolean
+          default: false
+          description: Stream the response as server-sent events.
+        tools:
+          type: array
+          description: Tools the model may call.
+          items:
+            type: object
+            required: [name, input_schema]
+            properties:
+              name:
+                type: string
+                description: The tool name the model uses to call it.
+              description:
+                type: string
+                description: What the tool does.
+              input_schema:
+                type: object
+                description: The tool's input, as a JSON Schema object.
+        tool_choice:
+          type: object
+          description: >-
+            Controls which tool the model calls: `{"type": "auto"}`, `{"type": "any"}`, or
+            `{"type": "tool", "name": "..."}` for one specific tool. How strictly a model follows
+            it depends on the model.
+          properties:
+            type:
+              type: string
+              enum: [auto, any, tool]
+            name:
+              type: string
+        thinking:
+          type: object
+          description: >-
+            Turns on thinking for models that support it. The reasoning is returned as `thinking`
+            content blocks.
+          properties:
+            type:
+              type: string
+              enum: [enabled]
+            budget_tokens:
+              type: integer
+              description: A token budget for thinking.
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    MessagesResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: >-
+            Id of the message. It is the same value as the `request-id` header, and it finds the
+            receipt of a stream that committed before the upstream answered.
+        type:
+          type: string
+          enum: [message]
+        role:
+          type: string
+          enum: [assistant]
+        model:
+          type: string
+          description: The model id as sent in the request.
+          example: z-ai/glm-5.3
+        content:
+          type: array
+          description: >-
+            Content blocks. Read assistant text from `text` on blocks with `type: "text"`.
+          items:
+            oneOf:
+              - title: text
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [text]
+                  text: { type: string }
+              - title: tool_use
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [tool_use]
+                  id:
+                    type: string
+                    description: Send it back as `tool_use_id` in a `tool_result` block.
+                  name:
+                    type: string
+                    description: The tool to call.
+                  input:
+                    type: object
+                    description: The tool's input.
+              - title: thinking
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [thinking]
+                  thinking:
+                    type: string
+                    description: The model's reasoning text.
+                  signature: { type: string }
+        stop_reason:
+          type: [string, "null"]
+          description: For example `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, or `refusal`. Native provider responses can include other values.
+          example: end_turn
+        stop_sequence:
+          type: [string, "null"]
+          description: The stop sequence that ended generation, if any.
+        usage:
+          type: object
+          properties:
+            input_tokens: { type: integer }
+            output_tokens:
+              type: integer
+              description: Tokens generated, thinking included.
+            cache_read_input_tokens:
+              type: integer
+              description: Input tokens the provider served from its cache.
+            cost:
+              type: number
+              description: Amount charged for this response, in USD. Present on balance-funded requests.
+
+    MessagesStreamEvent:
+      type: object
+      description: >-
+        One server-sent event of a streamed message. Each event has an `event:` line with its
+        type and a `data:` line with this object.
+      properties:
+        type:
+          type: string
+          enum: [message_start, content_block_start, content_block_delta, content_block_stop, message_delta, message_stop]
+        index:
+          type: integer
+          description: Position of the content block the event belongs to.
+        message:
+          $ref: '#/components/schemas/MessagesResponse'
+          description: The message so far, on `message_start`.
+        content_block:
+          type: object
+          description: The new content block, on `content_block_start`.
+        delta:
+          type: object
+          description: >-
+            On `content_block_delta`, the next piece of the block, for example
+            `{"type": "text_delta", "text": "..."}`. On `message_delta`, `stop_reason` and
+            `stop_sequence`.
+        usage:
+          type: object
+          description: Token counts and `cost`, on `message_delta`.
+
+    MessagesErrorResponse:
+      type: object
+      description: Errors on this endpoint use the Anthropic error shape.
+      required: [type, error]
+      properties:
+        type:
+          type: string
+          enum: [error]
+        error:
+          type: object
+          required: [type, message]
+          properties:
+            type:
+              type: string
+              description: The machine-readable error type, for example `authentication_error`.
+            message:
+              type: string
+        request_id:
+          type: string
+          description: Gateway request id. Quote it when reporting a problem with a request.
+
+    SystemOneRequest:
+      type: object
+      required: [model, state, questions]
+      properties:
+        model:
+          type: string
+          description: >-
+            Id of a model whose `output_modalities` include `decisions`, for example
+            `jaredpalmer/kev-4b`.
+          example: jaredpalmer/kev-4b
+        state:
+          description: The content the questions are about. A message, a document, or any JSON value.
+          oneOf:
+            - { type: string }
+            - { type: object }
+            - type: array
+              items: {}
+        questions:
+          type: object
+          description: >-
+            Questions keyed by an id you choose. Each answer is returned under the same id. Every
+            question has a `type` and usually `instructions` that state the question.
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+                enum: [noul, choice, score]
+                description: >-
+                  `noul` is a yes/no question. `choice` picks one option. `score` rates on an
+                  ordered scale.
+              instructions:
+                type: string
+                description: States the question.
+              criteria:
+                description: >-
+                  For `noul`, optionally an object describing what `true` and `false` mean. For
+                  `choice`, an object mapping each option to a description, or to `null`. For
+                  `score`, an array of the levels from lowest to highest.
+                oneOf:
+                  - { type: object }
+                  - type: array
+                    items: { type: string }
+        provider:
+          $ref: '#/components/schemas/ProviderRouting'
+
+    SystemOneResponse:
+      type: object
+      properties:
+        model: { type: string, example: jaredpalmer/kev-4b }
+        answers:
+          type: object
+          description: One answer per question id, in the same type as the question.
+          additionalProperties:
+            type: object
+            properties:
+              type: { type: string, enum: [noul, choice, score] }
+              noul:
+                type: number
+                description: For `noul`, the probability that the answer is `true`.
+              choice:
+                type: string
+                description: For `choice`, the most likely option.
+              score:
+                type: number
+                description: For `score`, the probability-weighted level index.
+              probabilities:
+                type: object
+                description: Probability per option for `choice`, or per level for `score`.
+                additionalProperties: { type: number }
+              legend:
+                type: object
+                description: For `score`, maps each index to its level.
+                additionalProperties: { type: string }
+              confidence:
+                type: number
+                description: For `choice` and `score`, between 0 and 1.
+        usage:
+          type: object
+          properties:
+            input_tokens: { type: integer }
+            output_tokens: { type: integer }
+            cost:
+              type: number
+              description: The charge for this request in USD.
+
+    UsageResponse:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [quota_limited, unrestricted]
+        isValid: { type: boolean }
+        status:
+          type: string
+          description: For example active, subscription_inactive, or quota_exhausted.
+          example: active
+        planName:
+          type: string
+          description: The plan name, Subscription when the name is unavailable, or Balance for Balance keys.
+          example: Pro
+        expires_at:
+          type: string
+          format: date-time
+          description: Present when the subscription has an expiry.
+        unit:
+          type: string
+          description: Present on Balance keys.
+          example: USD
+        quota:
+          type: object
+          description: >-
+            For a subscription key, the shared weekly allowance as a percentage. For a Balance key
+            with a spending limit, that limit in USD.
+          properties:
+            limit: { type: number }
+            used: { type: number }
+            remaining: { type: number }
+            unit: { type: string, example: "%" }
+        rate_limits:
+          type: array
+          description: For a subscription key, one 7d window with the same amounts as quota.
+          items:
+            type: object
+            properties:
+              window: { type: string, example: 7d }
+              limit: { type: number }
+              used: { type: number }
+              remaining: { type: number }
+              reset_at: { type: string, format: date-time }
+        remaining:
+          type: number
+          description: >-
+            For a Balance key, the remaining budget in USD, floored at zero. Omitted when neither
+            the key nor the organization has a spending limit.
+        balance:
+          type: number
+          description: >-
+            For a Balance key without its own spending limit, the organization's remaining budget
+            when it has one.
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, type]
+          properties:
+            message: { type: string }
+            type: { type: string }
+            code: { type: [string, integer, "null"] }
+            param: { type: [string, "null"] }
+
+    AudioTranscriptionRequest:
+      type: object
+      required: [model, file]
+      additionalProperties: false
+      properties:
+        model:
+          type: string
+          minLength: 1
+          description: >-
+            Nonblank transcription model id from GET /models, for example
+            openai/whisper-large-v3; see the models catalog for available ids.
+            Transcription models have output_modalities ["transcription"] in the catalog.
+          example: openai/whisper-large-v3
+        file:
+          type: string
+          format: binary
+          description: >-
+            Exactly one nonempty file up to 25 MiB (26214400 bytes). Filename must have
+            extension flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm; no audio decoding
+            or MIME sniffing occurs. Node SDK users must name buffers, for example
+            toFile(buf, 'audio.wav'); toFile(buf) has no extension and returns 400.
+            qwen/qwen3-asr-1.7b and qwen/qwen3-asr-0.6b accept up to 600 seconds of audio
+            and return 400 invalid_request_error for longer files.
+        language:
+          type: string
+          pattern: '^[a-z]{2,3}$'
+          description: >-
+            Language code of 2-3 lowercase ASCII letters, for example `en`. The Qwen3-ASR models
+            detect the language themselves and may ignore this hint.
+        prompt:
+          type: string
+          maxLength: 4096
+          description: Optional transcription context, up to 4096 Unicode characters.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Sampling temperature from 0 through 1.
+        response_format:
+          type: string
+          enum: [json, verbose_json]
+          default: json
+          description: >-
+            json is supported by every model. verbose_json is supported only by
+            openai/whisper-large-v3; mistralai/voxtral-small-24b-2507,
+            qwen/qwen3-asr-1.7b and qwen/qwen3-asr-0.6b return
+            400 invalid_request_error for verbose_json. Other formats are not supported.
+        'timestamp_granularities[]':
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [word, segment]
+          description: >-
+            Repeat this form field for word and/or segment, once each. Requires
+            openai/whisper-large-v3 with verbose_json. Word-level timestamps are not
+            returned; segments may be absent.
+            The spelling timestamp_granularities is also accepted; mixing spellings is rejected.
+        timestamp_granularities:
+          $ref: '#/components/schemas/AudioTranscriptionRequest/properties/timestamp_granularities[]'
+          description: >-
+            Alternative spelling; do not mix with timestamp_granularities[]. Requires
+            openai/whisper-large-v3 with verbose_json. Word-level timestamps are not
+            returned; segments may be absent.
+        stream:
+          type: boolean
+          enum: [false]
+          description: Omit or send literal false; removed upstream. Other values return 400.
+        user:
+          type: string
+          description: Accepted for SDK compatibility but removed before forwarding.
+
+    AudioTranscriptionResponse:
+      type: object
+      required: [text, usage]
+      additionalProperties: false
+      properties:
+        text: { type: string }
+        languages:
+          type: array
+          items:
+            type: object
+            required: [code]
+            additionalProperties: false
+            properties:
+              code: { type: string }
+        language:
+          type: string
+          description: Always present for verbose_json; upstream language, requested language, or an empty string.
+        duration:
+          type: number
+          minimum: 0
+          description: Always present for verbose_json; validated raw provider duration in seconds. usage.seconds is billable.
+        segments:
+          type: array
+          description: Optional segments from Whisper verbose_json responses; may be absent.
+          items: { type: object }
+        words:
+          type: array
+          description: Word-level timestamps are not returned.
+          items: { type: object }
+        task:
+          type: string
+          description: Optional, verbose_json only.
+        usage:
+          type: object
+          required: [type, seconds]
+          additionalProperties: false
+          properties:
+            type:
+              type: string
+              enum: [duration]
+            seconds:
+              type: integer
+              minimum: 1
+              maximum: 4294967295
+              description: Positive provider duration rounded up once; 2.965 becomes 3. Always the billable integer.
+            cost:
+              type: number
+              description: >-
+                Gateway-calculated request cost in USD, present when the deployment has audio
+                pricing. Audio pricing is USD per second of input audio, billed per started
+                second (usage.seconds is rounded up). Cost is billable seconds times the
+                applicable per-second rate.
+                Provider-reported cost is not echoed.
+
+    AciAttestationReport:
+      type: object
+      properties:
+        api_version:
+          type: string
+          description: ACI version token, for example `aci/1`.
+          example: aci/1
+        workload_keyset_digest:
+          type: string
+          description: '`sha256:…` digest over the published keyset.'
+          example: "sha256:3eff0836..."
+        attestation:
+          $ref: '#/components/schemas/Attestation'
+        service_capabilities:
+          type: object
+          description: Runtime facts about the service.
+          properties:
+            supported_e2ee_versions:
+              type: array
+              items: { type: string }
+              example: ["2"]
+            supported_multipart_constraint_endpoints:
+              type: array
+              description: Multipart endpoints that accept routing constraints in the `X-ACI-Provider` header.
+              items: { type: string }
+              example: ["/v1/audio/transcriptions"]
+            serving:
+              type: string
+              description: The serving mode.
+              example: aggregator
+            tee_only:
+              type: boolean
+              description: Whether the requested endpoint accepts TEE serving only.
+
+    AttestationReport:
+      description: >-
+        Legacy compatibility report. Its quote binds the legacy signer and nonce; the top-level
+        signer keys are separate from the canonical receipt keys.
+      allOf:
+        - $ref: '#/components/schemas/AciAttestationReport'
+        - type: object
+          properties:
+            signing_address:
+              type: string
+              description: The ECDSA Ethereum address or Ed25519 public key of the legacy signer.
+              example: "0x79a5061efe5a46b0d1f33b11cf1c5adbedae6b79"
+            signing_algo:
+              type: string
+              example: ecdsa
+            signing_public_key:
+              type: string
+            intel_quote:
+              type: string
+            nvidia_payload:
+              description: >-
+                With `model`, the provider's GPU evidence when the provider exposes evidence
+                bound to the report nonce, and an empty `evidence_list` otherwise.
+            all_attestations:
+              type: array
+              description: Single-entry compatibility array containing the legacy report fields.
+              items: { type: object }
+
+    Attestation:
+      type: object
+      description: The attestation evidence and keyset.
+      properties:
+        tee_type:
+          type: string
+          description: TEE technology, for example `tdx`.
+          example: tdx
+        report_data:
+          type: string
+          description: >-
+            Value bound into the quote. Canonical reports commit to your `nonce` and the keyset.
+            Legacy reports bind the legacy signer and nonce instead.
+        source_provenance:
+          type: object
+          description: Workload-declared labels. Do not treat them as the trust anchor.
+          properties:
+            repo_url: { type: string }
+            repo_commit: { type: string }
+            image_digest: { type: [string, "null"] }
+            image_provenance:
+              type: [object, "null"]
+              description: Launcher build provenance, with `launcher_source` and `source_sha256`, when present.
+            build_output_sha256:
+              type: string
+              description: Extension field with the SHA-256 of the build output, when present.
+        workload_keyset:
+          type: object
+          description: The published keys. Verify and cache the complete keyset.
+          properties:
+            subject: { type: [string, "null"] }
+            not_after:
+              type: integer
+              description: >-
+                Expiry, in Unix seconds. It is part of the JCS-encoded keyset, so changing it
+                changes `workload_keyset_digest` even when the public keys stay the same.
+            receipt_signing_keys:
+              type: array
+              description: Keys that sign receipts, each with `key_id`, `algo`, and `public_key`.
+              items: { type: object }
+            e2ee_public_keys:
+              type: array
+              description: Keys for end-to-end encryption, each with `key_id`, `algo`, and `public_key`.
+              items: { type: object }
+            tls_public_keys:
+              type: array
+              description: TLS keys, each with `spki_sha256` and `domain`.
+              items: { type: object }
+        evidence:
+          type: object
+          properties:
+            quote:
+              type: string
+              description: The hardware quote. Verify it against Intel DCAP collateral.
+            quote_report_data: { type: string }
+            event_log:
+              type: string
+              description: Replay it to RTMR3 to recover the measured compose hash.
+            vm_config: { type: string }
+            app_compose:
+              type: string
+              description: Booted compose whose SHA-256 must match the measured `compose-hash` in RTMR3.
+            downstream_tls_binding:
+              type: object
+              description: Identifies the keyset TLS entry to pin for this deployment's hostname.
+              properties:
+                domain: { type: string }
+                spki_sha256: { type: string }
+            key_custody: { type: object }
+
+    SignedReceipt:
+      type: object
+      properties:
+        api_version:
+          type: string
+          description: ACI version token, for example `aci/1`.
+          example: aci/1
+        signing_algo:
+          type: string
+          description: Signature algorithm, for example `ecdsa`.
+          example: ecdsa
+        signing_address:
+          type: string
+          description: ECDSA Ethereum address or Ed25519 public key that signed `text`.
+        text:
+          type: string
+          description: '`"<request body hash>:<response hash>"`, the signed message.'
+        signature:
+          type: string
+          description: >-
+            Signature over `text`. ECDSA uses Ethereum personal-message signing; Ed25519 signs the
+            UTF-8 `text` bytes directly.
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+
+    Receipt:
+      type: object
+      properties:
+        api_version:
+          type: string
+          description: ACI version token, for example `aci/1`.
+        receipt_id:
+          type: string
+          description: The receipt id (`rcpt-…`).
+          example: rcpt-e0eefe63b3673e2a5984951f
+        chat_id:
+          type: [string, "null"]
+          description: The response/chat id, when the upstream returns one.
+        workload_keyset_digest:
+          type: string
+          description: Must match the attestation report.
+        model:
+          type: [string, "null"]
+          description: Model requested by the client.
+        endpoint:
+          type: string
+          description: The route served, for example `/v1/chat/completions`.
+          example: /v1/chat/completions
+        method:
+          type: string
+          description: HTTP method.
+          example: POST
+        served_at:
+          type: integer
+          description: Unix seconds.
+        event_log:
+          type: array
+          description: >-
+            Ordered transparency events. `request.received`, `middleware.forwarded`,
+            `request.forwarded`, `response.received`, and `response.returned` carry `body_hash`.
+            `route.selected` carries `target_route_id`. `upstream.verified` carries `model_id`,
+            `result`, `required`, and `session_id` when verified, or `reason` and optionally
+            `upstream_name` when failed. `usage.reported`, on speech synthesis, carries `usage`
+            with `type: "characters"` and `characters`.
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                description: The event type.
+                example: upstream.verified
+              body_hash: { type: string }
+              target_route_id: { type: string }
+              model_id: { type: string }
+              result:
+                type: string
+                description: '`verified` or `failed`. A signature-valid receipt can still record `failed`.'
+                example: verified
+              required: { type: boolean }
+              session_id:
+                type: [string, "null"]
+                description: The attested session that served the request. Absent when verification failed.
+              reason: { type: string }
+              upstream_name: { type: string }
+              usage: { type: object }
+        key_id:
+          type: string
+          description: Selects a receipt-signing key from the attested keyset.
+        signature:
+          type: string
+          description: Signature over the receipt, by a key in the attested keyset.
+
+    AciSession:
+      type: object
+      properties:
+        api_version:
+          type: string
+          description: ACI version token.
+          example: aci/1
+        upstream_name:
+          type: string
+          description: The service-chosen upstream label for this channel.
+        endpoint:
+          type: [string, "null"]
+          description: The verified upstream origin, or `null` when the channel has no single origin.
+        verifier_id:
+          type: string
+          description: The verifier that produced this result.
+        established_at:
+          type: integer
+          description: When the session was established (Unix seconds).
+        expires_at:
+          type: integer
+          description: >-
+            End of validity for new forwarding decisions (Unix seconds), not a retention deadline.
+            A session stays retrievable while any retained receipt cites it.
+        identity:
+          type: object
+          description: >-
+            Verified upstream identity keys (for example a signing address), when the verifier
+            established one.
+        channel_binding:
+          type: array
+          description: >-
+            The enforceable bindings, by `type`. `tls_spki_sha256` pins the upstream TLS public
+            key. `e2ee_public_key_sha256` binds provider-facing encryption to a verified key.
+            `proxy_image_sha256` binds Privatemode forwarding to the co-deployed proxy's measured
+            image (`proxy_image_digest`) and startup-checked shared credential digest
+            (`credential_sha256`); plaintext is sent only to its configured internal origin.
+          items: { type: object }
+        claims:
+          type: object
+          description: >-
+            Typed claims: `tee_attested`, `no_unattested_accelerators`, `tcb_up_to_date`,
+            `os_known_good`, `serving_software_known_good`, `model_weights_provenance`, plus
+            provider-specific entries in `extra`. Each claim carries a `status` (`asserted`,
+            `refuted`, or `unknown`). Claims that are not `unknown` also carry a `source`
+            (`hardware_proven`, `verifier_derived`, `provider_asserted`, or `operator_asserted`)
+            and a `reason`.
+        evidence:
+          type: object
+          description: Byte-preserving evidence the verifier checked.
+          properties:
+            digest:
+              type: string
+              description: SHA-256 of the exact evidence bytes.
+            data:
+              type: string
+              description: The evidence as a data URI. Omitted in list entries.
+
+    AciSessionList:
+      type: object
+      properties:
+        api_version: { type: string, example: aci/1 }
+        sessions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/AciSession'
+              - type: object
+                properties:
+                  session_id:
+                    type: string
+                    pattern: '^[0-9a-f]{64}$'
+                    description: The id to pin or to fetch the full record with.

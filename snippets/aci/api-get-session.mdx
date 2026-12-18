@@ -1,0 +1,14 @@
+Returns an <a href={site.paths.upstreams + "#attested-sessions"}>attested session</a>: the immutable, content-addressed
+record of the verified TEE channel a confidential request was bound to. A <a href={site.paths.apiReceipts}>receipt</a>'s
+`upstream.verified.session_id` references it, so you can trace any confidential response back to the
+exact verified security context, with its typed claims and channel binding.
+
+The typed claims in the response are explained in <a href={site.paths.upstreams + "#claims"}>Claims</a>.
+To see which sessions are current before sending a prompt, use
+<a href={site.paths.apiSessionsList}>List sessions</a>.
+
+## Why content-addressed
+
+The full session document does not contain its own id. `session_id` is the bare SHA-256 of the full session document in canonical JCS form. Any change
+produces a new id, and sessions are never updated in place. Recompute the id after fetching the full
+record to confirm it is exactly the document cited by the receipt.
