@@ -154,10 +154,16 @@ environment:
 
 This mode supports only a single CVM instance and does not support wildcard certificates.
 
-`tls-alpn-01` uses a different `TXT` routing value than `dns-01`:
+`tls-alpn-01` does not write DNS records automatically (its purpose is to avoid passing DNS API tokens into the CVM). Instead, `DNS_SETUP_MODE` controls how the operator publishes the records:
 
-- `dns-01` writes `<app_id>:<port>` in `_dstack-app-address.<your domain>`.
-- `tls-alpn-01` writes `<instance_id>:<port>` in `_dstack-app-address.<your domain>` so ACME validation reaches the specific instance running `lego`.
+- `wait`: prints the required records, then waits for the operator to publish and verify them.
+- `print`: prints the required records and continues without waiting for DNS verification.
+- `webhook`: notifies your webhook endpoint with the required records, then waits for verification.
+
+The `TXT` value also differs from `dns-01`:
+
+- `dns-01` uses `<app_id>:<port>` in `_dstack-app-address.<your domain>`.
+- `tls-alpn-01` requires the DNS operator to publish `<instance_id>:<port>` in `_dstack-app-address.<your domain>` so ACME validation reaches the specific instance running `lego`. If you replace the CVM instance, `instance_id` can change and the operator must update the `TXT` record.
 
 Phala Cloud's Dashboard DNS check expects `<app_id>:<port>` when a `TXT` record is required. An instance-bound `tls-alpn-01` `TXT` record can route traffic properly while still failing the Dashboard's self-serve DNS check.
 

@@ -21,7 +21,7 @@ Skip `dstack-ingress` when your app already terminates TLS with its own certific
 
 ## Set up from the dashboard
 
-After adding your domain on the **Domains** page, select the red **HTTPS not set up** pill to open the **Set up HTTPS** form. You can also run `phala domains setup` from the Phala CLI.
+After adding your domain on the **Domains** page, select the red **HTTPS not set up** pill to open the **Set up HTTPS** form. You can also run `phala domains setup` from the Phala CLI. Use the default port `443` with one-click setup; for non-443 ports, configure `dstack-ingress` manually in Compose so `PORT` and your DNS routing port match.
 
 <Frame caption="The Set up HTTPS form">
   <img src="/images/custom-domain-setup-https.png" alt="Set up HTTPS form with a DNS provider list, a Create Cloudflare API token button, an API token field, an optional certificate email field and a Preview merge button" />

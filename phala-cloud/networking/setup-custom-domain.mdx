@@ -15,7 +15,7 @@ Open the dashboard, select your app, then select **Domains**. You can also add a
   <img src="/images/custom-domain-overview.jpg" alt="Domains page listing a platform address for port 80 and app.example.com with green DNS configured, HTTPS set up and Routing active pills, plus the Add domain field and the Guest agent row" />
 </Frame>
 
-1. Enter your domain, such as `api.example.com`. The port defaults to `443`. Change it only if your CVM listens for TLS on a different port.
+1. Enter your domain, such as `api.example.com`. The port defaults to `443`. Keep port `443` if you plan to use the dashboard's one-click **Set up HTTPS**; change it only if you manage TLS yourself or configure `dstack-ingress` manually in Compose.
 2. Select **Add domain**.
 
 The new row shows three status pills.
@@ -85,7 +85,7 @@ Listen for TLS on the bound port inside your app, Caddy, or Nginx using your own
 
 ### Use dstack-ingress for TEE-held keys
 
-Add `dstack-ingress` when you want your CVM to generate and store TLS private keys, renew Let's Encrypt certificates automatically, and publish attestation evidence at `/evidences/`. On the **Domains** page, select **HTTPS not set up** to use the one-click **Set up HTTPS** form. Read [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) or [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose) to configure it manually.
+Add `dstack-ingress` when you want your CVM to generate and store TLS private keys, renew Let's Encrypt certificates automatically, and publish attestation evidence at `/evidences/`. On the **Domains** page, select **HTTPS not set up** to use the one-click **Set up HTTPS** form on the default port `443`. If you bound a non-443 port, configure `dstack-ingress` manually in Compose and verify that both the container `PORT` variable and the DNS routing `TXT` port match. Read [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) or [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose) to configure it manually.
 
 ## Check that it works
 

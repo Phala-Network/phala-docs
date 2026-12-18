@@ -57,7 +57,7 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 
 | Variable | Since | Default | Purpose |
 | --- | --- | --- | --- |
-| `DNS_PROVIDER` | `1.0` | Auto-detected (except Route 53) | `cloudflare`, `linode`, `namecheap`, or `route53` (`route53` added in `1.3`) |
+| `DNS_PROVIDER` | `1.0` | Auto-detected | `cloudflare`, `linode`, `namecheap`, or `route53` (`route53` added in `1.3`; set `DNS_PROVIDER=route53` explicitly when using built-in AssumeRole) |
 | `SET_CAA` | `1.0` | `false` (`true` with `DELEGATION_ZONE`) | Write account-bound CAA records in `dns-01` mode (strict `true`/`false`, Namecheap CAA, Route 53 account-bound CAA, and wildcard `issue`+`issuewild` since `2.7`) |
 | `TXT_PREFIX` | `1.0` | `_dstack-app-address` | Gateway routing TXT label prefix |
 | `DELEGATION_ZONE` | `2.3` | Empty | Enable full DNS challenge delegation for `dns-01` (replaces ignored `ACME_CHALLENGE_ALIAS`) |
@@ -102,7 +102,7 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 
 ## DNS provider credentials
 
-When `DNS_PROVIDER` is omitted, auto-detection checks Cloudflare, Linode, and Namecheap credentials in the order listed below. Route 53 AssumeRole credentials are **not** auto-detected and require setting `DNS_PROVIDER=route53` explicitly.
+When `DNS_PROVIDER` is omitted, auto-detection checks credentials in the order listed below. Route 53 can be detected from `AWS_ACCESS_KEY_ID`, but the built-in AssumeRole configuration requires explicitly setting `DNS_PROVIDER=route53`.
 
 | Provider | Since | Variables | Required permissions |
 | --- | --- | --- | --- |

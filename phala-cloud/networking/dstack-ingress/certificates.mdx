@@ -22,11 +22,13 @@ Existing certificates with an original validity period longer than 10 days are r
 
 ## Does shortlived work with multiple replicas?
 
-Usually no, unless all replicas share the same storage for `/etc/letsencrypt`. Docker named volumes with the same name (`cert-data`) on separate CVMs do **not** share storage across CVMs. Declaring `cert-data` in Compose does not automatically share an ACME account across instances.
+Usually no. Running multiple independent `dstack-ingress` replicas for the same hostname creates two separate problems: rate limits and CAA conflicts.
 
-Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1 times per week), which stays within the limit. Multiple independent replicas without shared state renew separately and can hit or exceed the 5-per-7-day rate limit depending on issuance timing, redeploys, and renewal windows. While Let's Encrypt exempts ARI-qualifying renewals, Certbot (`dns-01`) does not yet send ARI `replaces`.
+Docker named volumes with the same name (`cert-data`) on separate CVMs do **not** share storage across CVMs. Even with shared storage, coordinating multiple certificate-management processes against the same `/etc/letsencrypt` directory is a separate operational problem and is not handled automatically.
 
-For multi-replica apps without shared storage, set `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (currently 90 days).
+Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1 times per week), which stays within the limit. Multiple independent replicas renew separately and can hit or exceed the 5-per-7-day rate limit depending on issuance timing, redeploys, and renewal windows. While Let's Encrypt exempts ARI-qualifying renewals, Certbot (`dns-01`) does not yet send ARI `replaces`.
+
+Switching to `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (currently 90 days) reduces issuance frequency, but it does **not** resolve conflicts between independent ACME accounts. If multiple instances manage the same hostname with `SET_CAA=true`, each instance writes its own `accounturi` and cleans up other values on the same tag, so replicas can overwrite each other's CAA records and block renewals. Coordinate certificate issuance and CAA management across replicas, or disable automatic CAA writes (`SET_CAA=false`) when replicas do not share a single ACME account.
 
 ## How does dstack-ingress configure TLS and PQC?
 

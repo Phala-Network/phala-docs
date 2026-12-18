@@ -16,7 +16,9 @@ The verification method depends on what the application deployer chose:
 | **Gateway Domains** (`*.phala.network`) | Your app uses Phala's gateway domain | Phala Cloud |
 | **Custom Domain** | Your app uses a custom domain with `dstack-ingress` | Developer |
 
-Both provide cryptographic proof of TEE control over TLS certificates. The difference is who operates the certificate infrastructure.
+Both bind certificate artifacts to TEE attestation evidence. The difference is who operates the certificate infrastructure.
+
+Both gateway and `dstack-ingress` endpoints serve pre-generated static attestation evidence rather than a live challenge-response for each TLS connection. They cannot by themselves be treated as interactive real-time remote attestation.
 
 ## Report Data Binding Reference
 
@@ -30,96 +32,127 @@ Each attestation target binds a different payload into `report_data`:
 
 ## Gateway Domains
 
-Gateway domains expose attestation endpoints that prove TEE control over TLS certificate private keys.
+Gateway domains expose attestation endpoints that bind the gateway's TLS public keys and ACME account URI to measured TEE execution environments.
 
 ### What You'll Verify
 
-The gateway TEE publishes cryptographic evidence at `https://GATEWAY-DOMAIN/.dstack/` endpoints that proves:
+These checks establish that the served TLS public key and the published ACME account URI are bound to verified gateway measurements. Review the current CAA policy and Certificate Transparency history separately to detect unexpected certificate issuance.
 
-1. The TLS certificate private keys are generated and controlled by the gateway TEE
-2. TEE hardware backs all certificate operations
-3. Only the TEE-controlled Let's Encrypt account can issue certificates for gateway domains
-4. All historical certificates are accounted for via TEE remote attestation
+Gateway attestation evidence is generated on a best-effort basis and is static (not freshly challenged per TLS connection). Measurements prove which software ran on verified hardware, not which legal entity operates the machine or that a private key was never copied historically.
 
 ### 3-Step Verification
 
-**Example**: We'll use `<your-app-id>.<gateway-domain>` (for example, `abc123.dstack-prod5.phala.network`) — replace with your gateway domain.
+Use two separate hostnames:
+- `GATEWAY_HOST="gateway.${GATEWAY_BASE}"` serves the gateway's own `/.dstack/` attestation endpoints (requests to `<app-id>.${GATEWAY_BASE}` are forwarded to the user application instead).
+- `APP_HOST="<your-app-id>.${GATEWAY_BASE}"` is the live application hostname whose served TLS certificate you inspect.
 
 #### Step 1: Get Gateway Evidence
 
-The gateway publishes evidence through three endpoints:
+Fetch the gateway's ACME and application evidence from `gateway.${GATEWAY_BASE}`:
 
 ```bash
-# Get ACME certificate information
-curl -s "https://<your-app-id>.<gateway-domain>/.dstack/acme-info" | jq > acme-info.json
+GATEWAY_BASE=dstack-pha1-prod5.phala.network
+GATEWAY_HOST="gateway.${GATEWAY_BASE}"
+APP_HOST="<your-app-id>.${GATEWAY_BASE}"
+
+# Get ACME certificate information from the gateway itself
+curl -fsS "https://${GATEWAY_HOST}/.dstack/acme-info" -o acme-info.json
 
 # Get gateway application information
-curl -s "https://<your-app-id>.<gateway-domain>/.dstack/app-info" | jq > app-info.json
+curl -fsS "https://${GATEWAY_HOST}/.dstack/app-info" -o app-info.json
 ```
 
-**Expected output from `acme-info.json`**:
+**Expected structure of `acme-info.json`**:
 ```json
 {
   "account_uri": "https://acme-v02.api.letsencrypt.org/acme/acct/2584877296",
   "quoted_hist_keys": [
     {
       "public_key": "<hex-der-public-key>",
-      "quote": "<hex-tdx-quote>"
+      "quote": "{\"quote\":\"<hex>\",\"event_log\":\"<json>\",\"vm_config\":\"<json>\"}",
+      "attestation": "{\"attestation\":\"<hex>\"}"
     }
   ],
-  "account_quote": "<hex-tdx-quote>",
-  "account_attestation": "<attestation-string>"
+  "account_quote": "{\"quote\":\"<hex>\",\"event_log\":\"<json>\",\"vm_config\":\"<json>\"}",
+  "account_attestation": "{\"attestation\":\"<hex>\"}"
 }
 ```
 
-**What this means**: The gateway provides its Let's Encrypt account URI, hex-encoded DER certificate public keys (`quoted_hist_keys`), and TDX quotes (or `account_attestation` on dstack 0.6+) proving the TEE generated these keys and controls the ACME account.
+`quote`, `attestation`, `account_quote`, and `account_attestation` are JSON-serialized strings rather than raw hex. On Intel TDX gateways, `quote` (and `account_quote`) is populated; on AMD SEV-SNP gateways, `quote` can be empty while `attestation` (and `account_attestation`) holds the platform attestation payload.
 
-#### Step 2: Verify Served Public Key and Validate Quotes
+#### Step 2: Match Served Public Key and Validate Evidence
 
-Extract the served TLS certificate's public key as lowercase hex DER from the live connection, match it against `.quoted_hist_keys[].public_key`, and extract that entry's `.quote`:
+1. Extract the served TLS certificate's public key as lowercase hex DER from `APP_HOST` (or `GATEWAY_HOST`).
+2. Match the full `quoted_hist_keys[]` entry by hex `public_key`.
+3. Branch on whether the entry provides `quote` or `attestation`, parse its JSON string, and submit the payload to a verifier supporting that hardware platform.
 
 ```bash
 # 1. Extract the served TLS public key as lowercase hex DER
 SERVED_PUBKEY_HEX=$(echo | openssl s_client \
-  -connect <your-app-id>.<gateway-domain>:443 \
-  -servername <your-app-id>.<gateway-domain> 2>/dev/null | \
+  -connect "${APP_HOST}:443" \
+  -servername "${APP_HOST}" 2>/dev/null | \
   openssl x509 -pubkey -noout | \
   openssl pkey -pubin -outform DER | \
   xxd -p -c 0)
 
-# 2. Match against .quoted_hist_keys[].public_key (hex, case-insensitive) and extract its .quote
-KEY_QUOTE=$(jq -er --arg pk "${SERVED_PUBKEY_HEX}" \
-  '.quoted_hist_keys[] | select((.public_key | ascii_downcase) == ($pk | ascii_downcase)) | .quote' \
-  acme-info.json)
+# 2. Match the full quoted_hist_keys[] entry (hex, case-insensitive)
+KEY_ENTRY=$(jq -ce --arg pk "${SERVED_PUBKEY_HEX}" '
+  first(
+    .quoted_hist_keys[]
+    | select((.public_key | ascii_downcase) == ($pk | ascii_downcase))
+  )
+' acme-info.json)
+
+# 3. Extract the verifier input for the matched public key (TDX quote or platform attestation)
+printf '%s\n' "${KEY_ENTRY}" | jq -e '
+  if (.quote // "") != "" then
+    .quote | fromjson | {quote, event_log, vm_config}
+  elif (.attestation // "") != "" then
+    .attestation | fromjson | {attestation}
+  else
+    error("No attestation evidence for the matched public key")
+  end
+' > key-evidence.json
+
+# 4. Extract the verifier input for the gateway ACME account
+jq -e '
+  if (.account_quote // "") != "" then
+    .account_quote | fromjson | {quote, event_log, vm_config}
+  elif (.account_attestation // "") != "" then
+    .account_attestation | fromjson | {attestation}
+  else
+    error("No attestation evidence for the gateway ACME account")
+  end
+' acme-info.json > account-evidence.json
 ```
 
-If `KEY_QUOTE` is empty or `jq` exits non-zero, the served public key is not in `quoted_hist_keys`.
+If step 2 exits non-zero, the served public key was not found in `quoted_hist_keys`. An empty `.quote` alone is expected on AMD SEV-SNP gateways when `.attestation` is populated.
 
-Next, cryptographically validate every quote before interpreting its `report_data`:
+Next, cryptographically validate both `key-evidence.json` and `account-evidence.json` before trusting `report_data`:
 
-1. Submit `account_quote` (or `account_attestation` on dstack 0.6+) and the matching `quoted_hist_keys[].quote` to a trusted DCAP verifier or `dstack-verifier`.
-2. Validate Intel collateral, TCB status, debug policy, and the expected gateway application measurements.
+1. Submit each payload to a trusted verifier supporting the corresponding hardware platform (Intel DCAP / `dstack-verifier` for TDX or SEV-SNP).
+2. Validate vendor collateral, TCB status, debug policy, and the expected gateway application measurements.
 3. Verify the verifier-authenticated `report_data` equals:
-   - `SHA512("zt-cert:" + public_key_der)` for the gateway TLS public key, and
-   - `SHA512("acme-account:" + account_uri_bytes)` for the gateway ACME account.
+   - `SHA512("zt-cert:" + public_key_der)` for `key-evidence.json`, and
+   - `SHA512("acme-account:" + account_uri_bytes)` for `account-evidence.json`.
 
 A hash found in raw quote text is only a byte-presence check. Follow the [Attestation Verification tutorial](/phala-cloud/attestation/verification-guide) for cryptographic quote validation.
 
 #### Step 3: Check Domain Protection and Certificate History
 
-Review the gateway's issuance policy and certificate history:
+Review the gateway's current CAA policy and Certificate Transparency history:
 
 ```bash
-# Check ALL certificates ever issued for the gateway domain
-curl -s "https://crt.sh/?q=%.<gateway-domain>&output=json" | \
-  jq -r '.[] | "\(.not_before) to \(.not_after): \(.issuer_name)"' | head -10
+# Inspect Certificate Transparency history (review all still-valid entries for a full audit)
+curl -s "https://crt.sh/?q=%.${GATEWAY_BASE}&output=json" | \
+  jq -r '.[] | "\(.not_before) to \(.not_after): \(.issuer_name)"'
 
-# Get the TEE's ACME account
+# Get the gateway's ACME account URI
 jq -r '.account_uri' acme-info.json
 # Output: https://acme-v02.api.letsencrypt.org/acme/acct/2584877296
 
-# Check DNS CAA records for the gateway domain
-dig +short CAA <gateway-domain>
+# Check DNS CAA records for the gateway base domain
+dig +short CAA "${GATEWAY_BASE}"
 ```
 
 **Example output**:
@@ -135,45 +168,42 @@ https://acme-v02.api.letsencrypt.org/acme/acct/2584877296
 0 issue "letsencrypt.org;validationmethods=dns-01;accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/2584877296"
 ```
 
-Verify the following:
+Review the following:
 
-- All certificates are from Let's Encrypt (no other CAs)
-- The CAA record matches the `account_uri` from the TEE
-- Historical keys in `quoted_hist_keys` correspond to certificates in CT logs
+- Check all still-valid CT log entries for unexpected CAs or issuance outside expected renewals
+- Check that the effective CAA policy (including parent-domain inheritance and `issuewild`) matches the attested `account_uri`
+- Remember that CAA reflects the current DNS policy (DNS administrators can alter records) and gateway historical key evidence is best-effort
 
 ### Gateway Evidence Endpoints Reference
 
-| Endpoint | Contains | Proves |
-|----------|----------|--------|
+| Endpoint | Contains | Purpose |
+|----------|----------|---------|
 | `/.dstack/index` | List of available endpoints | Gateway discovery |
-| `/.dstack/app-info` | App ID, instance ID, device ID, TCB info | TEE application identity |
-| `/.dstack/acme-info` | ACME account, certificate keys, TDX quotes | Certificate control and history |
+| `/.dstack/app-info` | App ID, instance ID, device ID, TCB info | Gateway application identity |
+| `/.dstack/acme-info` | ACME account URI, quoted public keys, JSON-serialized quote/attestation evidence | TLS public key and ACME account attestation |
 
 The `acme-info` response structure:
 
 | Field | Type | Purpose |
 |-------|------|---------|
 | `account_uri` | String | Let's Encrypt account URI |
-| `quoted_hist_keys` | Array | Objects containing hex-encoded DER `public_key` and `quote` proving TEE generated each key |
-| `account_quote` | String | TDX quote proving TEE controls the ACME account |
-| `account_attestation` | String | Attestation proving TEE controls the ACME account (dstack 0.6+) |
+| `quoted_hist_keys` | Array | Objects with hex-encoded DER `public_key` plus JSON-serialized `quote` and/or `attestation` strings |
+| `account_quote` | String | JSON-serialized TDX quote object binding `account_uri` (may be empty on non-TDX gateways) |
+| `account_attestation` | String | JSON-serialized platform attestation object binding `account_uri` (dstack 0.6+, including AMD SEV-SNP) |
 
 ### Troubleshooting
 
-**"Connection refused to `/.dstack/` endpoints"**: Verify you are connecting to a valid gateway domain (`<your-app-id>.<gateway-domain>` or `gateway.<gateway-name>.phala.network`) over HTTPS on port `443`.
+**"Connection refused or 404 on `/.dstack/` endpoints"**: Query `https://gateway.<gateway-base-domain>/.dstack/acme-info` over HTTPS on port `443`. Requests to `<your-app-id>.<gateway-base-domain>` forward to your application rather than the gateway's own handler.
 
-**"Certificate doesn't match quoted keys"**: The gateway may have recently renewed certificates. Re-fetch the evidence with a fresh `acme-info` request.
+**"Certificate doesn't match quoted keys"**: The gateway may have recently renewed certificates. Re-fetch `acme-info.json` from `gateway.<gateway-base-domain>`.
 
-**"Multiple ACME accounts in history"**: Gateway upgrades or migrations may result in new ACME accounts. Check that the CAA record matches the current account_uri, and verify old certificates have expired.
+**"Multiple ACME accounts in history"**: Gateway upgrades or migrations may result in new ACME accounts. Check that the current CAA record matches the current `account_uri`, and verify old certificates have expired.
 
 ### What You've Verified
 
-When all checks pass, you've cryptographically proven:
-- **Zero-trust TLS**: The gateway TEE controls certificate private keys, verifiable via TDX attestation
-- **Phala-operated infrastructure**: Phala Network operates the gateway TEE and maintains CAA records
-- **Certificate transparency**: All certificates are publicly auditable via CT logs
+These checks establish that the served TLS public key and the published ACME account URI are bound to verified gateway measurements. Review the current CAA policy and Certificate Transparency history separately to detect unexpected certificate issuance.
 
-**Key difference from custom domains**: With gateway domains, Phala operates the certificate infrastructure. With custom domains, the application deployer operates it. Both provide cryptographic proof of TEE control.
+**Key difference from custom domains**: With gateway domains, the gateway handles certificate issuance and exposes `/.dstack/acme-info` on `gateway.<gateway-base-domain>`. With custom domains using `dstack-ingress`, the application deployer runs the ingress container and serves `/evidences/`.
 
 ## Custom Domains
 
@@ -263,11 +293,12 @@ curl -s "https://crt.sh/?q=${CERT_NAME}&output=json" | \
 # ACME account used by the ingress (handles Certbot dns-01 and lego tls-alpn-01 formats)
 jq -er '.uri // .registration.accountURL // .registration.uri' acme-account.json
 
-# Direct CAA lookup at HOSTNAME (does not follow CNAMEs or walk parent domains)
-dig +short CAA "${HOSTNAME}"
+# CAA lookup starting at the certificate's base name (RFC 8659: *.example.com -> example.com)
+CAA_NAME="${CERT_NAME#\*.}"
+dig +short CAA "${CAA_NAME}"
 ```
 
-Review every still-valid certificate and reconcile unexpected issuance. A single `dig +short CAA "${HOSTNAME}"` only inspects direct CAA records at `HOSTNAME`. Checking the effective CAA policy also requires walking parent domains for CAA inheritance, following any `CNAME` targets, and checking `issuewild` for wildcard certificates. Check that the active CAA records match the ACME `accounturi` and your DNS provider's rules. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) for provider-specific CAA behavior, `SET_CAA` defaults, and delegation notes.
+Review every still-valid certificate and reconcile unexpected issuance. For a wildcard certificate such as `*.example.com`, start CAA checks at the base name `example.com` rather than a specific subdomain. A single `dig` lookup cannot replace full effective CAA policy evaluation, which must account for parent-domain inheritance, `CNAME` alias chains, and `issuewild` for wildcard certificates. Check that the active CAA records match the ACME `accounturi` and your DNS provider's rules. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) for provider-specific CAA behavior, `SET_CAA` defaults, and delegation notes.
 
 CAA constrains future issuance while the DNS policy remains intact. DNS administrators can alter the record, and existing certificates remain valid until expiration or revocation.
 

@@ -54,7 +54,7 @@ curl --http1.1 https://your-domain.com/evidences/
 
 You are missing persistent `/etc/letsencrypt` storage or running multiple independent `shortlived` replicas.
 
-Let's Encrypt caps exact-identifier certificates at 5 per 7 days. Always mount a persistent `cert-data:/etc/letsencrypt` volume so restarts reuse existing credentials and certificates. Remember that Docker named volumes with the same name (`cert-data`) are not shared across separate CVMs. If you run multiple independent replicas without shared storage, `shortlived` renewals can hit or exceed the 5-per-7-day rate limit. Switch `ACME_PROFILE` from `shortlived` to `tlsserver` (45 days) or `classic` (currently 90 days); see [Which certificate profile should I choose?](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose).
+Let's Encrypt caps exact-identifier certificates at 5 per 7 days. Always mount a persistent `cert-data:/etc/letsencrypt` volume so restarts reuse existing credentials and certificates. Remember that Docker named volumes with the same name (`cert-data`) are not shared across separate CVMs. If you run multiple independent replicas, `shortlived` renewals can hit or exceed the 5-per-7-day rate limit, and replicas with `SET_CAA=true` can also overwrite each other's account-bound CAA records. Switching to `tlsserver` or `classic` lowers renewal frequency, and coordinating certificate issuance and CAA management across replicas avoids CAA conflicts; see [Does shortlived work with multiple replicas?](/phala-cloud/networking/dstack-ingress/certificates#does-shortlived-work-with-multiple-replicas).
 
 ## Why is CAA blocking certificate issuance?
 
