@@ -119,19 +119,22 @@ With application-managed passthrough, the service owns TLS and must present a ce
 
 ## Custom Domain Issues
 
-If you added the domain from the **Domains** page, start with the status pills on the domain row. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain#troubleshooting) for what each status means and how to fix it.
+If you added the domain from the **Domains** page, start with the status pills on the domain row. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for status pills and DNS setup.
 
-Check that DNS points to the gateway and names your app ID:
+The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page (some apps need only a `CNAME`, while others also need a `TXT`). Check those records in DNS:
 
 ```bash
 dig CNAME your-domain.com +short
+dig A your-domain.com +short
 dig TXT _dstack-app-address.your-domain.com
 # Wildcard domains use _dstack-app-address-wildcard.<base-domain>
 ```
 
-If the domain resolves everywhere except Android, check the `CNAME` target. Android rejects targets whose first label starts with an underscore, such as `_.<gateway-domain>`. Point the `CNAME` to `gateway.${DSTACK_GATEWAY_DOMAIN}` instead (or set `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}` if you use `dstack-ingress`).
+Standalone `dstack-ingress` on Linode or with `SET_CAA=true` on non-Cloudflare providers can publish an `A` record rather than a `CNAME` on non-wildcard domains so CAA can coexist at the same DNS name.
 
-For `dstack-ingress` certificate issuance, structured `event=...` logs, retry backoff, Let's Encrypt rate limits, and CAA errors, see [dstack-ingress Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting).
+If the domain uses a `CNAME` and resolves everywhere except Android, check the `CNAME` target. Android rejects targets whose first label starts with an underscore, such as `_.<gateway-domain>`. Point the `CNAME` to `gateway.${DSTACK_GATEWAY_DOMAIN}` instead (or set `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}` if you use `dstack-ingress`).
+
+For `dstack-ingress` certificate logs, retry backoff, Let's Encrypt rate limits, and CAA errors, see [dstack-ingress Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting).
 
 ## gRPC Connection Failed
 

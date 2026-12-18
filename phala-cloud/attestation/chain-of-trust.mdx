@@ -283,7 +283,7 @@ cast call <DstackKms_ADDRESS> "kmsAllowedAggregatedMrs(bytes32)" <AGGREGATED_MR>
 
 **Why it's useful:** CAA adds defense in depth while the intended record remains active. Certificate Transparency monitoring covers certificates that have already been issued.
 
-**How to verify:** Query the effective CAA response and compare it with the policy details in [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) and [Domain Attestation](/phala-cloud/networking/domain-attestation).
+**How to verify:** Check the effective CAA policy (including parent-domain inheritance, any `CNAME` targets, and `issuewild` for wildcards) and compare it with the policy details in [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) and [Domain Attestation](/phala-cloud/networking/domain-attestation).
 
 ```bash
 dig CAA yourdomain.com

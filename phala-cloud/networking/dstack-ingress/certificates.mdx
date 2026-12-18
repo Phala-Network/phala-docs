@@ -13,18 +13,20 @@ Use `shortlived` (about 6 days / 160 hours) for single-instance deployments. It 
 | --- | --- | --- | --- |
 | `shortlived` | ~6 days (160h) | `RENEW_INTERVAL` defaults to `21600`s; `RENEW_DAYS_BEFORE` must be `< 5` | Fails closed if unsupported |
 | `tlsserver` | 45 days | `RENEW_INTERVAL` defaults to `43200`s | Fails closed if unsupported |
-| `classic` | 90 days | `RENEW_INTERVAL` defaults to `43200`s | Fails closed if unsupported |
+| `classic` | Currently 90 days (see below) | `RENEW_INTERVAL` defaults to `43200`s | Fails closed if unsupported |
 | `preferred:<name>` | Matches `<name>` | Same as `<name>` | Falls back if CA removes profile |
 
-When you switch an existing certificate with more than 10 days remaining to `shortlived`, `dstack-ingress` re-issues it immediately.
+Let's Encrypt plans to shorten the `classic` profile from 90 days to 64 days on February 10, 2027, and to 45 days on February 16, 2028. See [Let's Encrypt Profiles](https://letsencrypt.org/docs/profiles/) for the full schedule.
+
+Existing certificates with an original validity period longer than 10 days are re-issued on the next certificate-management pass when you switch to `shortlived`. Under `preferred:shortlived`, if the CA falls back to a longer-lived certificate, `dstack-ingress` records a serial-based marker to prevent repeated re-issuance loops.
 
 ## Does shortlived work with multiple replicas?
 
-Usually no, unless all replicas share the same `cert-data` (`/etc/letsencrypt`) volume.
+Usually no, unless all replicas share the same storage for `/etc/letsencrypt`. Docker named volumes with the same name (`cert-data`) on separate CVMs do **not** share storage across CVMs. Declaring `cert-data` in Compose does not automatically share an ACME account across instances.
 
-Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1 times per week), which stays within the limit. Multiple independent replicas without shared state renew separately and hit the 5-per-7-day rate limit.
+Let's Encrypt allows 5 certificates per exact set of identifiers per 7 days. A single instance on `shortlived` renews roughly every 3.3 days (~2.1 times per week), which stays within the limit. Multiple independent replicas without shared state renew separately and can hit or exceed the 5-per-7-day rate limit depending on issuance timing, redeploys, and renewal windows. While Let's Encrypt exempts ARI-qualifying renewals, Certbot (`dns-01`) does not yet send ARI `replaces`.
 
-For multi-replica apps without shared storage, set `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (90 days).
+For multi-replica apps without shared storage, set `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (currently 90 days).
 
 ## How does dstack-ingress configure TLS and PQC?
 
@@ -37,7 +39,13 @@ For multi-replica apps without shared storage, set `ACME_PROFILE=tlsserver` (45 
 
 When `SET_CAA=true`, `dstack-ingress` writes an account-bound Let's Encrypt CAA (`accounturi`) record tied to your ingress ACME account. `SET_CAA` defaults to `false` in direct `dns-01` mode and `true` when `DELEGATION_ZONE` is set.
 
-Cloudflare, Linode, Namecheap, and Route 53 all support account-bound CAA records. Wildcard domains publish both `issue` and `issuewild` records at the base domain. Non-Cloudflare providers write an `A` record instead of a `CNAME` on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same DNS name.
+Cloudflare, Linode, Namecheap, and Route 53 all support account-bound CAA records. Wildcard domains publish both `issue` and `issuewild` records at the base domain.
+
+<Warning>
+Wildcard `SET_CAA=true` replaces existing `issue` records at the base domain and governs every name in the zone without its own CAA record. Set `SET_CAA=false` when other services share the zone using different CAs or ACME accounts.
+</Warning>
+
+Linode always writes an `A` record instead of a `CNAME`. Namecheap and Route 53 write an `A` record on non-wildcard domains when `SET_CAA=true` so CAA can coexist at the same DNS name. Standalone ingress routing works with these `A` records even though the Dashboard's self-serve DNS check expects a `CNAME`.
 
 CAA constrains future issuance only while the DNS policy stays intact, so pair it with Certificate Transparency monitoring. Changing `SET_CAA=false` only skips future writes without deleting existing CAA records.
 
@@ -57,7 +65,9 @@ Cloudflare Universal SSL can add partner-CA authorizations to an existing CAA RR
 | `quote.json` | TDX quote binding `sha256sum.txt` (TDX platforms) |
 | `attestation.json` | dstack 0.6+ `/v1/Attest` report across all TEE platforms |
 
-`dstack-ingress` binds `report_data` in `quote.json` and `attestation.json` to `sha256(sha256sum.txt)` (first 32 bytes, with the remaining 32 bytes zero). Set `DETERMINISTIC_TLS_KEY=true` to derive deterministic TLS private keys from the dstack socket for SPKI pinning. This works in both `dns-01` and `tls-alpn-01` modes. Follow [Domain Attestation](/phala-cloud/networking/domain-attestation) to verify these files.
+`dstack-ingress` binds `report_data` in `quote.json` and `attestation.json` to `sha256(sha256sum.txt)` (first 32 bytes, with the remaining 32 bytes zero). Attestation binds the published certificate manifest to a measured execution environment. To assess private-key confidentiality, also verify the deployed software, its access to key material, and the KMS and storage policies.
+
+Set `DETERMINISTIC_TLS_KEY=true` to derive deterministic TLS private keys from the dstack socket for SPKI pinning. This works in both `dns-01` and `tls-alpn-01` modes. When `DETERMINISTIC_TLS_KEY=true`, multiple instances of the same app derive the same TLS key, so no single CVM holds exclusive possession of that key. Follow [Domain Attestation](/phala-cloud/networking/domain-attestation) to verify these files.
 
 ## Is my contact email public?
 

@@ -1,17 +1,19 @@
 ---
 title: dstack-ingress Overview
-description: Optional TEE sidecar for hardware-held TLS keys, automatic Let's Encrypt certificates, and domain attestation
+description: Optional TEE sidecar for CVM-held TLS keys, automatic Let's Encrypt certificates, and domain attestation
 ---
 
-`dstack-ingress` is an optional HAProxy sidecar that runs inside your CVM. It generates the TLS private key inside TEE memory, gets Let's Encrypt certificates automatically, terminates TLS at L4 (TCP), and forwards decrypted TCP to your app. Because HAProxy operates at L4, it forwards HTTP, WebSocket, gRPC, and raw TCP without changing headers or enforcing Nginx-style HTTP limits.
+`dstack-ingress` is an optional HAProxy sidecar that runs inside your CVM. It generates the TLS private key inside the CVM, gets Let's Encrypt certificates automatically, terminates TLS at L4 (TCP), and forwards decrypted TCP to your app. Because HAProxy operates at L4, it forwards HTTP, WebSocket, gRPC, and raw TCP without changing headers or enforcing Nginx-style HTTP limits.
 
 ## When should I use dstack-ingress?
 
-Use `dstack-ingress` when you want cryptographic proof that your TLS private key lives inside TEE hardware. Skip it when your app already terminates TLS with its own certificates or needs L7 proxy features at the TLS edge.
+`dstack-ingress` generates and stores TLS private keys inside the CVM. Attestation binds the published certificate manifest to a measured execution environment. To assess private-key confidentiality, also verify the deployed software, its access to key material, and the KMS and storage policies.
+
+Skip `dstack-ingress` when your app already terminates TLS with its own certificates or needs L7 proxy features at the TLS edge.
 
 | Need | Use `dstack-ingress` | Bring your own TLS |
 | --- | --- | --- |
-| TLS key generated in TEE memory | Yes | Only if your app does it |
+| TLS key generated inside CVM | Yes | Only if your app does it |
 | Hardware evidence at `/evidences/` | Built in | You build and serve it |
 | Let's Encrypt DNS-01 and TLS-ALPN-01 | Built in | Manage your own ACME client |
 | Hybrid post-quantum TLS by default | Enabled in v2.9 | Configure your own server |
@@ -27,7 +29,7 @@ After adding your domain on the **Domains** page, select the red **HTTPS not set
 
 1. Choose your **DNS provider**.
 2. Select **Create Cloudflare API token** to open Cloudflare with DNS edit and zone read permissions preselected, scope **Zone Resources** to your zone, and paste the token into **API token**.
-3. Choose a **Certificate profile**. It defaults to `shortlived` (~6 days / 160 hours); `tlsserver` (45 days) and `classic` (90 days) are also available.
+3. Choose a **Certificate profile**. It defaults to `shortlived` (~6 days / 160 hours). `tlsserver` (45 days) and `classic` (currently 90 days) are also available; see [Which certificate profile should I choose?](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose).
 4. Optional: enter a **Certificate email** for Let's Encrypt notices. Leave it empty if you do not want your email published in `/evidences/acme-account.json`.
 5. Select **Preview merge**, review the Compose diff, and deploy. The API token is stored encrypted and cannot be viewed again.
 

@@ -24,7 +24,7 @@ Upstream source and detailed guides in `Dstack-TEE/dstack-examples`:
 
 ## Environment variables
 
-`dstack-ingress` validates all configuration at startup. Booleans must be exact `true` or `false`, ports must be `1`–`65535` without leading zeros, counts and intervals must be whole numbers, and HAProxy timeouts must include a unit suffix such as `10s` or `5m`.
+`dstack-ingress` validates key settings at startup according to the selected mode and variable (not every variable is validated up front). Booleans must be exact `true` or `false`, ports must be `1`–`65535` without leading zeros, counts and intervals must be whole numbers, and HAProxy timeouts must include a unit suffix such as `10s` or `5m`.
 
 ### Core routing
 
@@ -44,12 +44,12 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 | Variable | Since | Default | Purpose |
 | --- | --- | --- | --- |
 | `CHALLENGE_TYPE` | `2.3` | `dns-01` | ACME mode: `dns-01` (certbot) or `tls-alpn-01` (lego) |
-| `ACME_PROFILE` | `2.9` | Empty | `shortlived` (~6d / 160h, dashboard default), `tlsserver` (45d), `classic` (90d), or `preferred:<name>` (fallback mode; bare `<name>` fails closed) |
+| `ACME_PROFILE` | `2.9` | Empty | `shortlived` (~6d / 160h, dashboard default), `tlsserver` (45d), `classic` (currently 90d; see [certificate profiles](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose)), or `preferred:<name>` (fallback mode; bare `<name>` fails closed) |
 | `ACME_EMAIL` | `2.3` | Empty | Optional public ACME contact email written to `/evidences/acme-account.json` (`CERTBOT_EMAIL` alias since `1.0`) |
 | `ACME_STAGING` | `2.3` | `false` | Use Let's Encrypt staging environment (`CERTBOT_STAGING` alias since `1.2`; strict `true`/`false` in both modes since `2.8`) |
-| `ACME_DIRECTORY_URL` | `2.4` | Let's Encrypt production | Custom ACME directory URL for direct `dns-01` issuance |
+| `ACME_DIRECTORY_URL` | `2.4` | Let's Encrypt production | Custom ACME directory URL for both `dns-01` (certbot) and `tls-alpn-01` (lego) |
 | `RENEW_INTERVAL` | `2.3` | `43200` (`21600` for `shortlived` since `2.9`) | Seconds between renewal checks (whole-number validation since `2.7`) |
-| `RENEW_DAYS_BEFORE` | `2.3` | Client default | Remaining days triggering renewal (unsettable since `2.4`; whole-number validation since `2.7`; `< 5` required under `shortlived` since `2.9`, existing certs `> 10d` re-issue immediately) |
+| `RENEW_DAYS_BEFORE` | `2.3` | Client default | Remaining days triggering renewal (unsettable since `2.4`; whole-number validation since `2.7`; must be `1`–`4` or unset under `shortlived` since `2.9`, as `0` and `>= 5` are rejected; existing certs with original validity `> 10d` re-issue on the next pass) |
 | `DETERMINISTIC_TLS_KEY` | `2.4` | `false` | Derive deterministic TLS private keys via dstack socket (`dns-01` and `tls-alpn-01`; strict `true`/`false` since `2.8`) |
 | `CERTBOT_TIMEOUT` | `2.4` | Propagation wait + `180s` (min `300s`) | Maximum duration for one Certbot run |
 
@@ -57,10 +57,10 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 
 | Variable | Since | Default | Purpose |
 | --- | --- | --- | --- |
-| `DNS_PROVIDER` | `1.0` | Auto-detected | `cloudflare`, `linode`, `namecheap`, or `route53` (`route53` added in `1.3`) |
+| `DNS_PROVIDER` | `1.0` | Auto-detected (except Route 53) | `cloudflare`, `linode`, `namecheap`, or `route53` (`route53` added in `1.3`) |
 | `SET_CAA` | `1.0` | `false` (`true` with `DELEGATION_ZONE`) | Write account-bound CAA records in `dns-01` mode (strict `true`/`false`, Namecheap CAA, Route 53 account-bound CAA, and wildcard `issue`+`issuewild` since `2.7`) |
 | `TXT_PREFIX` | `1.0` | `_dstack-app-address` | Gateway routing TXT label prefix |
-| `DELEGATION_ZONE` | `2.3` | Empty | Enable full DNS challenge delegation for `dns-01` (replaced removed `ACME_CHALLENGE_ALIAS`) |
+| `DELEGATION_ZONE` | `2.3` | Empty | Enable full DNS challenge delegation for `dns-01` (replaces ignored `ACME_CHALLENGE_ALIAS`) |
 | `DELEGATION_PROPAGATION_SECONDS` | `2.3` | `120` | Wait in seconds after writing delegated challenge TXT records |
 | `DOH_RESOLVERS` | `2.3` | Google + Cloudflare | Comma-separated DNS-over-HTTPS resolvers for verification (`DOH_RESOLVER` alias since `2.3`) |
 
@@ -68,7 +68,7 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 
 | Variable | Since | Default | Purpose |
 | --- | --- | --- | --- |
-| `DNS_SETUP_MODE` | `2.3` | `wait` | Operator workflow in `tls-alpn-01`: `wait`, `print`, or `webhook` |
+| `DNS_SETUP_MODE` | `2.3` | `wait` | Operator workflow in both `tls-alpn-01` and `dns-01` delegation (`DELEGATION_ZONE`): `wait`, `print`, or `webhook` |
 | `DNS_WEBHOOK_URL` | `2.3` | Empty | Notification endpoint for `webhook` mode |
 | `DNS_WEBHOOK_TOKEN` | `2.3` | Empty | Shared secret used to HMAC-sign webhook payloads |
 | `DNS_WEBHOOK_TIMEOUT` | `2.3` | `15` | Webhook HTTP request timeout in seconds |
@@ -102,7 +102,7 @@ URL schemes in `TARGET_ENDPOINT` and `ROUTING_MAP` are stripped after parsing (s
 
 ## DNS provider credentials
 
-When `DNS_PROVIDER` is omitted, auto-detection checks credentials in the order listed below.
+When `DNS_PROVIDER` is omitted, auto-detection checks Cloudflare, Linode, and Namecheap credentials in the order listed below. Route 53 AssumeRole credentials are **not** auto-detected and require setting `DNS_PROVIDER=route53` explicitly.
 
 | Provider | Since | Variables | Required permissions |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ When `DNS_PROVIDER` is omitted, auto-detection checks credentials in the order l
 | `CERTBOT_EMAIL` | Legacy alias | Added in `1.0`; mapped to `ACME_EMAIL` in `2.3` | Use `ACME_EMAIL` |
 | `CERTBOT_STAGING` | Legacy alias | Added in `1.2`; mapped to `ACME_STAGING` in `2.3` | Use `ACME_STAGING` |
 | `DOH_RESOLVER` | Legacy alias | Added in `2.3`; mapped to `DOH_RESOLVERS` in `2.3` | Use `DOH_RESOLVERS` |
-| `ACME_CHALLENGE_ALIAS` | Removed | Added briefly during `2.3` development; removed in `2.3` | Replace with `DELEGATION_ZONE` (rejected at startup) |
+| `ACME_CHALLENGE_ALIAS` | Ignored | Replaced by `DELEGATION_ZONE` in `2.3` (never parsed in official releases) | Ignored silently. Replace with `DELEGATION_ZONE` before upgrading, or the ingress leaves delegation mode and may attempt to write records directly in the served domain's zone. |
 | `CLIENT_MAX_BODY_SIZE` | Ignored (warns at startup) | Added in `1.0`; ignored since `2.0` | Enforce in your app or an L7 proxy behind `dstack-ingress` |
 | `PROXY_READ_TIMEOUT`, `PROXY_SEND_TIMEOUT` | Ignored (warns at startup) | Added in `1.1`; ignored since `2.0` | Replace with `TIMEOUT_CLIENT` and `TIMEOUT_SERVER` |
 | `PROXY_CONNECT_TIMEOUT` | Ignored (warns at startup) | Added in `1.1`; ignored since `2.0` | Replace with `TIMEOUT_CONNECT` |

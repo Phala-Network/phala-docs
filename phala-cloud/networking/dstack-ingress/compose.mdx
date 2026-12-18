@@ -59,7 +59,7 @@ services:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
       GATEWAY_DOMAIN: gateway.${DSTACK_GATEWAY_DOMAIN}
       ACME_PROFILE: shortlived
-      SET_CAA: true
+      SET_CAA: "true"
       DOMAINS: |
         app.mycompany.com
         api.mycompany.com
@@ -72,9 +72,27 @@ services:
       - cert-data:/etc/letsencrypt
       - evidences:/evidences
     restart: unless-stopped
+
+  frontend:
+    image: your-frontend:latest
+    volumes:
+      - evidences:/evidences:ro
+
+  api:
+    image: your-api:latest
+    volumes:
+      - evidences:/evidences:ro
+
+volumes:
+  cert-data:
+  evidences:
 ```
 
 ## Wildcard domains
+
+<Warning>
+Deploying `DOMAIN: "*.example.com"` with `SET_CAA=true` (which Phala Cloud's one-click HTTPS setup sets by default) writes `issue` and `issuewild` records at the base domain (`example.com`), replacing every existing `issue` value there. Because CAA records at the base domain govern every name in the zone that has no CAA record of its own (for example, `example.com`, `www.example.com`, or `mail.example.com`), this can block renewals for other services using a different CA or ACME account. Set `SET_CAA=false` if other services share that DNS zone without their own CAA records.
+</Warning>
 
 Set `DOMAIN=*.example.com` with `CHALLENGE_TYPE=dns-01` to issue a wildcard certificate. `dstack-ingress` publishes `_dstack-app-address-wildcard.example.com` as the `TXT` routing record and writes both `issue` and `issuewild` CAA records when `SET_CAA=true`.
 
@@ -134,4 +152,13 @@ environment:
   - DNS_SETUP_MODE=wait
 ```
 
-This mode supports only a single CVM instance and does not support wildcard certificates. See [Configuration Reference](/phala-cloud/networking/dstack-ingress/reference#environment-variables) and [dns-delegation-and-tls-alpn.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/dns-delegation-and-tls-alpn.md).
+This mode supports only a single CVM instance and does not support wildcard certificates.
+
+`tls-alpn-01` uses a different `TXT` routing value than `dns-01`:
+
+- `dns-01` writes `<app_id>:<port>` in `_dstack-app-address.<your domain>`.
+- `tls-alpn-01` writes `<instance_id>:<port>` in `_dstack-app-address.<your domain>` so ACME validation reaches the specific instance running `lego`.
+
+Phala Cloud's Dashboard DNS check expects `<app_id>:<port>` when a `TXT` record is required. An instance-bound `tls-alpn-01` `TXT` record can route traffic properly while still failing the Dashboard's self-serve DNS check.
+
+See [Configuration Reference](/phala-cloud/networking/dstack-ingress/reference#environment-variables) and [dns-delegation-and-tls-alpn.md](https://github.com/Dstack-TEE/dstack-examples/blob/main/custom-domain/dstack-ingress/docs/dns-delegation-and-tls-alpn.md).

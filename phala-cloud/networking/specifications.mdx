@@ -44,7 +44,7 @@ The variables you can change to config networking features.
 
 ### Custom Domains & dstack-ingress
 
-Custom domains are a gateway routing feature. You bind a domain with DNS records and a gateway rule, then terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for gateway DNS rules and TLS options. For the pinned `dstack-ingress` image digest, environment variables, and DNS provider credentials, see the [dstack-ingress Configuration Reference](/phala-cloud/networking/dstack-ingress/reference).
+Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page (some apps need only a `CNAME`, while others also need a `TXT`). Terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for DNS setup and TLS options. For the pinned `dstack-ingress` image digest, environment variables, and DNS provider credentials, see the [dstack-ingress Configuration Reference](/phala-cloud/networking/dstack-ingress/reference).
 
 ## Protocol Support
 

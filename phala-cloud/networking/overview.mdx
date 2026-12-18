@@ -36,7 +36,7 @@ Deploy it and you're done. No reverse proxy setup needed. No certificate managem
 
 ## Use Your Own Domain
 
-Want `api.mycompany.com` instead of the default URL? First bind your domain through the **Domains** page, API, or gateway DNS rules. Then terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar, which generates the TLS key inside the TEE. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) and [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview).
+Want `api.mycompany.com` instead of the default URL? Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page (some apps need only a `CNAME`, while others also need a `TXT`). Then terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar, which generates the TLS key inside the TEE. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) and [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview).
 
 ## Beyond HTTP
 

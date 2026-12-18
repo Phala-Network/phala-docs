@@ -1,9 +1,11 @@
 ---
 title: Set Up a Custom Domain
-description: Route traffic from your own hostname to your CVM through the dstack gateway
+description: Route encrypted TLS traffic from your own hostname to your CVM
 ---
 
-A custom domain routes traffic from your own hostname to your CVM through the dstack gateway. The gateway passes the encrypted TLS stream straight to your CVM without terminating it. You choose how your CVM terminates TLS: bring your own certificate, run your own web server, or add `dstack-ingress`.
+Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page. Some apps require only a `CNAME` record; others also require a `TXT` record.
+
+Your CVM receives the encrypted TLS stream without terminating it first. You choose how your CVM handles TLS: bring your own certificate, run your own web server, or add `dstack-ingress`.
 
 ## Add a custom domain
 
@@ -28,22 +30,22 @@ The new row shows three status pills.
   <img src="/images/custom-domain-needs-attention.png" alt="Domains page with api.example.com showing red pills for DNS records need attention and HTTPS not set up, plus a Check again button" />
 </Frame>
 
-Select **Check again** to refresh DNS status. The domain name links to `https://<your domain>`.
+Select **Check again** to refresh DNS status. The domain name links to `https://<your domain>`. The **HTTPS** pill checks your Compose configuration rather than live TLS, and **Routing active** confirms published routing configuration rather than app health. See [Check that it works](#check-that-it-works) for details.
 
 ## Create the DNS records
 
-Select the red **DNS records need attention** pill. Add the `TXT` record first, select **Check again**, and then add the `CNAME` record.
+Select the red **DNS records need attention** pill. If the dialog lists a `TXT` record, add it first, select **Check again**, and then add the `CNAME` record.
 
 | Type | Name | Value |
 | --- | --- | --- |
 | TXT | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
-| CNAME | `<your domain>` | `gateway.<gateway base domain>` |
+| CNAME | `<your domain>` | `<target shown on Domains page>` (for example, `gateway.<gateway base domain>`) |
 
-The `TXT` record maps your hostname to your app ID and port. The `CNAME` record sends visitors to the dstack gateway. Adding `TXT` first avoids negative DNS caching, which can block routing for 30 to 60 minutes if visitors query the domain too early.
+When required, the `TXT` record maps your hostname to your app ID and port. The `CNAME` record sends visitors to the target hostname shown in the dashboard. Adding `TXT` first avoids negative DNS caching, which can block routing for 30 to 60 minutes if visitors query the domain too early.
 
 Some apps do not need the `TXT` record. In that case, the dialog shows only the `CNAME` record. If you plan to use **Set up HTTPS** for Cloudflare later, it creates the DNS records for you, though you should still add the `TXT` record first if the dialog asks for it.
 
-The `CNAME` target must start with a letter or digit (`gateway.<gateway base domain>`). Android rejects hostnames whose first label starts with an underscore (`_`).
+When your `CNAME` target uses a gateway hostname, it must start with a letter or digit (for example, `gateway.<gateway base domain>`). Android rejects hostnames whose first label starts with an underscore (`_`).
 
 <Tabs>
   <Tab title="Cloudflare">
@@ -75,7 +77,7 @@ Wait a few minutes for DNS propagation, then select **Check again**.
 
 ## Choose how to handle TLS
 
-The gateway forwards encrypted TLS traffic to the port bound to your domain (default `443`). Pick one of two ways to terminate TLS inside your CVM.
+Phala Cloud forwards encrypted TLS traffic to the port bound to your domain (default `443`). Pick one of two ways to terminate TLS inside your CVM.
 
 ### Bring your own certificate or TLS server
 
@@ -83,11 +85,20 @@ Listen for TLS on the bound port inside your app, Caddy, or Nginx using your own
 
 ### Use dstack-ingress for TEE-held keys
 
-Add `dstack-ingress` when you want TEE hardware to generate and hold the TLS private key, renew Let's Encrypt certificates automatically, and publish attestation evidence at `/evidences/`. On the **Domains** page, select **HTTPS not set up** to use the one-click **Set up HTTPS** form. Read [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) or [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose) to configure it manually.
+Add `dstack-ingress` when you want your CVM to generate and store TLS private keys, renew Let's Encrypt certificates automatically, and publish attestation evidence at `/evidences/`. On the **Domains** page, select **HTTPS not set up** to use the one-click **Set up HTTPS** form. Read [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview) or [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose) to configure it manually.
 
 ## Check that it works
 
-Return to **Domains** and select **Check again**. When the row shows **DNS configured**, **HTTPS set up**, and **Routing active**, open `https://<your domain>` in your browser.
+Return to **Domains** and select **Check again**.
+
+Check what each status pill verifies before relying on it:
+
+- The **HTTPS** status checks whether your Compose file includes `dstack-ingress` for this domain. It does not test the live certificate or HTTPS connectivity.
+- If you manage TLS yourself with Caddy, Nginx, or your app, the dashboard may still show **HTTPS not set up** even when HTTPS works. Verify your certificate directly by opening `https://<your domain>` or running `openssl s_client -connect <your domain>:443 -servername <your domain>`.
+- Conversely, declaring `dstack-ingress` in Compose can show **HTTPS set up** even if certificate issuance failed.
+- **Routing active** reflects that routing configuration is published, not application health. No routing pill appears when checks have not run or were skipped.
+
+Once your DNS and routing are ready, open `https://<your domain>` in your browser to confirm your app responds.
 
 ## Platform addresses and the guest agent
 

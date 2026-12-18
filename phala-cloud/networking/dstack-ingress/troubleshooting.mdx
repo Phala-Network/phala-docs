@@ -16,7 +16,7 @@ Check `docker logs <dstack-ingress-container>` in the dashboard or over SSH. Eac
 
 The five event types are:
 
-- `cert_ready`: Certificate issued or validated and active.
+- `cert_ready`: Emitted when a certificate is obtained or validated **before** HAProxy reloads. It does not guarantee HAProxy loaded and started serving the new certificate.
 - `cert_error`: Issuance or renewal failed for that domain.
 - `cert_recovered`: Domain recovered after earlier errors.
 - `cert_expiry_warning`: Active certificate is close to expiring (`level=CRITICAL`) while renewals keep failing.
@@ -37,10 +37,10 @@ Each failed domain backs off independently according to its `class` field so one
 
 Work through these checks in order:
 
-1. **Check DNS records**: Verify propagation (typically 2 minutes on Cloudflare or Namecheap, 5 minutes on Linode). For wildcards, query `_dstack-app-address-wildcard` at the base domain.
+1. **Check DNS records**: Verify propagation (typically 2 minutes on Cloudflare or Namecheap, 5 minutes on Linode). For wildcards, query `_dstack-app-address-wildcard` at the base domain. Note that standalone `dstack-ingress` on Linode always uses an `A` record instead of a `CNAME`, and Namecheap or Route 53 use an `A` record when CAA coexists on a non-wildcard domain. Dashboard self-serve DNS checks look for `CNAME` (and `<app_id>:<port>` in `TXT` when required), whereas `tls-alpn-01` uses `<instance_id>:<port>` in `TXT`.
 2. **Turn off Cloudflare proxy**: Ensure the `CNAME` record in Cloudflare is set to **DNS only**, not proxied.
 3. **Check API token permissions**: Confirm your token can edit DNS and read the target zone.
-4. **Check `shortlived` renewal config**: Under `ACME_PROFILE=shortlived`, `dstack-ingress` rejects `RENEW_DAYS_BEFORE >= 5` at startup. Set `RENEW_DAYS_BEFORE` below `5` or leave it unset.
+4. **Check `shortlived` renewal config**: Under `ACME_PROFILE=shortlived`, `RENEW_DAYS_BEFORE` must be `1`–`4` or unset (`0` and values `>= 5` fail startup).
 5. **Verify evidence over HTTP/1.1**: Pass `--http1.1` when `ALPN=h2` is set.
 
 ```bash
@@ -54,7 +54,7 @@ curl --http1.1 https://your-domain.com/evidences/
 
 You are missing persistent `/etc/letsencrypt` storage or running multiple independent `shortlived` replicas.
 
-Let's Encrypt caps exact-identifier certificates at 5 per 7 days. Always mount a persistent `cert-data:/etc/letsencrypt` volume so restarts reuse existing credentials and certificates. If you run multiple replicas without shared `cert-data` storage, switch `ACME_PROFILE` from `shortlived` to `tlsserver` (45 days) or `classic` (90 days).
+Let's Encrypt caps exact-identifier certificates at 5 per 7 days. Always mount a persistent `cert-data:/etc/letsencrypt` volume so restarts reuse existing credentials and certificates. Remember that Docker named volumes with the same name (`cert-data`) are not shared across separate CVMs. If you run multiple independent replicas without shared storage, `shortlived` renewals can hit or exceed the 5-per-7-day rate limit. Switch `ACME_PROFILE` from `shortlived` to `tlsserver` (45 days) or `classic` (currently 90 days); see [Which certificate profile should I choose?](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose).
 
 ## Why is CAA blocking certificate issuance?
 
