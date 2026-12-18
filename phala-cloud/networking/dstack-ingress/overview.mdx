@@ -37,7 +37,7 @@ First deployment takes 3 to 5 minutes while DNS records propagate and Let's Encr
 
 ## Why the image is pinned
 
-Every `dstack-ingress` deployment pins the container image by its SHA-256 digest instead of a mutable tag. Pinning the image by digest ensures that deployments use the same image content across restarts. To verify that the image matches the published source in [dstack-examples](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress), review its build provenance or reproduce the build independently. Check [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image) for the current v2.9 digest and upstream documentation links.
+Phala Cloud's one-click HTTPS setup pins the `dstack-ingress` image by SHA-256 digest. When configuring it manually, use the pinned image shown in the configuration reference. Pinning the image by digest ensures that deployments use the same image content across restarts. To verify that the image matches the published source in [dstack-examples](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress), review its build provenance or reproduce the build independently. Check [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image) for the current v2.9 digest and upstream documentation links.
 
 ## Next steps
 

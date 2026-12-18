@@ -185,7 +185,7 @@ curl -X POST "https://cloud-api.phala.com/api/v1/attestations/verify" \
 
 **Why it's necessary:** Without OS verification, a compromised cloud provider could substitute the OS with a backdoored version. Measurements make OS tampering detectable.
 
-**How to verify:** See [Verify the Platform: Operating System Verification](/phala-cloud/attestation/verify-the-platform#2-operating-system-verification) and compare against [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images) in [Phala Cloud Reference Values](https://cloud.phala.com/reference-values).
+**How to verify:** See [Verify the Platform: Operating System Verification](/phala-cloud/attestation/verify-the-platform#2-operating-system-verification). Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images), and recompute MRTD and RTMR0-2 from the OS image and your VM configuration using `dstack-verifier` or `dstack-mr`.
 
 ```bash
 # Calculate expected measurements

@@ -240,6 +240,10 @@ You need your domain name plus `curl`, `jq`, `openssl`, `sha256sum`, `xxd`, and 
 ```bash
 set -euo pipefail
 
+# Run every verification in a fresh empty directory so stale files are never reused
+EVIDENCE_WORKDIR=$(mktemp -d)
+cd "${EVIDENCE_WORKDIR}"
+
 # Hostname you connect to (for example, api.example.com)
 HOSTNAME=api.example.com
 # Certificate name in sha256sum.txt (use "*.example.com" for wildcard certs -> cert-*.example.com.pem)
@@ -248,11 +252,17 @@ CERT_FILE="cert-${CERT_NAME}.pem"
 BASE_URL="https://${HOSTNAME}/evidences"
 
 # Fetch over HTTP/1.1 (required when ALPN=h2 is configured)
-curl --fail --http1.1 -sS -O "${BASE_URL}/sha256sum.txt"
+curl --fail --http1.1 -sS -o sha256sum.txt "${BASE_URL}/sha256sum.txt"
 
-# Download the platform evidence file that exists (dstack 0.6+ serves attestation.json; TDX also serves quote.json)
-curl --fail --http1.1 -sS -O "${BASE_URL}/attestation.json" 2>/dev/null || true
-curl --fail --http1.1 -sS -O "${BASE_URL}/quote.json" 2>/dev/null || true
+# Download whichever platform evidence file exists (dstack 0.6+ serves attestation.json; TDX also serves quote.json)
+for FILE in attestation.json quote.json; do
+  if curl --fail --http1.1 -sS -o "${FILE}.tmp" "${BASE_URL}/${FILE}" 2>/dev/null; then
+    mv "${FILE}.tmp" "${FILE}"
+  else
+    rm -f "${FILE}.tmp"
+  fi
+done
+
 test -s attestation.json -o -s quote.json || {
   echo "Neither attestation.json nor quote.json could be downloaded." >&2
   exit 1
