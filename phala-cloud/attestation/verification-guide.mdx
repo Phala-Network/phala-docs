@@ -184,7 +184,7 @@ curl -s -X POST http://localhost:8080/verify \
   -d '{"attestation": "<hex attestation from /attestation>"}'
 ```
 
-It checks the quote, replays the event log and checks the OS image together. Run your own copy of the verifier.
+It checks the quote, replays the event log and checks the OS image together. Run your own copy of the verifier. Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images) (see also [Phala Cloud Reference Values](https://cloud.phala.com/reference-values)). To verify MRTD and RTMR0-2, use `dstack-verifier` to recompute the expected measurements from the OS image and your VM configuration.
 
 You can also paste your quote into the [TEE Attestation Explorer](https://proof.t16z.com/) for an interactive visual breakdown of all quote fields.
 
@@ -468,6 +468,8 @@ Here's a quick reference for what you're verifying at each step and what attack 
 For advanced verification including RTMR3 event log replay, Docker digest pinning, on-chain governance, and source code provenance, see the [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust).
 
 ## Next steps
+
+Compare your CVM's measurements against published [Phala Cloud Reference Values](https://cloud.phala.com/reference-values) ([OS images](https://cloud.phala.com/reference-values/os-images), [KMS builds](https://cloud.phala.com/reference-values/kms), and [gateways](https://cloud.phala.com/reference-values/gateways)), or explore the guides below:
 
 <CardGroup cols={2}>
   <Card

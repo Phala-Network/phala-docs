@@ -1,0 +1,49 @@
+---
+title: dstack-ingress Overview
+description: Optional TEE sidecar for CVM-held TLS keys, automatic Let's Encrypt certificates, and domain attestation
+---
+
+`dstack-ingress` is an optional HAProxy sidecar that runs inside your CVM. It generates the TLS private key inside the CVM, gets Let's Encrypt certificates automatically, terminates TLS at L4 (TCP), and forwards decrypted TCP to your app. Because HAProxy operates at L4, it forwards HTTP, WebSocket, gRPC, and raw TCP without changing headers or enforcing Nginx-style HTTP limits.
+
+## When should I use dstack-ingress?
+
+`dstack-ingress` generates and stores TLS private keys inside the CVM. Attestation binds the published certificate manifest to a measured execution environment. To assess private-key confidentiality, also verify the deployed software, its access to key material, and the KMS and storage policies.
+
+Skip `dstack-ingress` when your app already terminates TLS with its own certificates or needs L7 proxy features at the TLS edge.
+
+| Need | Use `dstack-ingress` | Bring your own TLS |
+| --- | --- | --- |
+| TLS key generated inside CVM | Yes | Only if your app does it |
+| Hardware evidence at `/evidences/` | Built in | You build and serve it |
+| Let's Encrypt DNS-01 and TLS-ALPN-01 | Built in | Manage your own ACME client |
+| Hybrid post-quantum TLS by default | Enabled in v2.9 | Configure your own server |
+| Custom L7 HTTP rules at TLS edge | Put a proxy behind it | Configure Nginx or Caddy directly |
+
+## Set up from the dashboard
+
+After adding your domain on the **Domains** page, select the red **HTTPS not set up** pill to open the **Set up HTTPS** form. You can also run `phala domains setup` from the Phala CLI. Use the default port `443` with one-click setup; for non-443 ports, configure `dstack-ingress` manually in Compose so `PORT` and your DNS routing port match.
+
+<Frame caption="The Set up HTTPS form">
+  <img src="/images/custom-domain-setup-https.png" alt="Set up HTTPS form with a DNS provider list, a Create Cloudflare API token button, an API token field, an optional certificate email field and a Preview merge button" />
+</Frame>
+
+1. Choose your **DNS provider**.
+2. Select **Create Cloudflare API token** to open Cloudflare with DNS edit and zone read permissions preselected, scope **Zone Resources** to your zone, and paste the token into **API token**.
+3. Choose a **Certificate profile**. It defaults to `shortlived` (~6 days / 160 hours). `tlsserver` (45 days) and `classic` (currently 90 days) are also available; see [Which certificate profile should I choose?](/phala-cloud/networking/dstack-ingress/certificates#which-certificate-profile-should-i-choose).
+4. Optional: enter a **Certificate email** for Let's Encrypt notices. Leave it empty if you do not want your email published in `/evidences/acme-account.json`.
+5. Select **Preview merge**, review the Compose diff, and deploy. The API token is stored encrypted and cannot be viewed again.
+
+First deployment takes 3 to 5 minutes while DNS records propagate and Let's Encrypt issues the certificate.
+
+## Why the image is pinned
+
+Phala Cloud's one-click HTTPS setup pins the `dstack-ingress` image by SHA-256 digest. When configuring it manually, use the pinned image shown in the configuration reference. Pinning the image by digest ensures that deployments use the same image content across restarts. To verify that the image matches the published source in [dstack-examples](https://github.com/Dstack-TEE/dstack-examples/tree/main/custom-domain/dstack-ingress), review its build provenance or reproduce the build independently. Check [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image) for the current v2.9 digest and upstream documentation links.
+
+## Next steps
+
+- [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose)
+- [Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates)
+- [Configuration Reference](/phala-cloud/networking/dstack-ingress/reference)
+- [Upgrade & Migration Guide](/phala-cloud/networking/dstack-ingress/migration)
+- [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting)
+- [Domain Attestation](/phala-cloud/networking/domain-attestation)

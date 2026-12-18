@@ -1,0 +1,73 @@
+---
+title: Logs & Troubleshooting
+description: Read dstack-ingress v2.9 structured logs, understand retry backoff, and fix certificate, DNS, rate-limit, and CAA errors
+---
+
+`dstack-ingress` v2.9 logs every certificate lifecycle event as a redacted single-line record and retries failed domains independently.
+
+## How do I read dstack-ingress logs?
+
+Check `docker logs <dstack-ingress-container>` in the dashboard or over SSH. Each event begins with `[dstack-ingress] event=...`:
+
+```text
+[dstack-ingress] event=cert_ready domain=api.mycompany.com profile=shortlived lifetime_h=160 expires_at=2026-01-07T00:00:00Z expires_in_h=159.9
+[dstack-ingress] event=cert_error domain=api.mycompany.com class=acme_transient attempt=1 retry_in_s=300 cert_expires_in_h=none reason="..."
+```
+
+The five event types are:
+
+- `cert_ready`: Emitted when a certificate is obtained or validated **before** HAProxy reloads. It does not guarantee HAProxy loaded and started serving the new certificate.
+- `cert_error`: Issuance or renewal failed for that domain.
+- `cert_recovered`: Domain recovered after earlier errors.
+- `cert_expiry_warning`: Active certificate is close to expiring (`level=CRITICAL`) while renewals keep failing.
+- `loop_error`: Unexpected scheduler loop error.
+
+## How does retry backoff work?
+
+Each failed domain backs off independently according to its `class` field so one misconfigured domain does not block others.
+
+| Error class | Backoff schedule | Typical cause |
+| --- | --- | --- |
+| `rate_limited` | CA `Retry-After` (+ 30–120s jitter) or 1h–6h | Let's Encrypt rate limit hit |
+| `config_error` | 15m → 30m → 1h → 2h | CAA refusal, invalid profile, DNS auth or zone error |
+| `acme_transient` | 5m → 10m → 20m → 40m → 1h | ACME validation failure (protects 5 failures/hour limit) |
+| `transient` | 60s → 120s → ... → 30m | DNS propagation wait, evidence or reload retry |
+
+## Why is my certificate not issued?
+
+Work through these checks in order:
+
+1. **Check DNS records**: Verify propagation (typically 2 minutes on Cloudflare or Namecheap, 5 minutes on Linode). For wildcards, query `_dstack-app-address-wildcard` at the base domain. Note that standalone `dstack-ingress` on Linode always uses an `A` record instead of a `CNAME`, and Namecheap or Route 53 use an `A` record when CAA coexists on a non-wildcard domain. Dashboard self-serve DNS checks look for `CNAME` (and `<app_id>:<port>` in `TXT` when required), whereas `tls-alpn-01` uses `<instance_id>:<port>` in `TXT`.
+2. **Turn off Cloudflare proxy**: Ensure the `CNAME` record in Cloudflare is set to **DNS only**, not proxied.
+3. **Check API token permissions**: Confirm your token can edit DNS and read the target zone.
+4. **Check `shortlived` renewal config**: Under `ACME_PROFILE=shortlived`, `RENEW_DAYS_BEFORE` must be `1`–`4` or unset (`0` and values `>= 5` fail startup).
+5. **Verify evidence over HTTP/1.1**: Pass `--http1.1` when `ALPN=h2` is set.
+
+```bash
+dig CNAME your-domain.com
+dig TXT _dstack-app-address.your-domain.com
+dig TXT _dstack-app-address-wildcard.example.com
+curl --http1.1 https://your-domain.com/evidences/
+```
+
+## Why am I hitting Let's Encrypt rate limits?
+
+The most common causes are missing persistent `/etc/letsencrypt` storage, frequent clean redeploys, or multiple independent `shortlived` replicas renewing the same hostname.
+
+Let's Encrypt caps exact-identifier certificates at 5 per 7 days. Always mount a persistent `cert-data:/etc/letsencrypt` volume so restarts reuse existing credentials and certificates. Remember that Docker named volumes with the same name (`cert-data`) are not shared across separate CVMs. If you run multiple independent replicas, `shortlived` renewals can hit or exceed the 5-per-7-day rate limit, and replicas with `SET_CAA=true` can also overwrite each other's account-bound CAA records. Switching to `tlsserver` or `classic` lowers renewal frequency, and coordinating certificate issuance and CAA management across replicas avoids CAA conflicts; see [Does shortlived work with multiple replicas?](/phala-cloud/networking/dstack-ingress/certificates#does-shortlived-work-with-multiple-replicas).
+
+## Why is CAA blocking certificate issuance?
+
+Existing CAA records in DNS can block issuance if an older `accounturi` no longer matches your CVM's ACME account, if another replica overwrote the record, or if a parent-domain CAA policy restricts the CA.
+
+```bash
+dig CAA your-domain.com
+# Example blocking record:
+# your-domain.com. 300 IN CAA 128 issue "letsencrypt.org;accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/123456789"
+```
+
+Changing `SET_CAA=false` only skips future DNS writes and does not delete existing CAA records. Fix the mismatch using one of these steps:
+
+1. **Wait for update**: With `SET_CAA=true`, `dstack-ingress` replaces stale CAA records, though DNS propagation can cause initial retries.
+2. **Delete stale CAA manually**: Remove old CAA records in your DNS control panel, then redeploy.
+3. **Restore ACME state**: Reattach the persisted `/etc/letsencrypt` volume that holds the account named in the CAA record.

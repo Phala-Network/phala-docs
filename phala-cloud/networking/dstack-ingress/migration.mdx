@@ -1,0 +1,114 @@
+---
+title: Upgrade & Migration Guide
+description: Upgrade dstack-ingress from 1.x (Nginx) or earlier 2.x releases to 2.9 cleanly and avoid rate-limit surprises
+---
+
+Use this guide to upgrade an existing `dstack-ingress` deployment to v2.9. Complete the checks in [Before you upgrade](#before-you-upgrade) first, then follow the section that matches your current version.
+
+## Before you upgrade
+
+These four checks apply to every upgrade path.
+
+### Keep your `/etc/letsencrypt` volume
+
+Always keep your `cert-data` (`/etc/letsencrypt`) volume attached when you update the container image. Removing or replacing this volume deletes your ACME account key and existing certificates, so `dstack-ingress` must register a new account and request fresh certificates. That can hit Let's Encrypt's limit of 5 certificates per 7 days and break any old `accounturi` CAA record already in DNS.
+
+### Replace `_.` in `GATEWAY_DOMAIN`
+
+Change `GATEWAY_DOMAIN=_.${DSTACK_GATEWAY_DOMAIN}` to `GATEWAY_DOMAIN=gateway.${DSTACK_GATEWAY_DOMAIN}`. Android devices reject hostnames whose first label starts with an underscore (`_`). Starting in `2.8`, `GATEWAY_DOMAIN` is required and validated at startup.
+
+### Fix strict boolean, port, and renewal syntax
+
+`2.7` and `2.8` enforce strict startup validation on key environment variables and reject loose values that older versions accepted:
+
+- Set `SET_CAA`, `ACME_STAGING`, and `DETERMINISTIC_TLS_KEY` to exact lowercase `true` or `false`, not `True` or `1`.
+- Set `PORT` to a number from `1` to `65535` with no leading zeros.
+- Set `RENEW_INTERVAL` and `RENEW_DAYS_BEFORE` to whole numbers with no unit suffixes, such as `43200` instead of `12h`.
+
+### Point your Compose file to the pinned v2.9 image
+
+Update the `image:` line in your Compose file to the current GHCR image and SHA-256 digest in [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image).
+
+## From 1.x or 2025 date tags to 2.9
+
+`dstack-ingress` `1.0`–`1.4` and earlier date-tagged builds (`dstacktee/dstack-ingress:20250924`, `dstacktee/dstack-ingress:20250929`) used Nginx at L7 (HTTP). Starting in `2.0`, `dstack-ingress` switched to HAProxy at L4 (TCP). It terminates TLS inside the CVM and forwards application traffic at L4 without reading HTTP headers, paths, redirects, or body sizes, except when `EVIDENCE_SERVER=true` (the default), which inspects the initial bytes of HTTP/1.x requests to route `/evidences` and `/evidences/`.
+
+### Remove `/etc/nginx` mounts
+
+Custom `/etc/nginx` volume mounts stop working in `2.0`+ because Nginx is no longer inside the container. Remove any `/etc/nginx` mount from your `dstack-ingress` service. If your app needs HTTP redirects, custom headers, request body limits, or response buffering, run Nginx or Caddy behind `dstack-ingress` and point `TARGET_ENDPOINT` to that proxy.
+
+### Replace L7 Nginx environment variables
+
+`2.0`+ ignores Nginx timeout and buffer variables and prints a startup warning. Update your Compose environment block using the table below:
+
+| Old 1.x variable | What to do in 2.9 |
+| --- | --- |
+| `PROXY_READ_TIMEOUT`, `PROXY_SEND_TIMEOUT` | Replace with `TIMEOUT_CLIENT` and `TIMEOUT_SERVER` (default `86400s`) |
+| `PROXY_CONNECT_TIMEOUT` | Replace with `TIMEOUT_CONNECT` (default `10s`) |
+| `CLIENT_MAX_BODY_SIZE` | Remove from `dstack-ingress` and enforce in your app or backend L7 proxy |
+| `PROXY_BUFFER_SIZE`, `PROXY_BUFFERS`, `PROXY_BUSY_BUFFERS_SIZE` | Remove from `dstack-ingress` and configure in your backend L7 proxy |
+
+### Switch from Docker Hub to GHCR
+
+Replace `dstacktee/dstack-ingress:...` with the pinned GHCR image in [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image).
+
+### Verify evidence scripts
+
+Check any verification scripts that read `/evidences/` before upgrading:
+
+- Confirm scripts read `cert-<domain>.pem` (not `cert.pem` from legacy docs).
+- Handle `attestation.json` on dstack 0.6+ (added in `2.7`).
+- Pass `curl --http1.1` when fetching `/evidences/` if `ALPN` is configured.
+
+### Decide whether to keep `CERTBOT_EMAIL`
+
+`CERTBOT_EMAIL` still works as an alias for `ACME_EMAIL`, or you can remove it. Since `2.3`, an ACME contact email is optional, and any address you set is published in `/evidences/acme-account.json`.
+
+## From 2.0–2.5 to 2.9
+
+Releases `2.0`–`2.5` already run HAProxy at L4, so your TCP routing model stays the same. Review these registry, validation, TLS, and CAA changes before deploying `2.9`.
+
+### Switch from Docker Hub to GHCR
+
+Starting in `2.6`, `dstack-ingress` publishes only to `ghcr.io/dstack-tee/dstack-ingress`. Older `dstacktee/dstack-ingress` tags on Docker Hub (such as `dstacktee/dstack-ingress:2.2` and `2.3`) are no longer updated. Replace the Docker Hub image with the pinned GHCR image in [Pinned image](/phala-cloud/networking/dstack-ingress/reference#pinned-image).
+
+### Check 2.7–2.8 startup validation rules
+
+Configs that started cleanly on `2.0`–`2.5` fail startup on `2.9` if any field fails strict validation:
+
+- Use exact lowercase `true` or `false` for `SET_CAA`, `ACME_STAGING`, and `DETERMINISTIC_TLS_KEY`.
+- Set `GATEWAY_DOMAIN` (required since `2.8`) using `gateway.${DSTACK_GATEWAY_DOMAIN}`.
+- Verify `ROUTING_MAP` syntax and comma-separated `DOMAINS` values (validated at startup since `2.7`).
+- Pass whole numbers without suffixes for `RENEW_INTERVAL` and `RENEW_DAYS_BEFORE`.
+
+### Replace `ACME_CHALLENGE_ALIAS` with `DELEGATION_ZONE`
+
+`ACME_CHALLENGE_ALIAS` is ignored. Replace it with `DELEGATION_ZONE` before upgrading, or `dstack-ingress` silently leaves delegation mode and may attempt to write DNS records directly in the served domain's zone instead of the delegation zone.
+
+### Fix `2.5` TLS compatibility and `2.4`–`2.6` deterministic keys
+
+Upgrading resolves two key-exchange and storage bugs from earlier `2.x` releases:
+
+- `2.5` advertised only `X25519MLKEM768:secp384r1`, which broke clients that only offer `X25519` or `secp256r1`. `2.6`+ and `2.9` restore full classical curves alongside hybrid post-quantum key exchange.
+- `2.7`+ migrates deterministic certificates out of `live/` automatically and supports `DETERMINISTIC_TLS_KEY=true` in both `dns-01` and `tls-alpn-01`.
+
+### Expect CAA and evidence improvements
+
+`2.7` and `2.8` add exact account-bound CAA support for Namecheap and Route 53, publish both `issue` and `issuewild` CAA records for wildcards, serve existing certificates immediately on restart, and publish `/evidences/attestation.json` on dstack 0.6+.
+
+## From 2.6–2.8 to 2.9
+
+Upgrading from `2.8` to `2.9` is a drop-in change if you leave `ACME_PROFILE` unset. Users on `2.6` or `2.7` must also check the `2.7`–`2.8` strict startup validation rules above (exact lowercase booleans, required `GATEWAY_DOMAIN`, and whole-number renewal values). With `ACME_PROFILE` unset, your current certificate lifetime stays the same, while `2.9` adds `SecP256r1MLKEM768` hybrid key exchange, prioritizes `AES-256-GCM` and `ChaCha20-Poly1305`, and isolates retries per domain (`certloop.py`).
+
+### What changes if I enable `ACME_PROFILE=shortlived`?
+
+Setting `ACME_PROFILE=shortlived` switches certificates to ~6-day (160-hour) lifetimes and triggers four behavior changes:
+
+- Existing certificates with an original validity period longer than 10 days are re-issued on the next certificate-management pass.
+- Unset `RENEW_INTERVAL` defaults to `21600` seconds (6 hours) instead of `43200`.
+- `RENEW_DAYS_BEFORE` must be `1`–`4` or unset (`0` and values `>= 5` fail startup).
+- Multi-replica apps with two or more independent replicas can hit or exceed Let's Encrypt's 5-certificates-per-7-days limit under `shortlived`, and separate CVMs with a `cert-data` named volume do **not** share storage across CVMs. Switching to `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (currently 90 days) reduces issuance frequency, but independent replicas with `SET_CAA=true` can still overwrite each other's account-bound CAA records. Coordinate certificate issuance and CAA management across replicas; see [Does shortlived work with multiple replicas?](/phala-cloud/networking/dstack-ingress/certificates#does-shortlived-work-with-multiple-replicas).
+
+### Update log monitoring for `[dstack-ingress]` events
+
+`2.9` replaces the old bash loop log output with redacted single-line `[dstack-ingress] event=...` records. Update any log parsers or alert rules using the examples in [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting#how-do-i-read-dstack-ingress-logs).

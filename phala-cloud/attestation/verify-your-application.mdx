@@ -96,7 +96,7 @@ assert report_data.startswith(expected_challenge), 'reportData mismatch'
 
 ### Step 2: Verify compose-hash
 
-The compose-hash is a SHA256 hash of your app-compose.json configuration file (which includes your docker-compose.yaml plus metadata). This hash proves which exact Docker images are running.
+The compose-hash is a SHA256 hash of your app-compose.json configuration file (which includes your docker-compose.yaml plus metadata). This hash proves which exact Docker images are running. To verify platform-level fields such as `os_image_hash` or official pre-launch scripts alongside your app config, compare them against [Phala Cloud Reference Values](https://cloud.phala.com/reference-values) ([OS images](https://cloud.phala.com/reference-values/os-images) and [pre-launch scripts](https://cloud.phala.com/reference-values/prelaunch_scripts)).
 
 Verify the configuration you fetch from the CVM matches what's attested in RTMR3:
 
@@ -331,6 +331,7 @@ Complete application verification requires checking:
 
 ## Tools and Resources
 
+- **[Phala Cloud Reference Values](https://cloud.phala.com/reference-values)**: Published platform measurements including [OS images](https://cloud.phala.com/reference-values/os-images) and [pre-launch scripts](https://cloud.phala.com/reference-values/prelaunch_scripts)
 - **[dstack SDK](https://www.npmjs.com/package/@phala/dstack-sdk)** - `getComposeHash()` and `replayRtmrs()` methods
 - **[RTMR3 Calculator](https://rtmr3-calculator.vercel.app/)** - Web tool for compose-hash calculation
 - **[Verification Script](https://github.com/Dstack-TEE/dstack-examples/blob/main/attestation/rtmr3-based/verify.py)** - Complete Python example

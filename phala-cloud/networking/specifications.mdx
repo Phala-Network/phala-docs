@@ -42,27 +42,9 @@ The variables you can change to config networking features.
 | `DSTACK_ROOT_PASSWORD` | string | Root password inside the CVM (dev images only). SSH rejects it since dstack 0.5.6 |
 | `DSTACK_ROOT_PUBLIC_KEY` | string | SSH public key (dev images only) |
 
-### Custom Domains
+### Custom Domains & dstack-ingress
 
-| Variable | Required | Type | Purpose |
-|----------|----------|------|---------|
-| `DOMAIN` | Conditional | string | Single custom domain name; use `DOMAINS` for multi-domain mode |
-| `DOMAINS` | Conditional | string | Multiple custom domain names, one per line |
-| `TARGET_ENDPOINT` | Conditional | string | Backend address for single-domain mode, such as `app:80`; protocol prefixes like `http://` and `grpc://` are accepted and stripped |
-| `ROUTING_MAP` | Conditional | string | Multi-domain routing entries, one `domain=service:port` entry per line |
-| `GATEWAY_DOMAIN` | Yes | string | `gateway.${DSTACK_GATEWAY_DOMAIN}` |
-| `CERTBOT_EMAIL` | No | string | Let's Encrypt email for certificate notices |
-| `SET_CAA` | No | boolean | Enable CAA records (default: false) |
-| `DNS_PROVIDER` | No | string | `cloudflare|linode|namecheap` (auto-detected) |
-| `ALPN` | No | string | TLS ALPN protocols, such as `h2` for gRPC custom domains |
-
-### DNS Provider Credentials
-
-| Provider | Variables | Required Permissions |
-|----------|-----------|---------------------|
-| Cloudflare | `CLOUDFLARE_API_TOKEN` | Zone:Read, DNS:Edit |
-| Linode | `LINODE_API_TOKEN` | Domains:Read/Write |
-| Namecheap | `NAMECHEAP_USERNAME`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP` | API enabled |
+Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page (some apps need only a `CNAME`, while others also need a `TXT`). Terminate TLS with your own certificate or with the optional `dstack-ingress` sidecar. See [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) for DNS setup and TLS options. For the pinned `dstack-ingress` image digest, environment variables, and DNS provider credentials, see the [dstack-ingress Configuration Reference](/phala-cloud/networking/dstack-ingress/reference).
 
 ## Protocol Support
 
@@ -73,12 +55,6 @@ The variables you can change to config networking features.
 | WebSocket | ✅ | ✅ | ✅ |
 | TCP | ❌ | ✅ (with `s` suffix) | ✅ |
 | UDP | ⚠️  (NAT traversal) | N/A | ✅ |
-
-## Docker Images
-
-| Component | Image | Hash |
-|-----------|-------|------|
-| Custom domains | `dstacktee/dstack-ingress:2.2` | `sha256:d05a7b343c37c1cca1bba8dbf7e8f3c6d2118158af2d41c455103796db4f67f0` |
 
 ## Rate Limits
 

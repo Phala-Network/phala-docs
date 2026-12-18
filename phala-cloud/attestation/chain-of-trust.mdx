@@ -185,7 +185,7 @@ curl -X POST "https://cloud-api.phala.com/api/v1/attestations/verify" \
 
 **Why it's necessary:** Without OS verification, a compromised cloud provider could substitute the OS with a backdoored version. Measurements make OS tampering detectable.
 
-**How to verify:** See [Verify the Platform: Operating System Verification](/phala-cloud/attestation/verify-the-platform#2-operating-system-verification)
+**How to verify:** See [Verify the Platform: Operating System Verification](/phala-cloud/attestation/verify-the-platform#2-operating-system-verification). Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images), and recompute MRTD and RTMR0-2 from the OS image and your VM configuration using `dstack-verifier` or `dstack-mr`.
 
 ```bash
 # Calculate expected measurements
@@ -219,7 +219,7 @@ git checkout <COMMIT>
 
 **Why it's necessary:** Without on-chain governance, any OS version could run. The whitelist ensures only audited OS versions are used.
 
-**How to verify:** See [Verify the Platform: Step 5](/phala-cloud/attestation/verify-the-platform#step-5-verify-on-chain-os-whitelist)
+**How to verify:** See [Verify the Platform: Step 5](/phala-cloud/attestation/verify-the-platform#step-5-verify-on-chain-os-whitelist) and check published hashes in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images).
 
 ```bash
 cast call <DstackKms_ADDRESS> "allowedOsImages(bytes32)" <OS_IMAGE_HASH>
@@ -233,7 +233,7 @@ cast call <DstackKms_ADDRESS> "allowedOsImages(bytes32)" <OS_IMAGE_HASH>
 
 **Why it's necessary:** All your keys (disk encryption, TLS, signing keys) derive from the KMS root keys. A malicious KMS compromises everything. RTMR3 binding prevents silent KMS substitution.
 
-**How to verify:** See [Verify the Platform: Key Management Verification](/phala-cloud/attestation/verify-the-platform#3-key-management-verification)
+**How to verify:** See [Verify the Platform: Key Management Verification](/phala-cloud/attestation/verify-the-platform#3-key-management-verification) and look up KMS identities in [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
 
 ```javascript
 const events = JSON.parse(quote.event_log);
@@ -249,7 +249,7 @@ console.log('KMS ID:', JSON.parse(keyProvider.event_payload).id);
 
 **Why it's necessary:** Binding to a KMS in RTMR3 is meaningless if that KMS is compromised. You must verify the KMS's complete chain of trust.
 
-**How to verify:** See [Verify the Platform: Step 2](/phala-cloud/attestation/verify-the-platform#step-2-verify-the-kms-itself)
+**How to verify:** See [Verify the Platform: Step 2](/phala-cloud/attestation/verify-the-platform#step-2-verify-the-kms-itself) and verify against [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
 
 ### ☐ KMS Governance
 
@@ -259,7 +259,7 @@ console.log('KMS ID:', JSON.parse(keyProvider.event_payload).id);
 
 **Why it's necessary:** Without governance, any KMS instance could be used. The whitelist ensures only audited KMS instances are trusted.
 
-**How to verify:** See [Verify the Platform: Step 3](/phala-cloud/attestation/verify-the-platform#step-3-verify-kms-governance)
+**How to verify:** See [Verify the Platform: Step 3](/phala-cloud/attestation/verify-the-platform#step-3-verify-kms-governance) and check allowed KMS builds in [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
 
 ```bash
 cast call <DstackKms_ADDRESS> "kmsAllowedAggregatedMrs(bytes32)" <AGGREGATED_MR>
@@ -267,29 +267,23 @@ cast call <DstackKms_ADDRESS> "kmsAllowedAggregatedMrs(bytes32)" <AGGREGATED_MR>
 
 ### ☐ TLS Certificate Binding
 
-**What it prevents:** Certificate impersonation attacks where attacker issues fraudulent certificates.
+**What it provides:** An attested binding between the published certificate manifest and a hardware attestation (`quote.json` on TDX or `attestation.json` on dstack 0.6+).
 
-**How it works:** The TEE generates TLS certificates and publishes evidence files at `/evidences/`. The quote's `reportData` contains a hash of the evidence, cryptographically binding certificate to quote.
+**How it works:** When a custom domain uses `dstack-ingress`, the TEE generates TLS certificates and publishes evidence files at `/evidences/`. (Gateway domains publish evidence at `/.dstack/`, while custom domains using your own certificate are verified against your own PKI.) After validating the quote or attestation and TCB via a trusted DCAP / `dstack-verifier`, compare the authenticated `reportData` (`report_data`) with `sha256(sha256sum.txt)` followed by 32 zero bytes.
 
-**Why it's necessary:** Without binding, anyone (domain owner, CA, cloud provider) could issue valid certificates for your domain. Binding proves the TEE controls the certificate.
+**Why it's necessary:** The binding associates the certificate manifest (`cert-<domain>.pem` and `acme-account.json`) with one verified TEE attestation. Review the ingress code measurement separately to establish which software handled the private key.
 
-**How to verify:** See [Domain Attestation](/phala-cloud/networking/domain-attestation)
-
-```javascript
-// Verify evidence hash in reportData
-const evidenceHash = crypto.createHash('sha256').update(evidenceFiles).digest();
-assert(quote.reportData.includes(evidenceHash));
-```
+**How to verify:** See [Domain Attestation](/phala-cloud/networking/domain-attestation) and [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#what-does-evidences-publish). For Phala Cloud gateway domains, verify gateway measurements against [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways).
 
 ### ☐ CAA Records
 
-**What it prevents:** Unauthorized certificate issuance even if DNS is compromised.
+**What it provides:** A DNS-published policy for future certificate issuance.
 
-**How it works:** CAA DNS records restrict which Certificate Authorities can issue certificates for your domain.
+**How it works:** CAA records constrain participating Certificate Authorities, validation methods, and optionally an ACME account (`accounturi`).
 
-**Why it's necessary:** Without CAA records, any CA could issue certificates. CAA records add defense-in-depth against compromised CAs or DNS attacks.
+**Why it's useful:** CAA adds defense in depth while the intended record remains active. Certificate Transparency monitoring covers certificates that have already been issued.
 
-**How to verify:** See [Domain Attestation: CAA Records](/phala-cloud/networking/domain-attestation)
+**How to verify:** Check the effective CAA policy (including parent-domain inheritance, any `CNAME` targets, and `issuewild` for wildcards) and compare it with the policy details in [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work) and [Domain Attestation](/phala-cloud/networking/domain-attestation).
 
 ```bash
 dig CAA yourdomain.com
@@ -354,7 +348,7 @@ Use this checklist for security audits. All items must pass for complete trustle
 - [ ] KMS's own attestation quote is valid
 - [ ] KMS aggregated MR is whitelisted in DstackKms contract
 
-**Network Layer (Custom Domains Only):**
+**Network Layer (Custom Domains with `dstack-ingress`):**
 - [ ] TLS certificate fingerprint matches served certificate
 - [ ] Evidence files at `/evidences/` cryptographically bind to quote
 - [ ] CAA DNS records restrict certificate issuance
@@ -407,6 +401,7 @@ graph TD
 
 ## Tools and Resources
 
+- **[Phala Cloud Reference Values](https://cloud.phala.com/reference-values)**: Published [OS image](https://cloud.phala.com/reference-values/os-images), [KMS](https://cloud.phala.com/reference-values/kms), [gateway](https://cloud.phala.com/reference-values/gateways), [device](https://cloud.phala.com/reference-values/devices), and script reference values
 - **[Quickstart](/phala-cloud/attestation/quickstart)** - Quick verification (reportData + Cloud API)
 - **[Verify Your Application](/phala-cloud/attestation/verify-your-application)** - Complete application verification
 - **[Verify the Platform](/phala-cloud/attestation/verify-the-platform)** - Complete platform verification

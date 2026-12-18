@@ -1,0 +1,69 @@
+---
+title: Custom Domain FAQ
+description: Answers to common questions about custom domain DNS, routing, certificates, and TLS termination
+---
+
+Phala Cloud routes encrypted TLS traffic to your CVM without decrypting it. Use [Set Up a Custom Domain](/phala-cloud/networking/setup-custom-domain) to configure your domain, and check [Troubleshooting](/phala-cloud/networking/troubleshooting) if a live deployment stops responding.
+
+## Do I have to use dstack-ingress for a custom domain?
+
+No. A custom domain only needs the DNS records shown on the **Domains** page and a domain binding (set through the Dashboard, Phala Cloud API, or `phala domains` CLI). Because Phala Cloud passes encrypted TLS straight to your CVM, you can terminate TLS with your own app, Caddy, Nginx, or any certificate you already own.
+
+Add `dstack-ingress` only when you want your CVM to generate and store TLS private keys, automate Let's Encrypt renewals, and publish attested certificate manifests at `/evidences/`. See [dstack-ingress Overview](/phala-cloud/networking/dstack-ingress/overview).
+
+## Can I use my own TLS certificate?
+
+Yes. Bind the domain to your target port (default `443`), publish the DNS records shown on the **Domains** page, and serve your certificate on that port inside your CVM. Make sure your TLS server listens on `0.0.0.0` and exposes the bound port in `docker-compose.yml`.
+
+## Which DNS records do I need?
+
+Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page. Some apps require only a `CNAME` record; others also require a `TXT` record.
+
+### Dashboard DNS requirements
+
+Dashboard self-serve DNS checks look for a `CNAME` record and, when required, a `TXT` record containing `<app_id>:<port>`.
+
+| Type | Name | Value |
+| --- | --- | --- |
+| TXT (when required) | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
+| CNAME | `<your domain>` | `<target shown on Domains page>` (for example, `gateway.<gateway base domain>`) |
+
+When a `TXT` record is required, add it before the `CNAME` record so resolvers do not cache a missing lookup. Turn off Cloudflare proxy so the `CNAME` stays **DNS only**.
+
+When your `CNAME` target uses a gateway hostname (`GATEWAY_DOMAIN`), use `gateway.<gateway base domain>`. Android rejects hostnames whose first label starts with an underscore (`_`).
+
+### Standalone dstack-ingress DNS behavior
+
+Standalone `dstack-ingress` differs from the dashboard defaults in two cases:
+
+- In `tls-alpn-01` mode, `dstack-ingress` does not write DNS records itself. It requires the DNS operator to publish `<instance_id>:<port>` in the `TXT` record so ACME validation reaches the exact instance running `lego`.
+- In `dns-01` mode on Linode, `dstack-ingress` writes an `A` record instead of a `CNAME`. On Namecheap or Route 53, it writes an `A` record when CAA must coexist at a non-wildcard name.
+
+These setups can serve traffic normally even though they do not satisfy the Dashboard's `CNAME` or `<app_id>:<port>` DNS check.
+
+## How does custom-domain routing work with TLS passthrough?
+
+On gateway-routed apps, the dstack gateway inspects the TLS SNI hostname on incoming connections, reads `_dstack-app-address.<your domain>`, and forwards the encrypted TCP stream to your CVM port without decrypting it. Your CVM owns the private key and terminates TLS itself. Read [TLS Passthrough](/phala-cloud/networking/tls-passthrough) for details on gateway termination vs passthrough.
+
+## Can I expose gRPC or non-HTTP TCP services on a custom domain?
+
+Yes. Clients connect over TLS on port `443`, and your CVM terminates TLS and forwards HTTP/2 or raw TCP to your backend service.
+
+For gRPC, configure HTTP/2 (`h2c` backend) as shown in [Set Up a gRPC Service](/phala-cloud/networking/setup-grpc-service) and [gRPC in Compose](/phala-cloud/networking/dstack-ingress/compose#grpc). For databases or other raw TCP protocols, see [Expose TCP Services](/phala-cloud/networking/expose-tcp-service).
+
+## Why is my domain unreachable even though DNS resolves?
+
+DNS resolution only brings traffic to Phala Cloud's routing layer. Your CVM must also listen for TLS on the bound port and forward to a healthy backend. Check these items in order:
+
+1. Verify `dig CNAME <your domain>` matches the target on the **Domains** page (or `dig A <your domain>` for standalone Linode, Namecheap, or Route 53 setups using `A` records). When a `TXT` record is required, verify `dig TXT _dstack-app-address.<your domain>` returns `<app_id>:<port>` (or `<instance_id>:<port>` for `tls-alpn-01`).
+2. Confirm a TLS server (your app, proxy, or `dstack-ingress`) is listening on the bound port (default `443`) on `0.0.0.0`.
+3. Verify your backend container is running and reachable from the TLS terminator on the internal Docker network.
+4. Test the TLS certificate with `openssl s_client -connect <your domain>:443 -servername <your domain>`.
+
+If you use `dstack-ingress`, follow [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting). For general port or container issues, see [Troubleshooting](/phala-cloud/networking/troubleshooting).
+
+## Where do I store DNS credentials or troubleshoot certificates?
+
+Store DNS API tokens in Phala Cloud **Encrypted Secrets**, never in `docker-compose.yml` or git repositories. See [Compose & DNS Providers](/phala-cloud/networking/dstack-ingress/compose#dns-providers) for the exact variable names per provider.
+
+To understand certificate profiles, rate limits, CAA records, and `/evidences/`, read [Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates). For issuance errors and log events, check [Logs & Troubleshooting](/phala-cloud/networking/dstack-ingress/troubleshooting).
