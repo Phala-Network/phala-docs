@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 304c69a1ec696399d53bbad84c5df73251ea3200. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at 54d40314d7f481a9930f2959f0daa13927a1c739. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -128,6 +128,165 @@ paths:
                 error:
                   message: "Invalid 'zdr' query parameter. The only accepted value is 'true'; omit it for unfiltered results."
                   type: invalid_request_error
+
+  /models/{author}/{slug}/endpoints:
+    get:
+      summary: List all endpoints for a model
+      description: >-
+        Returns the endpoints of one model: each provider that serves it, with its specs, price,
+        measured performance, and verification pointers.
+      operationId: listModelEndpoints
+      tags: [Endpoints]
+      security: []
+      x-mint:
+        content: |
+          No API key is needed. The path takes a model id from
+          [`GET /v1/models`](/api-reference/models/list-models), which is `author/slug`. A
+          [latest alias](/guides/latest-aliases) answers with the endpoints of the model it points
+          to.
+
+          The providers, prices, and visibility are the ones the catalog gives the same caller:
+          send a [subscription key](/get-started/subscriptions#create-a-subscription-key) as a
+          bearer token to see the endpoints for that key, as on the model list.
+
+          Every endpoint of a model carries the model's own specs and price.
+
+          ## Performance figures
+
+          The figures are recomputed every 5 minutes from requests served through the gateway.
+
+          - **Uptime** is the share of minutes in the window that were not down, as a percentage.
+            A minute is down when it has 3 or more counted requests and fewer than 80% of them
+            succeeded. Rate-limited requests and failures caused by the request itself are not
+            counted.
+          - **Latency** is the time to first token in milliseconds.
+          - **Throughput** is output tokens per second after the first token. `p90` is the speed
+            90% of requests reached or exceeded, so it is lower than `p50`.
+
+          Latency and throughput are measured on completed streaming responses of 50 or more
+          output tokens. A figure is `null` when its window has no request to measure.
+
+          ## Verification
+
+          Every request on `inference.phala.com` is served on an attested provider. `verification`
+          names the gateway upstreams behind an endpoint and the path that lists their current
+          attested sessions, so you can inspect what was verified before sending a prompt. See
+          [List sessions](/api-reference/verification/list-sessions) and
+          [Attested routing](/guides/attested-routing).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/models/z-ai/glm-5.3/endpoints
+        - lang: bash
+          label: Providers and uptime
+          source: |
+            curl -s https://inference.phala.com/v1/models/z-ai/glm-5.3/endpoints \
+              | jq -r '.data.endpoints[] | [.provider_name, .uptime_last_1d] | @tsv'
+        - lang: bash
+          label: Sessions of an endpoint
+          source: |
+            # Take the sessions path from the response, then list the sessions.
+            sessions_path=$(curl -s https://inference.phala.com/v1/models/z-ai/glm-5.3/endpoints \
+              | jq -r '.data.endpoints[0].verification.sessions_path')
+            curl -s "https://inference.phala.com/v1$sessions_path" | jq '.sessions[].upstream_name'
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: The part of the model id before the slash, for example `z-ai`.
+          schema: { type: string }
+          example: z-ai
+        - name: slug
+          in: path
+          required: true
+          description: The part of the model id after the slash, for example `glm-5.3`.
+          schema: { type: string }
+          example: glm-5.3
+      responses:
+        '200':
+          description: The model and its endpoints.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ModelEndpoints'
+              examples:
+                endpoints:
+                  summary: Two endpoints, parameters shortened
+                  value:
+                    data:
+                      id: z-ai/glm-5.3
+                      name: "Z.ai: GLM 5.3"
+                      created: 1788145378
+                      description: GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks.
+                      architecture:
+                        modality: text->text
+                        input_modalities: [text]
+                        output_modalities: [text]
+                        tokenizer: Other
+                        instruct_type: null
+                      endpoints:
+                        - name: phala | z-ai/glm-5.3
+                          model_id: z-ai/glm-5.3
+                          model_name: "Z.ai: GLM 5.3"
+                          provider_name: phala
+                          tag: phala
+                          context_length: 1048576
+                          max_completion_tokens: 131072
+                          max_prompt_tokens: null
+                          quantization: null
+                          supported_parameters: [max_tokens, reasoning, temperature, tools, top_p]
+                          pricing:
+                            prompt: "0.0000014"
+                            completion: "0.0000044"
+                            input_cache_read: "0.00000026"
+                          service_tier: null
+                          status: 0
+                          uptime_last_5m: 100
+                          uptime_last_30m: 100
+                          uptime_last_1d: 99.51
+                          latency_last_30m: { p50: 972, p75: 1128, p90: 1379, p99: 3283 }
+                          throughput_last_30m: { p50: 146.3, p75: 115, p90: 96.6, p99: 34.5 }
+                          verification:
+                            upstream_names: [phala-412]
+                            sessions_path: /aci/sessions?model=z-ai%2Fglm-5.3
+                        - name: tinfoil | z-ai/glm-5.3
+                          model_id: z-ai/glm-5.3
+                          model_name: "Z.ai: GLM 5.3"
+                          provider_name: tinfoil
+                          tag: tinfoil
+                          context_length: 1048576
+                          max_completion_tokens: 131072
+                          max_prompt_tokens: null
+                          quantization: null
+                          supported_parameters: [max_tokens, reasoning, temperature, tools, top_p]
+                          pricing:
+                            prompt: "0.0000014"
+                            completion: "0.0000044"
+                            input_cache_read: "0.00000026"
+                          service_tier: null
+                          status: 0
+                          uptime_last_5m: null
+                          uptime_last_30m: 100
+                          uptime_last_1d: 100
+                          latency_last_30m: null
+                          throughput_last_30m: null
+                          verification:
+                            upstream_names: [tinfoil]
+                            sessions_path: /aci/sessions?model=z-ai%2Fglm-5.3
+        '404':
+          description: The model id is unknown, or the model is not listed to this caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  message: not found
+                  type: not_found_error
 
   /chat/completions:
     post:
@@ -2582,6 +2741,141 @@ components:
               type: string
               description: Name of that model.
 
+
+    ModelEndpoints:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The model id as requested, including an alias.
+        name:
+          type: string
+          description: Human-readable name.
+        created:
+          type: integer
+          description: Unix timestamp when the model was added.
+        description:
+          type: string
+          description: Description of the model. Empty when it has none.
+        architecture:
+          type: object
+          properties:
+            modality:
+              type: string
+              description: Inputs and outputs in one string, for example `text+image->text`.
+            input_modalities:
+              type: array
+              items: { type: string }
+            output_modalities:
+              type: array
+              items: { type: string }
+            tokenizer:
+              type: string
+              description: Always `Other`. The tokenizer family is not published.
+            instruct_type:
+              type: "null"
+              description: Always `null`.
+        endpoints:
+          type: array
+          description: One entry per provider serving the model.
+          items:
+            $ref: '#/components/schemas/ModelEndpoint'
+
+    ModelEndpoint:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The provider and the model id, for example `phala | z-ai/glm-5.3`.
+        model_id:
+          type: string
+          description: Id of the model served. Under an alias, the model the alias points to.
+        model_name:
+          type: string
+          description: Name of the model served.
+        provider_name:
+          type: string
+          description: The provider, as listed in the model's `providers`.
+        tag:
+          type: string
+          description: The same value as `provider_name`.
+        context_length:
+          type: [integer, "null"]
+          description: Maximum context window, in tokens. `null` when the model states none.
+        max_completion_tokens:
+          type: [integer, "null"]
+          description: Maximum output length, in tokens. `null` when the model states none.
+        max_prompt_tokens:
+          type: "null"
+          description: Always `null`. There is no separate input limit.
+        quantization:
+          type: [string, "null"]
+          description: Quantization of the served weights, when known.
+        supported_parameters:
+          type: array
+          items: { type: string }
+          description: Request parameters accepted. See [Parameters](/api-reference/parameters).
+        pricing:
+          type: object
+          description: >-
+            Prices in USD per token, as in the model list. Omitted for a subscription key that
+            cannot use the balance.
+          properties:
+            prompt: { type: string }
+            completion: { type: string }
+            input_cache_read: { type: string }
+        service_tier:
+          type: "null"
+          description: Always `null`. Every endpoint is a standard endpoint.
+        status:
+          type: integer
+          description: Always `0`. Only endpoints in service are listed.
+        uptime_last_5m:
+          type: [number, "null"]
+          description: Uptime percentage over the last 5 minutes. `null` without a counted request.
+        uptime_last_30m:
+          type: [number, "null"]
+          description: Uptime percentage over the last 30 minutes. `null` without a counted request.
+        uptime_last_1d:
+          type: [number, "null"]
+          description: Uptime percentage over the last day. `null` without a counted request.
+        latency_last_30m:
+          description: >-
+            Time to first token in milliseconds over the last 30 minutes. `null` without a
+            measured request.
+          oneOf:
+            - $ref: '#/components/schemas/EndpointPercentiles'
+            - type: "null"
+        throughput_last_30m:
+          description: >-
+            Output tokens per second over the last 30 minutes. `pN` is the speed N% of requests
+            reached or exceeded. `null` without a measured request.
+          oneOf:
+            - $ref: '#/components/schemas/EndpointPercentiles'
+            - type: "null"
+        verification:
+          type: object
+          description: Where to find the attested sessions behind this endpoint.
+          properties:
+            upstream_names:
+              type: array
+              items: { type: string }
+              description: >-
+                The gateway upstreams serving this endpoint. Each is an `upstream_name` in the
+                sessions list.
+            sessions_path:
+              type: string
+              description: >-
+                Path, relative to the API base URL, that lists the current attested sessions for
+                this model.
+
+    EndpointPercentiles:
+      type: object
+      properties:
+        p50: { type: number }
+        p75: { type: number }
+        p90: { type: number }
+        p99: { type: number }
 
     ChatCompletionRequest:
       type: object
