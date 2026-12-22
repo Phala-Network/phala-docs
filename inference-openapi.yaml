@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 5791eb2dbb6ad7615eb25aa086d9006db3949951. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at d6dfc3af4159b6e337cfd405367953e003857464. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -2951,16 +2951,26 @@ components:
           description: The same value as `provider_name`.
         context_length:
           type: [integer, "null"]
-          description: Maximum context window, in tokens. `null` when the model states none.
+          description: >-
+            Maximum context window of this provider, in tokens: the provider's own where stated,
+            otherwise the model's. When several machines serve the provider, the smallest of
+            them. `null` when neither states one.
         max_completion_tokens:
           type: [integer, "null"]
-          description: Maximum output length, in tokens. `null` when the model states none.
+          description: >-
+            Maximum output length of this provider, in tokens: the provider's own where stated,
+            otherwise the model's. When several machines serve the provider, the smallest of
+            them. `null` when neither states one.
         max_prompt_tokens:
           type: "null"
           description: Always `null`. There is no separate input limit.
         quantization:
           type: [string, "null"]
-          description: Quantization of the served weights, when known.
+          enum: [int4, int8, fp4, mxfp4, nvfp4, fp6, fp8, mxfp8, fp16, bf16, fp32, unknown, null]
+          description: >-
+            Quantization of the weights this provider serves, using OpenRouter's levels: the
+            provider's own when all its machines state the same one, otherwise the model's.
+            `null` when neither is known.
         supported_parameters:
           type: array
           items: { type: string }
