@@ -5,6 +5,8 @@ description: Why the dev box uses certificates, how long they last, and what rem
 
 ## Why certificates?
 
+This page applies to dev boxes that run the certificate image. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview) to check yours.
+
 A list of authorized keys is delivered to the CVM by the machine that hosts it. A compromised host could swap in its own key. A certificate is different. Phala Cloud signs it, and the dev box checks the signature against a public key that is part of your measured app configuration. The host cannot forge one.
 
 Your own SSH key does not change. It proves who you are. The certificate says Phala Cloud agreed to let that key in for a short time.

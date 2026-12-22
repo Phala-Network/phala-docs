@@ -4,19 +4,19 @@ description: Connect to your CVM via SSH for debugging and management
 ---
 
 <Warning>
-SSH works only on development setups. On dstack 0.6 and newer, you add a [dev box](/phala-cloud/networking/dev-box/overview) container to your app. On dstack 0.5 and older, you select a "dstack-dev" OS image. Production images have SSH turned off for security. Passwords do not work on either path.
+SSH works only on development setups. On dstack 0.6.0 and newer, you add a [dev box](/phala-cloud/networking/dev-box/overview) container to your app. On dstack 0.5 and older, you select a "dstack-dev" OS image. Production images have SSH turned off for security. Passwords do not work on either path.
 </Warning>
 
 Which steps you follow depends on your dstack version:
 
-- **dstack 0.6 and newer:** use a dev box. New dev boxes accept short-lived SSH certificates. Start with the [Dev Box overview](/phala-cloud/networking/dev-box/overview).
+- **dstack 0.6.0 and newer:** use a dev box. A dev box that runs the certificate image accepts short-lived SSH certificates. The image in your compose decides this. Start with the [Dev Box overview](/phala-cloud/networking/dev-box/overview).
 - **dstack 0.5 and older:** the dev OS image accepts the keys you saved in your account. Start with [SSH on dstack 0.5](#ssh-on-dstack-05-and-older).
 
 The Phala CLI connects you through the secure gateway tunnel in one command on both paths.
 
 ## SSH on dstack 0.6 and newer
 
-dstack 0.6 and newer have no dev OS image. SSH comes from a dev box container in your compose, and a new dev box accepts short-lived certificates instead of authorized keys. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview) to find out which dev box you have, and [Connect with the CLI](/phala-cloud/networking/dev-box/connect) to sign in.
+dstack 0.6 and newer have no dev OS image. SSH comes from a dev box container in your compose. A dev box that runs the certificate image accepts short-lived certificates instead of authorized keys, and one that runs the older image still uses keys. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview) to find out which dev box you have, and [Connect with the CLI](/phala-cloud/networking/dev-box/connect) to sign in.
 
 ## SSH on dstack 0.5 and older
 
@@ -92,7 +92,7 @@ Host my-cvm
     ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
 ```
 
-Replace `<app-id>` with your application ID and `<gateway-name>` with the gateway shown in your app's addresses. For a certificate dev box on dstack 0.6, see [Use the API and plain ssh](/phala-cloud/networking/dev-box/api).
+Replace `<app-id>` with your application ID and `<gateway-name>` with the gateway shown in your app's addresses. For a dev box that runs the certificate image, see [Use the API and plain ssh](/phala-cloud/networking/dev-box/api).
 
 **macOS users:** If you encounter connection timeouts, you may have LibreSSL instead of OpenSSL. Install OpenSSL via Homebrew and use the full path: `/opt/homebrew/bin/openssl`.
 
@@ -126,7 +126,7 @@ Remember to switch to a Production OS image when you're done debugging. On dstac
 
 | Issue | Solution |
 |-------|----------|
-| Permission denied on dstack 0.6 | The key is probably not allowed on the CVM, or your CLI is too old for certificates. Run `phala ssh-keys show` to see which keys the CVM allows. Save the key with `phala ssh-keys add`, allow it with `phala ssh-keys grant`, and update the CLI. |
+| Permission denied on a certificate dev box | The key is probably not allowed on the CVM, or your CLI is too old for certificates. Run `phala ssh-keys show` to see which keys the CVM allows. Save the key with `phala ssh-keys add`, allow it with `phala ssh-keys grant`, and update the CLI. |
 | Permission denied on dstack 0.5 | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, use Code Update to add a key. |
 | Connection refused | Confirm you deployed with a dev OS image (dstack 0.5) or a dev box (dstack 0.6), not Production |
 | Connection timeout | Run `phala ssh -v` to see detailed connection info |
