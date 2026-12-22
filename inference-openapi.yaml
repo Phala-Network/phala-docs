@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 54d40314d7f481a9930f2959f0daa13927a1c739. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at 5791eb2dbb6ad7615eb25aa086d9006db3949951. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -287,6 +287,156 @@ paths:
                 error:
                   message: not found
                   type: not_found_error
+
+  /providers:
+    get:
+      summary: List all providers
+      description: >-
+        Returns the providers that serve the models in the catalog, with the policies and status
+        page each one publishes and whether it operates under zero data retention.
+      operationId: listProviders
+      tags: [Providers]
+      security: []
+      x-mint:
+        content: |
+          No API key is needed. The list covers the providers of the models the catalog gives the
+          same caller: send a [subscription key](/get-started/subscriptions#create-a-subscription-key)
+          as a bearer token to see the providers for that key, as on the model list.
+
+          Available on the Rapid gateway (`rapid.inference.phala.com`) since December 21, 2026, and on
+          the Stable gateway (`inference.phala.com`) from December 29, 2026. See
+          [Release measurements](/guides/release-measurements).
+
+          Every value is one the provider publishes about itself. A field the provider does not
+          publish is `null` rather than inferred.
+
+          `zdr` and `tee` are the provider properties the catalog filters select by: a model is
+          listed under `?zdr=true` when one of its providers has `zdr: true`. To list the endpoints
+          of those providers, use
+          [Preview the impact of ZDR](/api-reference/endpoints/preview-the-impact-of-zdr-on-the-available-endpoints).
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/providers
+        - lang: bash
+          label: Zero data retention providers
+          source: |
+            curl -s https://inference.phala.com/v1/providers \
+              | jq -r '.data[] | select(.zdr) | .slug'
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Provider'
+              examples:
+                providers:
+                  summary: Two providers
+                  value:
+                    data:
+                      - slug: phala
+                        name: Phala
+                        privacy_policy_url: https://phala.com/privacy
+                        terms_of_service_url: https://phala.com/terms
+                        status_page_url: https://status.phala.network
+                        headquarters: null
+                        datacenters: null
+                        zdr: true
+                        tee: true
+                      - slug: privatemode
+                        name: Privatemode
+                        privacy_policy_url: https://www.privatemode.ai/privacy-policy
+                        terms_of_service_url: https://www.privatemode.ai/terms-of-service
+                        status_page_url: https://status.privatemode.ai
+                        headquarters: DE
+                        datacenters: null
+                        zdr: false
+                        tee: true
+
+  /endpoints/zdr:
+    get:
+      summary: Preview the impact of ZDR on the available endpoints
+      description: >-
+        Returns every endpoint whose provider operates under zero data retention, across the
+        models in the catalog.
+      operationId: listEndpointsZdr
+      tags: [Endpoints]
+      security: []
+      x-mint:
+        content: |
+          No API key is needed. The endpoints are those of the models the catalog gives the same
+          caller: send a [subscription key](/get-started/subscriptions#create-a-subscription-key)
+          as a bearer token to see the endpoints for that key.
+
+          Available on the Rapid gateway (`rapid.inference.phala.com`) since December 21, 2026, and on
+          the Stable gateway (`inference.phala.com`) from December 29, 2026. See
+          [Release measurements](/guides/release-measurements).
+
+          Each entry is the one
+          [List all endpoints for a model](/api-reference/endpoints/list-all-endpoints-for-a-model)
+          gives for that model and provider, with the same performance figures and verification
+          pointers. Only providers with `zdr: true` in
+          [List all providers](/api-reference/providers/list-all-providers) appear. A
+          [latest alias](/guides/latest-aliases) is left out, since its endpoints are those of the
+          model it points to.
+      x-codeSamples:
+        - lang: bash
+          label: cURL
+          source: |
+            curl https://inference.phala.com/v1/endpoints/zdr
+        - lang: bash
+          label: Models with a ZDR endpoint
+          source: |
+            curl -s https://inference.phala.com/v1/endpoints/zdr \
+              | jq -r '.data[].model_id' | sort -u
+      responses:
+        '200':
+          description: The endpoints of zero data retention providers.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModelEndpoint'
+              examples:
+                endpoints:
+                  summary: One endpoint, parameters shortened
+                  value:
+                    data:
+                      - name: phala | z-ai/glm-5.3
+                        model_id: z-ai/glm-5.3
+                        model_name: "Z.ai: GLM 5.3"
+                        provider_name: phala
+                        tag: phala
+                        context_length: 1048576
+                        max_completion_tokens: 131072
+                        max_prompt_tokens: null
+                        quantization: null
+                        supported_parameters: [max_tokens, reasoning, temperature, tools, top_p]
+                        pricing:
+                          prompt: "0.0000014"
+                          completion: "0.0000044"
+                          input_cache_read: "0.00000026"
+                        service_tier: null
+                        status: 0
+                        uptime_last_5m: 100
+                        uptime_last_30m: 100
+                        uptime_last_1d: 99.93
+                        latency_last_30m: { p50: 831, p75: 955, p90: 1113, p99: 5553 }
+                        throughput_last_30m: { p50: 183.5, p75: 160.1, p90: 129, p99: 75.2 }
+                        verification:
+                          upstream_names: [phala-412]
+                          sessions_path: /aci/sessions?model=z-ai%2Fglm-5.3
 
   /chat/completions:
     post:
@@ -2868,6 +3018,42 @@ components:
               description: >-
                 Path, relative to the API base URL, that lists the current attested sessions for
                 this model.
+
+    Provider:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: The name the catalog lists the provider under, as in a model's `providers`.
+        name:
+          type: string
+          description: Display name.
+        privacy_policy_url:
+          type: [string, "null"]
+          description: The provider's privacy policy.
+        terms_of_service_url:
+          type: [string, "null"]
+          description: The provider's terms of service.
+        status_page_url:
+          type: [string, "null"]
+          description: The provider's status page. `null` when it publishes none.
+        headquarters:
+          type: [string, "null"]
+          description: >-
+            ISO 3166-1 alpha-2 code of the country the provider states it is based in. `null` when
+            it states none.
+        datacenters:
+          type: [array, "null"]
+          items: { type: string }
+          description: >-
+            ISO 3166-1 alpha-2 codes of the countries of the provider's datacenters. `null` when
+            not published.
+        zdr:
+          type: boolean
+          description: Whether the provider operates under zero data retention.
+        tee:
+          type: boolean
+          description: Whether the gateway serves the provider attested.
 
     EndpointPercentiles:
       type: object
