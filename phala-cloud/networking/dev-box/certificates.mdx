@@ -1,0 +1,26 @@
+---
+title: Certificates and Lifetime
+description: Why the dev box uses certificates, how long they last, and what removing a key does
+---
+
+## Why certificates?
+
+A list of authorized keys is delivered to the CVM by the machine that hosts it. A compromised host could swap in its own key. A certificate is different. Phala Cloud signs it, and the dev box checks the signature against a public key that is part of your measured app configuration. The host cannot forge one.
+
+Your own SSH key does not change. It proves who you are. The certificate says Phala Cloud agreed to let that key in for a short time.
+
+## How long does a certificate last?
+
+One hour by default. A workspace owner or admin can change it to any time from 5 minutes to 24 hours. Open the workspace **Settings** and edit **SSH certificate lifetime**. You cannot choose the lifetime for a single request.
+
+A certificate keeps working until it expires, so a shorter lifetime closes access sooner. The CLI renews certificates for you, so a short lifetime costs you nothing.
+
+## What happens when I remove a key?
+
+Removing or revoking a key stops new certificates from being issued for it. A certificate you already have keeps working until it expires. An open SSH session stays open.
+
+An app ID certificate is accepted by every instance of the app. Revoking a key only stops new certificates from being issued. Certificates already issued stay valid on all instances until they expire. Set a short lifetime if you need access to end quickly.
+
+## What is the principal?
+
+Every certificate names one ID, called the principal. Phala Cloud uses the instance ID when it can confirm it, so the certificate works for one CVM only. Otherwise it uses the app ID, and the certificate works for every instance of the app. The gateway host name for SSH uses this ID. The CLI and the API response give it to you, so you rarely need to look it up.
