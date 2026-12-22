@@ -30,7 +30,11 @@ A CVM keeps the dev box image written in its compose until you change it. The ds
 
 ### How do I tell which one I have?
 
-Open your CVM's `docker-compose.yml`, the one you deployed with or the one shown for the CVM in the dashboard. Find the `dev-box` service and read its `image:` line. Compare the tag with the table above.
+1. Run `phala cvms get <cvm-id> --include-compose`. It prints the compose configuration of the CVM.
+2. Find the `dev-box` service.
+3. Read its `image:` line and compare it with the table above.
+
+You can also open the `docker-compose.yml` you deployed with.
 
 The `environment` of the service is a second hint. A certificate dev box has `SSH_USER_CA_KEYS`. A legacy dev box has `SSH_AUTHORIZED_KEYS`.
 
