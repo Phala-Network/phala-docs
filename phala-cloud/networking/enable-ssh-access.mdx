@@ -113,11 +113,11 @@ principal=$(echo "$resp" | jq -r .principal)
 echo "$principal"
 ```
 
-**3. Connect through the gateway.** Use the `principal` you saved in the host name. Replace `<gateway-domain>` with the gateway shown in your app's addresses:
+**3. Connect through the gateway.** Replace `<principal>` with the `principal` you saved above. Replace `<gateway-domain>` with the gateway shown in your app's addresses:
 
 ```text
 Host my-cvm
-    HostName <principal>-22.<gateway-domain>   # the value of $principal
+    HostName <principal>-22.<gateway-domain>
     User root
     Port 443
     IdentityFile ~/.ssh/id_ed25519
