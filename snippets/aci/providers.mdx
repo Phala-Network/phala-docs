@@ -63,7 +63,7 @@ it; anything not established is `Unknown`. See
 | Claim | Tinfoil | NEAR AI | Chutes | Phala | Privatemode | 0G | Fortanix (ArmetAI) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `tee_attested` | Hardware-proven | Hardware-proven | Hardware-proven | Hardware-proven | Verifier-derived | Hardware-proven | Hardware-proven |
-| `no_unattested_accelerators` | Unknown | Unknown | Unknown | Hardware-proven (per-GPU CC mode) | Unknown | Unknown | Unknown |
+| `no_unattested_accelerators` | Verifier-derived (GPU-free router) | Unknown | Refuted (Protected PCIe) or Unknown | Hardware-proven (per-GPU CC mode) | Unknown | Unknown | Unknown |
 | `tcb_up_to_date` | Verifier-derived | Tri-state | Tri-state | Tri-state | Unknown | Tri-state | Tri-state |
 | `os_known_good` | Unknown | Unknown | Unknown | Verifier-derived | Unknown | Unknown | Unknown |
 | `serving_software_known_good` | Verifier-derived (Sigstore) | Unknown | Unknown | Unknown | Unknown | Unknown | Verifier-derived (operator pin) |
@@ -77,8 +77,12 @@ Notes:
 - **`no_unattested_accelerators`** is hardware-proven for Phala when the attested VM configuration
   passes in no NVSwitches and turns hotplug off, and dstack OS attested every GPU at boot in per-GPU
   confidential-computing mode (or the CVM has no GPUs). Protected PCIe mode, NVSwitches passed in,
-  or hotplug on leave it `Unknown`. The other providers leave it `Unknown`; Chutes and ArmetAI
-  record their NRAS result in `extra` as `gpu_verified`.
+  or hotplug on leave it `Unknown`. Tinfoil's claim is verifier-derived: its verified router has
+  no GPU and debug off, and its signed code forwards only to enclaves it verifies, which attest
+  every GPU at boot. Chutes never asserts it: the claim is refuted when the GPUs'
+  signed reports show Protected PCIe mode, because NVLink traffic is then unencrypted and passes
+  through NVSwitches without evidence, and `Unknown` otherwise. The other providers leave it
+  `Unknown`. Chutes and ArmetAI record their NRAS result in `extra` as `gpu_verified`.
 - **`tcb_up_to_date`** is tri-state when the verifier reports a TCB status: an up-to-date platform
   asserts it, a stale platform refutes it, and an absent status is `Unknown`. Tinfoil's verifier
   requires an up-to-date TCB but exposes no separate status, so its claim is verifier-derived.

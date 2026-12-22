@@ -153,7 +153,10 @@ claim but a fact in `extra`, such as `num_gpus`.
 
 A Phala-direct session asserts it as `hardware_proven` when the attested VM configuration passes in
 no NVSwitches and turns PCI hotplug off, and dstack OS attested every GPU at boot in per-GPU
-confidential-computing mode or the CVM has no GPUs. Every other provider leaves it `unknown`, and
+confidential-computing mode or the CVM has no GPUs. A Tinfoil session asserts it as
+`verifier_derived` from its verified, GPU-free router, whose signed code forwards only to enclaves
+it verifies. A Chutes session refutes it when its GPUs report Protected PCIe mode. Every other
+session leaves it `unknown`, and
 the [gateway's claim derivation](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/attested-session-system.md#accelerators)
 gives each reason. Their GPU check results, such as `gpu_verified`, stay in `extra`.
 
