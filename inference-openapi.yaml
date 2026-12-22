@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at d6dfc3af4159b6e337cfd405367953e003857464. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at 47bb311890ed8305696be04c8d71963e9c536e7c. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -613,6 +613,15 @@ paths:
                           properties:
                             location: { type: string }
                           required: [location]
+              ignore_providers:
+                summary: Skip some providers
+                value:
+                  model: z-ai/glm-5.3
+                  messages:
+                    - role: user
+                      content: What is confidential AI?
+                  provider:
+                    ignore: [tinfoil, 0g-private-computer]
               zero_data_retention:
                 summary: Only providers with zero data retention
                 value:
@@ -3889,8 +3898,38 @@ components:
         Routing constraints for this request. Fields are applied together, and the request is
         served only by a provider that satisfies all of them. The constraints hold for the whole
         request, including failover, so a retry cannot fall back to a provider that does not
-        satisfy them. See [Attested routing](/guides/attested-routing).
+        satisfy them. See [Provider routing](/guides/provider-routing) and
+        [Attested routing](/guides/attested-routing).
       properties:
+        order:
+          type: array
+          items: { type: string }
+          example: [phala]
+          description: >-
+            Providers to try first, in this order; the model's other providers follow as fallbacks
+            unless `allow_fallbacks` is `false`. Names are the `provider_name` values of
+            [the model's endpoints](/api-reference/endpoints/list-all-endpoints-for-a-model), not
+            case sensitive. Currently only `phala` is accepted; any other name returns `404`.
+        allow_fallbacks:
+          type: boolean
+          default: true
+          description: >-
+            `false` keeps the request on providers you chose: with `order`, only the providers in
+            it; without `order`, only the top-ranked provider, with no retry on another.
+        only:
+          type: array
+          items: { type: string }
+          example: [phala]
+          description: >-
+            Providers allowed for this request. Currently only `phala` is accepted; any other name
+            returns `404`.
+        ignore:
+          type: array
+          items: { type: string }
+          example: [tinfoil]
+          description: >-
+            Providers to skip for this request. A name that does not serve the model has no
+            effect. `phala` cannot be ignored; ignoring it returns `404`.
         zdr:
           type: boolean
           default: false
