@@ -40,7 +40,7 @@ The variables you can change to config networking features.
 | Variable | Type | Purpose |
 |----------|------|---------|
 | `DSTACK_ROOT_PASSWORD` | string | Root password inside the CVM (dev images only). SSH rejects it since dstack 0.5.6 |
-| `DSTACK_ROOT_PUBLIC_KEY` | string | SSH public key (dev OS images on dstack 0.5 and older, and dev boxes deployed before certificate support; a new certificate dev box ignores it) |
+| `DSTACK_ROOT_PUBLIC_KEY` | string | SSH public key (dev OS images on dstack 0.5 and older, and dev boxes that run the older key-based image; a dev box that runs the certificate image ignores it) |
 
 ### Custom Domains & dstack-ingress
 
