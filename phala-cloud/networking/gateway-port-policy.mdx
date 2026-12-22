@@ -66,6 +66,8 @@ To block public access without breaking logs or attestation, choose **Phala Clou
 
 Omitting port `22` from a restricted policy blocks SSH through the gateway. Keep `22` in the policy if you connect over SSH; see [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).
 
+The dev box that Phala Cloud adds on dstack 0.6 also turns on PROXY protocol for port `22`, so SSH sees real client addresses. If you write your own dev box compose, set `SSH_PROXY_PROTOCOL=true` in the dev box **and** `pp` on port `22` in the policy. Setting only one breaks SSH. See [See real client addresses](/phala-cloud/networking/enable-ssh-access#see-real-client-addresses).
+
 ## PROXY protocol
 
 Enable PROXY protocol on a port only when the service listening on it expects a PROXY header before application data. Listeners expecting plain HTTP, TLS, or SSH reject connections that start with a PROXY header (HTTP servers typically reply with `400`).

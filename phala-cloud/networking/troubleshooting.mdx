@@ -160,9 +160,9 @@ grpcurl -plaintext localhost:50051 list
 
 ## SSH Access Denied
 
-### Development OS Required
+### Development OS or Dev Box Required
 
-SSH only works with development OS images. Production images have SSH disabled.
+SSH only works with development OS images (dstack 0.5 and older) or with a dev box in your compose (dstack 0.6 and newer). Production images have SSH disabled.
 
 ### Debug with Verbose Mode
 
@@ -176,7 +176,9 @@ This shows detailed connection information including gateway resolution and SSH 
 
 ### Check SSH Keys
 
-SSH keys from Account Settings are only injected at CVM creation time. If you added keys after deployment, use Code Update to set `DSTACK_ROOT_PUBLIC_KEY`.
+**dstack 0.6 and newer:** the dev box accepts short-lived certificates only. Phala Cloud signs a certificate for your key when the key is saved in your account and allowed on the CVM. If you see `Permission denied (publickey)`, run `phala ssh-keys show` to see which keys the CVM allows, then run `phala ssh-keys grant` for yours. A raw key sent through `DSTACK_AUTHORIZED_KEYS` or `DSTACK_ROOT_PUBLIC_KEY` does nothing on a certificate dev box. Also update the Phala CLI: older versions cannot sign in to certificate dev boxes. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access#ssh-on-dstack-06-and-newer).
+
+**dstack 0.5 and older:** SSH keys from Account Settings are only injected at CVM creation time. If you added keys after deployment, use Code Update to set `DSTACK_ROOT_PUBLIC_KEY`.
 
 ### macOS OpenSSL Issue
 

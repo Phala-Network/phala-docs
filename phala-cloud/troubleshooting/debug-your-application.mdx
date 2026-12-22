@@ -6,7 +6,7 @@ title: Debug Application
 When deploying on Phala Cloud, you choose between two CVM base images:
 
 - **`dstack-<version>`** (Production): No remote access. Use this for production deployments.
-- **`dstack-dev-<version>`** (Development): Allows SSH access for debugging.
+- **`dstack-dev-<version>`** (Development, dstack 0.5 and older): Allows SSH access for debugging. On dstack 0.6 and newer there is no dev image. Add a dev box to your compose instead.
 
 <Note type="danger">
 Development images are not recommended for production environments.
