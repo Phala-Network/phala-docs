@@ -238,11 +238,11 @@ include it in your Docker image.
 | Variable | Required | Description |
 | --- | --- | --- |
 | `DSTACK_ROOT_PASSWORD` | No | Linux root password inside the CVM. Since dstack 0.5.6, SSH rejects password logins, so this does not get you an SSH session. If you do not set it, a random 32-character password is generated. |
-| `DSTACK_ROOT_PUBLIC_KEY` | No | SSH public key added to `/home/root/.ssh/authorized_keys`. Dev OS images (dstack 0.5 and older) only. |
-| `DSTACK_AUTHORIZED_KEYS` | No | SSH authorized keys for `/home/root/.ssh/authorized_keys`. Overwrites `DSTACK_ROOT_PUBLIC_KEY` if both are set. Dev OS images (dstack 0.5 and older) only. |
+| `DSTACK_ROOT_PUBLIC_KEY` | No | SSH public key added to `/home/root/.ssh/authorized_keys`. Dev OS images (dstack 0.5 and older) and dev boxes deployed before certificate support only. |
+| `DSTACK_AUTHORIZED_KEYS` | No | SSH authorized keys for `/home/root/.ssh/authorized_keys`. Overwrites `DSTACK_ROOT_PUBLIC_KEY` if both are set. Dev OS images (dstack 0.5 and older) and dev boxes deployed before certificate support only. |
 
 <Note>
-The certificate dev box on dstack 0.6 ignores these variables. It signs people in with short-lived certificates. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access#ssh-on-dstack-06-and-newer).
+A new certificate dev box on dstack 0.6 ignores these variables. It signs people in with short-lived certificates. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access#ssh-on-dstack-06-and-newer).
 </Note>
 
 <Warning>

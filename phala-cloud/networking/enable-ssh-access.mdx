@@ -16,7 +16,7 @@ The Phala CLI connects you through the secure gateway tunnel in one command on b
 
 ## SSH on dstack 0.6 and newer
 
-dstack 0.6 has no dev OS image. Instead, a dev box container runs next to your app and serves SSH. The container only accepts certificates. It ignores authorized keys placed in the CVM's config or environment.
+dstack 0.6 has no dev OS image. Instead, a dev box container runs next to your app and serves SSH. A dev box that you deploy now accepts certificates only. It ignores authorized keys placed in the CVM's config or environment. A dev box you deployed on 0.6 before certificate support keeps the legacy behavior; see the note under Step 2.
 
 ### Why certificates?
 
@@ -28,7 +28,7 @@ Your own SSH key does not change. It proves who you are, and Phala Cloud signs a
 
 Add your public key in **Account Settings > SSH Keys** on the [Phala Cloud dashboard](https://cloud.phala.com/account/settings), or run `phala ssh-keys add`. Phala Cloud only signs certificates for keys that are saved in an account and allowed on the CVM.
 
-A new dev box deployment needs at least one saved key. For a CVM that already exists, allow a key with `phala ssh-keys grant`, and check the result with `phala ssh-keys show`.
+A new dev box deployment needs at least one SSH key selected for the CVM. The same applies when a compose update adds the dev box. For a CVM that already exists, allow a key with `phala ssh-keys grant`, and check the result with `phala ssh-keys show`.
 
 <Note>
 You cannot use a public key that is pasted into a launch form or an environment variable. Save it to your account first.
@@ -39,7 +39,7 @@ You cannot use a public key that is pasted into a launch form or an environment 
 Choose the dev box option when you launch the CVM, or run `phala deploy --dev`. Phala Cloud adds the dev box to your compose, fills in the signing public key, and opens port `22` on the gateway with PROXY protocol on. You do not need to edit anything else.
 
 <Note>
-A dev box you deployed before this change keeps the keys and settings it was deployed with. Phala Cloud does not convert it for you. Deploy a new dev box to use certificates.
+A dev box you deployed before certificate support keeps the legacy image and the keys it was deployed with, including `DSTACK_AUTHORIZED_KEYS`. Phala Cloud does not convert it for you. Deploy a new dev box to use certificates.
 </Note>
 
 ### Step 3: Connect
@@ -60,7 +60,7 @@ phala ssh my-cvm --certificate
 
 Things to know:
 
-- **Which key:** the CLI tries your keys in `~/.ssh` in this order: `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`. It moves to the next key only when the CVM does not allow the previous one. To choose a key, run `phala ssh my-cvm -- -i ~/.ssh/custom_key`.
+- **Which key:** the CLI tries your keys in `~/.ssh` in this order: `id_rsa`, `id_ed25519`, `id_ecdsa`. It moves to the next key only when Phala Cloud answers that the CVM does not allow the previous one. DSA keys are not supported: Phala Cloud refuses to sign a certificate for them. To choose a key, run `phala ssh my-cvm -- -i ~/.ssh/custom_key`.
 - **Where certificates are kept:** under `~/.phala-cloud/ssh-certificates/`. Your private key never leaves your computer. Only the public key is sent to Phala Cloud.
 - **Dry run:** `--dry-run` prints the SSH command without connecting. It can still request and save a certificate.
 - **Native `ssh`:** `phala ssh-keys certificate my-cvm --key-file ~/.ssh/custom_key` writes `~/.ssh/custom_key-cert.pub` and prints an `ssh` command you can run yourself.
@@ -75,20 +75,22 @@ Shorter is safer, because a certificate keeps working until it expires. The CLI 
 
 Removing or revoking a key stops new certificates from being issued for it. A certificate you already have keeps working until it expires. An open SSH session stays open. Set a short lifetime if you need access to end quickly.
 
-An app with several replicas copies keys only when each replica is created. Removing a key from one CVM does not remove it from the others. Remove it from every replica.
+An app ID certificate is accepted by every instance of the app. Revoking a key only stops new certificates from being issued. Certificates already issued stay valid on all instances until they expire.
 
 ### Use the API without the CLI
 
 You can ask for a certificate with a plain HTTP request and use it with any SSH client. The examples use the API at `https://cloud-api.phala.com/api/v1` with your API key in the `X-API-Key` header.
 
-**1. Request a certificate.** Send the contents of your public key:
+**1. Request a certificate and keep the response.** Send the contents of your public key:
 
 ```bash
-curl -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-id>/ssh-certificates" \
+resp=$(curl -s -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-id>/ssh-certificates" \
   -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
   -H "Content-Type: application/json" \
-  -d "{\"public_key\": \"$(cat ~/.ssh/id_ed25519.pub)\"}"
+  -d "{\"public_key\": \"$(cat ~/.ssh/id_ed25519.pub)\"}")
 ```
+
+Use an Ed25519, ECDSA or RSA key. DSA keys are not supported.
 
 You need permission to manage the CVM's SSH keys, and the key must be allowed on that CVM. The response has these fields:
 
@@ -103,21 +105,19 @@ You need permission to manage the CVM's SSH keys, and the key must be allowed on
 
 An instance ID certificate works for one CVM only. An app ID certificate works for every instance of the app. Phala Cloud picks the narrowest one it can confirm.
 
-**2. Save the certificate next to your key.** OpenSSH looks for a file named `<key>-cert.pub`:
+**2. Save the certificate next to your key, and read the principal.** OpenSSH looks for a file named `<key>-cert.pub`. Do not request a second certificate. Use the response you already have:
 
 ```bash
-curl -s -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-id>/ssh-certificates" \
-  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d "{\"public_key\": \"$(cat ~/.ssh/id_ed25519.pub)\"}" \
-  | jq -r .certificate > ~/.ssh/id_ed25519-cert.pub
+echo "$resp" | jq -r .certificate > ~/.ssh/id_ed25519-cert.pub
+principal=$(echo "$resp" | jq -r .principal)
+echo "$principal"
 ```
 
-**3. Connect through the gateway.** Use the `principal` from the response in the host name. Replace `<gateway-domain>` with the gateway shown in your app's addresses:
+**3. Connect through the gateway.** Use the `principal` you saved in the host name. Replace `<gateway-domain>` with the gateway shown in your app's addresses:
 
 ```text
 Host my-cvm
-    HostName <principal>-22.<gateway-domain>
+    HostName <principal>-22.<gateway-domain>   # the value of $principal
     User root
     Port 443
     IdentityFile ~/.ssh/id_ed25519
