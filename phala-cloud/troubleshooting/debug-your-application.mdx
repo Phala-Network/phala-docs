@@ -5,8 +5,8 @@ title: Debug Application
 
 CVMs have no remote access by default. To debug one, deploy it with SSH enabled:
 
-- **dstack 0.6 and newer:** `phala deploy --dev` adds a `dev-box` SSH container to your compose file.
-- **dstack 0.5 and older:** use the `dstack-dev-<version>` image, which allows SSH access.
+- **`dstack-<version>`** (Production): No remote access. Use this for production deployments.
+- **`dstack-dev-<version>`** (Development, dstack 0.5 and older): Allows SSH access for debugging. On dstack 0.6 and newer there is no dev image. Add a dev box to your compose instead.
 
 <Note type="danger">
 Do not enable SSH access on production CVMs.
