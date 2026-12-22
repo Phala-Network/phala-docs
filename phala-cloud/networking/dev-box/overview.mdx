@@ -1,0 +1,47 @@
+---
+title: Dev Box Overview
+description: SSH into a dstack 0.6 CVM with the dev box container, and which dev box you have
+---
+
+A dev box is one extra container in your app's compose file. It runs an SSH server and shares the CVM's processes, network and host files, so you can debug the CVM the way you would debug a server. dstack 0.6 and newer ship no dev OS image, so the dev box is how you get SSH there.
+
+<Warning>
+Anyone who can sign in to a dev box has full root access to the CVM. That includes your containers, your decrypted disk and your secrets in memory. Use a dev box for development and debugging only, and remove it before production.
+</Warning>
+
+## When should I use a dev box?
+
+Use it when you run dstack 0.6 or newer and need a shell, logs or file transfer on a running CVM. On dstack 0.5 and older, you do not need a dev box. Choose a dev OS image instead. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).
+
+## How do people sign in?
+
+A new dev box accepts short-lived SSH certificates only. You keep your own SSH key. Phala Cloud signs a certificate for it when you connect, and the Phala CLI does this for you. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+
+## Which dev box do I have?
+
+It depends on your dstack version and on when you deployed the dev box.
+
+| Your CVM | What serves SSH | How you sign in |
+| --- | --- | --- |
+| dstack 0.5 and older | The dev OS image (`dstack-dev-*`). No dev box. | The SSH keys saved in your account. |
+| dstack 0.6 and newer, dev box deployed with certificate support | The certificate dev box. | Short-lived certificates. Authorized keys in the config or environment are ignored. |
+| dstack 0.6 and newer, dev box deployed before certificate support | The legacy dev box. | Authorized keys, as before. See [Legacy dev boxes](/phala-cloud/networking/dev-box/legacy). |
+
+A new dev box that you add on dstack 0.6 or newer is a certificate dev box. Phala Cloud does not convert a legacy dev box when you update your compose.
+
+### How do I tell which one I have?
+
+Open the `dev-box` service in your compose file.
+
+- A certificate dev box has `SSH_USER_CA_KEYS` in its `environment`.
+- A legacy dev box has `SSH_AUTHORIZED_KEYS` in its `environment`, and its image tag is `sha-7725235`.
+
+`phala ssh` also tells them apart. It requests a certificate for a certificate dev box and uses your plain key for a legacy one.
+
+## Next steps
+
+- [Connect with the CLI](/phala-cloud/networking/dev-box/connect)
+- [Certificates and lifetime](/phala-cloud/networking/dev-box/certificates)
+- [Use the API and plain ssh](/phala-cloud/networking/dev-box/api)
+- [Real client addresses](/phala-cloud/networking/dev-box/client-ip)
+- [Legacy dev boxes](/phala-cloud/networking/dev-box/legacy)

@@ -1,0 +1,25 @@
+---
+title: Legacy Dev Boxes
+description: Dev boxes deployed before certificate support, and SSH on dstack 0.5 and older
+---
+
+## What is a legacy dev box?
+
+It is a dev box on dstack 0.6 or newer that was deployed before certificate support. It uses an older image and reads authorized keys, not certificates. Phala Cloud still recognizes it and does not change it.
+
+## Does updating my compose switch it to certificates?
+
+No. An update keeps the dev box you already have. To move to a certificate dev box, replace the old `dev-box` service with the certificate dev box, then deploy. With the CLI, remove the old service from your compose and run `phala deploy --dev`. Make sure at least one SSH key is selected for the CVM first. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+
+## How do keys reach a legacy dev box?
+
+Two ways, and both work as before:
+
+- The keys saved in your account. Phala Cloud writes them to the CVM when it starts.
+- The `DSTACK_AUTHORIZED_KEYS` environment variable, which the dev box reads through `SSH_AUTHORIZED_KEYS`.
+
+A key you remove from your account stops reaching the CVM at the next start. A copy you put in an environment variable or in the compose file stays until you remove it yourself.
+
+## What about dstack 0.5 and older?
+
+Those versions have no dev box. SSH comes from a dev OS image, and your saved keys work as before. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).

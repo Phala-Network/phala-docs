@@ -1,0 +1,71 @@
+---
+title: Use the API and Plain ssh
+description: Issue an SSH certificate with the Phala Cloud API and sign in with the system ssh
+---
+
+You can ask for a certificate with a plain HTTP request and use it with any SSH client. The examples use the API at `https://cloud-api.phala.com/api/v1` with your API key in the `X-API-Key` header.
+
+## Step 1: Request a certificate
+
+Send the contents of your public key, and keep the response:
+
+```bash
+resp=$(curl -s -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-id>/ssh-certificates" \
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"public_key\": \"$(cat ~/.ssh/id_ed25519.pub)\"}")
+```
+
+Use an Ed25519, ECDSA or RSA key. DSA keys are not supported.
+
+You need permission to manage the CVM's SSH keys, and the key must be allowed on that CVM. The response has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `certificate` | The signed OpenSSH certificate. |
+| `expires_at` | When the certificate stops working, in UTC. |
+| `principal` | The ID signed into the certificate. This is the instance ID or the app ID. |
+| `principal_type` | `instance_id` or `app_id`. |
+| `app_id` | The app ID of the CVM. |
+| `key_id` | The ID of the Phala Cloud key that signed the certificate. |
+
+## Step 2: Save the certificate and the principal
+
+OpenSSH looks for a file named `<key>-cert.pub` next to your key. Use the response you already have. Do not request a second certificate.
+
+```bash
+echo "$resp" | jq -r .certificate > ~/.ssh/id_ed25519-cert.pub
+principal=$(echo "$resp" | jq -r .principal)
+echo "$principal"
+```
+
+## Step 3: Connect through the gateway
+
+Replace `<principal>` with the value you saved. Replace `<gateway-domain>` with the gateway shown in your app's addresses.
+
+```text
+Host my-cvm
+    HostName <principal>-22.<gateway-domain>
+    User root
+    Port 443
+    IdentityFile ~/.ssh/id_ed25519
+    CertificateFile ~/.ssh/id_ed25519-cert.pub
+    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
+```
+
+```bash
+ssh my-cvm
+```
+
+**macOS users:** If the connection times out, you may have LibreSSL instead of OpenSSL. Install OpenSSL with Homebrew and use its full path in `ProxyCommand`.
+
+**Windows users:** Install OpenSSL, or use WSL.
+
+## What errors can the API return?
+
+| Status | Code | Meaning | What to do |
+| --- | --- | --- | --- |
+| 400 | `ERR-21-003` | The public key is not valid, or it is a DSA key. | Send the contents of a `.pub` file from a supported key type. |
+| 403 | `ERR-21-002` | The key is not allowed on this CVM. | Save the key to your account, then run `phala ssh-keys grant`. |
+| 404 | | The CVM was not found in this workspace. | Check the CVM ID and your workspace. |
+| 503 | | Certificate signing is unavailable. | Try again later. |
