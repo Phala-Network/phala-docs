@@ -238,8 +238,12 @@ include it in your Docker image.
 | Variable | Required | Description |
 | --- | --- | --- |
 | `DSTACK_ROOT_PASSWORD` | No | Linux root password inside the CVM. Since dstack 0.5.6, SSH rejects password logins, so this does not get you an SSH session. If you do not set it, a random 32-character password is generated. |
-| `DSTACK_ROOT_PUBLIC_KEY` | No | SSH public key added to `/home/root/.ssh/authorized_keys` |
-| `DSTACK_AUTHORIZED_KEYS` | No | SSH authorized keys for `/home/root/.ssh/authorized_keys`. Overwrites `DSTACK_ROOT_PUBLIC_KEY` if both are set. |
+| `DSTACK_ROOT_PUBLIC_KEY` | No | SSH public key added to `/home/root/.ssh/authorized_keys`. Dev OS images (dstack 0.5 and older) and dev boxes that run the older key-based image only. |
+| `DSTACK_AUTHORIZED_KEYS` | No | SSH authorized keys for `/home/root/.ssh/authorized_keys`. Overwrites `DSTACK_ROOT_PUBLIC_KEY` if both are set. Dev OS images (dstack 0.5 and older) and dev boxes that run the older key-based image only. |
+
+<Note>
+A dev box that runs the certificate image ignores these variables. It signs people in with short-lived certificates. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview).
+</Note>
 
 <Warning>
 For security, `DSTACK_ROOT_PASSWORD`, `DSTACK_ROOT_PUBLIC_KEY`, and `DSTACK_AUTHORIZED_KEYS` are

@@ -1,0 +1,72 @@
+---
+title: Connect with the CLI
+description: Save an SSH key, deploy the certificate dev box, and sign in with phala ssh
+---
+
+The Phala CLI asks Phala Cloud for a short-lived certificate for your SSH key, then connects through the gateway. You do not handle the certificate yourself.
+
+## Step 1: Save your SSH key
+
+Add your public key on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys) of the dashboard, or run `phala ssh-keys add`. Phala Cloud only signs a certificate for a key that is saved in your account and allowed on the CVM.
+
+A new dev box deployment needs at least one SSH key selected for the CVM. The same applies when a compose update adds the dev box. For a CVM that already exists, allow a key with `phala ssh-keys grant`, and check the result with `phala ssh-keys show`.
+
+<Note>
+A public key pasted into a launch form or an environment variable cannot be used for a certificate. Save it to your account first.
+</Note>
+
+## Step 2: Deploy with the dev box
+
+Choose the dev box option when you launch the CVM on dstack 0.6.0 or newer, or run `phala deploy --dev`. Phala Cloud adds the dev box with the current certificate image to your compose and fills in the signing public key. It also opens port `22` on the gateway with PROXY protocol on, so you do not need to edit the port policy.
+
+## Step 3: Connect
+
+```bash
+phala ssh my-cvm
+```
+
+{/* version: TBD at release. State the first CLI version that supports certificates here. */}
+
+The CLI gets a certificate for your key, saves it on your computer, and connects. It renews the certificate before it expires, so you do nothing between sessions. `phala cp` works the same way.
+
+## How does the CLI know the dev box uses certificates?
+
+It reads the deployed compose. If it cannot read it, it warns you and tries plain SSH. Add `--certificate` to require certificate mode. You need the flag when you also set `--gateway` or `gateway_domain` in `phala.toml`, because the CLI then skips the lookup.
+
+```bash
+phala ssh my-cvm --certificate
+```
+
+## Which key does the CLI use?
+
+It tries the keys in `~/.ssh` in this order: `id_rsa`, `id_ed25519`, `id_ecdsa`. It moves to the next key only when Phala Cloud says the CVM does not allow the previous one.
+
+DSA keys do not work. Phala Cloud refuses to sign a certificate for them. To choose a key yourself, run:
+
+```bash
+phala ssh my-cvm -- -i ~/.ssh/custom_key
+```
+
+## Where are certificates kept?
+
+Under `~/.phala-cloud/ssh-certificates/`. Your private key never leaves your computer. Only the public key is sent to Phala Cloud.
+
+## Can I use the system ssh instead?
+
+Yes. This command writes `~/.ssh/custom_key-cert.pub` and prints an `ssh` command you can run:
+
+```bash
+phala ssh-keys certificate my-cvm --key-file ~/.ssh/custom_key
+```
+
+`--dry-run` on `phala ssh` and `phala cp` prints the command without connecting. It can still request and save a certificate.
+
+## What does "Permission denied" mean?
+
+Usually the CVM does not allow your key, or your CLI is too old for certificates.
+
+1. Run `phala ssh-keys show my-cvm` to see which keys the CVM allows.
+2. If your key is missing, save it on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys) or with `phala ssh-keys add`, then run `phala ssh-keys grant`.
+3. Update the Phala CLI.
+
+If the `dev-box` service in your compose uses the legacy image, it signs people in with keys, not certificates. See [Legacy dev boxes](/phala-cloud/networking/dev-box/legacy).

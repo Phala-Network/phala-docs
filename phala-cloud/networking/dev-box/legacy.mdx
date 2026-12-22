@@ -1,0 +1,39 @@
+---
+title: Legacy Dev Boxes
+description: Dev boxes that run the key-based image, and how to move to the certificate image
+---
+
+## What is a legacy dev box?
+
+It is a dev box whose compose uses the key-based image:
+
+```text
+ghcr.io/dstack-tee/dstack-dev-box:sha-7725235@sha256:0dc661ea51fcbd70007d117b9e60883d9a96bac510a80683f5bdd6b7947b0291
+```
+
+This image reads authorized keys, not certificates. It needs dstack 0.6.0 or newer. Phala Cloud still recognizes it and does not change it.
+
+## Does updating my compose switch it to certificates?
+
+No. A CVM keeps the dev box image written in its compose until you change that part of the compose. Updating other parts of the compose, such as your own services or environment variables, does not change the dev box image.
+
+## How do I move to the certificate image?
+
+Deploy again with the current dev box. With the CLI, remove the old `dev-box` service from your compose and run `phala deploy --dev`. The dashboard's dev box option does the same when you add a dev box.
+
+Before you do, make sure at least one SSH key is selected for the CVM. Save your keys on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys), then select them for the CVM. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+
+Changing the dev box changes your compose hash. If your app uses on-chain KMS, authorize the new hash first.
+
+## How do keys reach a legacy dev box?
+
+Two ways, and both work as before:
+
+- The keys saved in your account. Phala Cloud writes them to the CVM when it starts.
+- The `DSTACK_AUTHORIZED_KEYS` environment variable, which the dev box reads through `SSH_AUTHORIZED_KEYS`.
+
+A key you remove from your account stops reaching the CVM at the next start. A copy you put in an environment variable or in the compose file stays until you remove it yourself.
+
+## What about dstack 0.5 and older?
+
+Those versions have no dev box. SSH comes from a dev OS image, and your saved keys work as before. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).

@@ -1,0 +1,49 @@
+---
+title: Dev Box Overview
+description: SSH into a CVM with the dev box container, and which dev box image you have
+---
+
+A dev box is one extra container in your app's compose file. It runs an SSH server and shares the CVM's processes, network and host files, so you can debug the CVM the way you would debug a server. dstack 0.6 and newer ship no dev OS image, so the dev box is how you get SSH there.
+
+<Warning>
+Anyone who can sign in to a dev box has full root access to the CVM. That includes your containers, your decrypted disk and your secrets in memory. Use a dev box for development and debugging only, and remove it before production.
+</Warning>
+
+## When should I use a dev box?
+
+Use it when you run dstack 0.6.0 or newer and need a shell, logs or file transfer on a running CVM. On dstack 0.5 and older, you do not need a dev box. Choose a dev OS image instead. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).
+
+## How do people sign in?
+
+It depends on the dev box image in your compose, not on the dstack version. A dev box that runs the certificate image accepts short-lived SSH certificates only. You keep your own SSH key. Phala Cloud signs a certificate for it when you connect, and the Phala CLI does this for you. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+
+## Which dev box image do I have?
+
+Each dev box image has its own way to sign in. Both images need dstack 0.6.0 or newer. On dstack 0.5 and older there is no dev box. SSH is part of the dev OS image.
+
+| Dev box image in your compose | Needs | How you sign in |
+| --- | --- | --- |
+| `ghcr.io/dstack-tee/dstack-dev-box:sha-7725235@sha256:0dc661ea51fcbd70007d117b9e60883d9a96bac510a80683f5bdd6b7947b0291` | dstack 0.6.0 or newer | Authorized keys (legacy). It reads `SSH_AUTHORIZED_KEYS` and `DSTACK_AUTHORIZED_KEYS`. See [Legacy dev boxes](/phala-cloud/networking/dev-box/legacy). |
+| `ghcr.io/dstack-tee/dstack-dev-box:sha-a376de0@sha256:e72009ef18668fdb9ed02f10faffb528592e0274923a1a04f5aa733232b59e53`, or a newer image | dstack 0.6.0 or newer | Short-lived certificates only. PROXY mode for real client addresses is optional. |
+
+A CVM keeps the dev box image written in its compose until you change it. The dstack version does not decide it. Two CVMs on the same dstack 0.6 version can use different modes.
+
+### How do I tell which one I have?
+
+1. Run `phala cvms get <cvm-id> --include-compose`. It prints the compose configuration of the CVM.
+2. Find the `dev-box` service.
+3. Read its `image:` line and compare it with the table above.
+
+You can also open the `docker-compose.yml` you deployed with.
+
+The `environment` of the service is a second hint. A certificate dev box has `SSH_USER_CA_KEYS`. A legacy dev box has `SSH_AUTHORIZED_KEYS`.
+
+`phala ssh` also tells them apart. It requests a certificate for a certificate dev box and uses your plain key for a legacy one.
+
+## Next steps
+
+- [Connect with the CLI](/phala-cloud/networking/dev-box/connect)
+- [Certificates and lifetime](/phala-cloud/networking/dev-box/certificates)
+- [Use the API and plain ssh](/phala-cloud/networking/dev-box/api)
+- [Real client addresses](/phala-cloud/networking/dev-box/client-ip)
+- [Legacy dev boxes](/phala-cloud/networking/dev-box/legacy)
