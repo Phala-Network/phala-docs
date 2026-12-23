@@ -69,7 +69,7 @@ A container that restarts inside a running CVM is not a boot. Its volumes keep t
 
 dstack OS 0.5.x does not support the setting. Neither do 0.6.0, 0.6.1 and 0.6.2. If you send it for a CVM on one of these, the request is rejected with `ERR-03-018`.
 
-One thing depends on the API version when you read the setting back. From API version `2026-11-11`, `GET /cvms/{cvm_id}` leaves out `compose_file` unless you add `include_compose=true` to the request. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning).
+One thing depends on the API version when you read the setting back. From API version `2026-11-11`, `GET /cvms/{cvm_id}` leaves out `compose_file` unless you add `include_compose=true` to the request. See [API versioning](/phala-cloud/phala-cloud-api/api-versioning).
 
 ## Turn it on for a new CVM
 

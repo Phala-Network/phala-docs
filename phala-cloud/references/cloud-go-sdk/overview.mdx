@@ -75,7 +75,7 @@ Every option is a function passed to `NewClient`. They follow Go's functional op
 |--------|---------|-------------|
 | `WithAPIKey(key)` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `WithBaseURL(url)` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `WithAPIVersion(v)` | `"2026-11-11"` | API version header value |
+| `WithAPIVersion(v)` | `"2026-11-11"` | [API version](/phala-cloud/phala-cloud-api/api-versioning) header value |
 | `WithTimeout(d)` | no timeout | HTTP client timeout as `time.Duration` |
 | `WithMaxRetries(n)` | `30` | Maximum retries for retryable errors (409/429/503) |
 | `WithHTTPClient(hc)` | `&http.Client{}` | Custom `*http.Client` for full control |
