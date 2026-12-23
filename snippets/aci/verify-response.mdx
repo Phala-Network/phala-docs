@@ -4,10 +4,9 @@ curl -fsS "$BASE_URL/v1/aci/attestation?nonce=$NONCE" \\
 
 export const VerifyResponseExample5 = ({ site }) => <CodeBlock language="bash">{`cat > request.json <<'JSON'
 {
-  "model": "qwen/qwen3.8-27b",
+  "model": "z-ai/glm-5.3",
   "messages": [{"role": "user", "content": "Reply with exactly one word: hello"}],
-  "provider": {"aci_verified": true},
-  "max_tokens": 12
+  "provider": {"aci_verified": true}
 }
 JSON
 
