@@ -95,7 +95,7 @@ phala cvms get jupyter-notebook
 Once the status shows `running`, get the public URL:
 
 ```bash
-phala cvms get jupyter-notebook --json | jq -r '.public_urls[0].app'
+phala cvms get jupyter-notebook --json | jq -r '.endpoints[0].app'
 ```
 
 ```

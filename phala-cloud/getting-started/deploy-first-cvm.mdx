@@ -201,10 +201,10 @@ Once the status shows **running**, your CVM has a public endpoint. The URL follo
 https://<app-id>-<port>.dstack-pha-<node>.phala.network
 ```
 
-You can find the exact URL in the dashboard under **CVM > Home > INGRESS**, or query it from the CLI:
+You can find the exact URL in the dashboard under **CVM > Home > INGRESS**, or in the `endpoints` field from the CLI:
 
 ```bash
-phala cvms get my-nginx
+phala cvms get my-nginx --json
 ```
 
 Open the endpoint in your browser. You should see the nginx welcome page.
