@@ -20,7 +20,10 @@ Start by adding your SSH keys in **Account Settings > SSH Keys** on the [Phala C
 
 When creating a CVM, the SSH Authorization section lets you add one more public key just for that CVM. It is added alongside your account keys.
 
-Your keys are copied into the CVM when it starts for the first time. Adding a key to your account later does not reach a CVM that is already running. To add a key to a running CVM on a dev OS image, use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
+Your keys are copied into the CVM when it starts for the first time. Adding a key to your account later does not reach a CVM that is already running. To add a key to a running CVM:
+
+- **dstack 0.6 and newer:** find the key ID with `phala ssh-keys list`, then run `phala ssh-keys grant <cvm> --id <key-id> --apply-now`. This restarts the CVM.
+- **dstack 0.5 and older:** use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
 
 If you restrict the gateway to certain ports, keep port `22` in the policy. Closing it can cut off SSH through the gateway. See [Gateway Port Policy](/phala-cloud/networking/gateway-port-policy#ssh-port-22).
 
@@ -119,14 +122,14 @@ netstat -tulpn
 ```
 
 <Tip>
-When you're done debugging, deploy your production app as a new CVM without `--dev`.
+When you're done debugging, deploy your production app as a new CVM. On dstack 0.6 and newer, first remove the `dev-box` service and its `ssh-host-keys` and `home` volumes from your compose file. If `phala.toml` links to the debug CVM, remove that link too, or the deploy updates the debug CVM.
 </Tip>
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Permission denied | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, use Code Update to add a key. |
+| Permission denied | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, [add the key](#step-1-configure-ssh-keys) to that CVM. |
 | Connection refused | Confirm you deployed with `--dev` or turned on **SSH access** |
 | Connection timeout | Run `phala ssh -v` to see detailed connection info |
 
