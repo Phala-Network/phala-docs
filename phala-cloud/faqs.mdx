@@ -190,19 +190,19 @@ Check your tier limits before you deploy several CVMs. If you go over your limit
 
 **Regular CVMs:** Billed by the minute. The pricing page shows hourly rates, but we charge by the minute.
 
-**GPU TEE:** Billed by the minute at the hourly rate, after a minimum rental period. See [GPU TEE Billing](#how-does-gpu-tee-billing-work) for details.
+**GPU TEE:** Billed by hours with a minimum rental period. See [GPU TEE Billing](#how-does-gpu-tee-billing-work) for details.
 
 ### How does GPU TEE billing work?
 
 For On-Demand GPU TEE (e.g., H200):
-- **Minimum charge**: Each instance has a minimum rental period, charged upfront when you order. For example, H200 and B300 instances have a 24-hour minimum. Check the [pricing page](https://cloud.phala.com/about/pricing) for current hourly rates.
+- **Minimum charge**: Each instance has a minimum rental period, charged upfront when you order. For example, a single H200 has a 24-hour minimum and a B300 has a 30-day (720-hour) minimum. Check the [pricing page](https://cloud.phala.com/about/pricing) for current hourly rates.
 - **When billing starts**: Only when the instance is actually launched
 - Topping up your Balance or configuring Docker settings does not incur charges
 - GPU instances use Gifted credits first, then your Balance
-- Usage beyond the minimum period is billed by the minute at the hourly rate
+- Usage beyond the minimum period is billed hourly
 - If you stop and restart later, the minimum charge applies again
 
-For commitment plans (30 or 180 days), you get lower hourly rates.
+For commitment plans (30, 180, or 365 days), you get lower hourly rates.
 
 ### What happens if my Balance reaches zero?
 
