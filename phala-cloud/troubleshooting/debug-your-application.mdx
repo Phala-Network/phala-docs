@@ -3,13 +3,13 @@ description: Access your CVM for debugging and troubleshooting.
 title: Debug Application
 ---
 
-When deploying on Phala Cloud, you choose between two CVM base images:
+CVMs have no remote access by default. To debug one, deploy it with SSH enabled:
 
-- **`dstack-<version>`** (Production): No remote access. Use this for production deployments.
-- **`dstack-dev-<version>`** (Development): Allows SSH access for debugging.
+- **dstack 0.6 and newer:** `phala deploy --dev` adds a `dev-box` SSH container to your compose file.
+- **dstack 0.5 and older:** use the `dstack-dev-<version>` image, which allows SSH access.
 
 <Note type="danger">
-Development images are not recommended for production environments.
+Do not enable SSH access on production CVMs.
 </Note>
 
 ## SSH Access

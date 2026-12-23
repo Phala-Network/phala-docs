@@ -133,8 +133,8 @@ Running a DNS server on Phala Cloud is possible but requires workarounds since U
 See the [SSH access guide](/phala-cloud/networking/enable-ssh-access) for detailed troubleshooting.
 
 **Common issues:**
-- Not using Development OS image (SSH is disabled on Production OS)
-- Missing `DSTACK_ROOT_PUBLIC_KEY` environment variable
+- SSH is not enabled. Deploy with `phala deploy --dev`
+- On a dev OS image (dstack 0.5 and older), missing `DSTACK_ROOT_PUBLIC_KEY` environment variable
 - Signing in with a root password. Since dstack 0.5.6, SSH rejects passwords. Use a public key.
 - Using LibreSSL instead of OpenSSL on macOS
 
