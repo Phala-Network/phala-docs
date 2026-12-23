@@ -21,7 +21,7 @@ Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud
 
 The CLI communicates with the Phala Cloud API using header-based versioning. The current default API version is `2026-11-11`.
 
-The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for version rules and upcoming `phala billing balance --json` support.
+The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning), the [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog), and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for version rules and upcoming `phala billing balance --json` support.
 
 | Version | Status |
 |---------|--------|
@@ -166,7 +166,7 @@ public_logs = true
 |------|-------------|
 | `--json` | Output in JSON format for programmatic use |
 | `--api-token <token>` | Override the stored API key for this command |
-| `--api-version <version>` | Override the API version, including `2026-06-23`, `2026-05-22`, `2026-01-21`, and `2025-10-28` |
+| `--api-version <version>` | Override the API version, including `2026-11-11`, `2026-06-23`, `2026-05-22`, `2026-01-21`, and `2025-10-28` |
 | `--timeout <seconds>` | Set the API request timeout in seconds; the default is 60 |
 
 ## Related

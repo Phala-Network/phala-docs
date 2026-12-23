@@ -17,13 +17,15 @@ The balance endpoint works today. It returns a **workspace ledger balance**, whi
 | First upcoming release | Use `balance` for the amount on the Billing page. Use `workspace_balance` for the old ledger amount. | No change. You can test the new balance response before changing identity code. |
 | Second upcoming release | Same as the first release. | Both routes omit billing fields. Remove required credit fields from your response models, even if your code never reads them. |
 
-Each new version takes effect at 00:00 UTC on its announced date. The second change does not retire older versions. Any end of support will be announced separately.
+Each new version takes effect at `00:00 UTC` on its announced date. Neither release immediately retires earlier versions, so saved key pins keep their existing behavior during the support window.
+
+The [planned sunset policy](/phala-cloud/phala-cloud-api/api-versioning#deprecation-and-sunset) allows one calendar year after the next version takes effect. No retirement dates have been announced. Once a version retires, requests for it return `410 Gone` instead of switching automatically.
 
 ## Choose an API version
 
 Keep your existing supported version while you update your code. To pin a request, send an explicit date such as `X-Phala-Version: 2026-11-11`. A supported date overrides the key's version. Without a version header, the server uses the key's pin if it has one, then the platform default. SDKs often send their own version header.
 
-`LATEST` overrides the key's pin and follows the active default. Avoid it if your code expects a fixed response. Once the new version is available, test its exact date and check the response shape before changing your default. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) for response headers and preview rules.
+`LATEST` overrides the key's pin and follows the active default. Avoid it if your code expects a fixed response. Once the new version is available, test its exact date and check the response shape before changing your default. See [API versioning](/phala-cloud/phala-cloud-api/api-versioning) for response headers, preview rules, and rollbacks.
 
 ## Check your balance
 
@@ -140,7 +142,8 @@ Only change an alert when the function returns a new state. For example, a fresh
 ## Related
 
 - [Billing Balance & Auth API Reference](/phala-cloud/phala-cloud-api/balance) — field definitions and response examples
-- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) — selecting and pinning `X-Phala-Version`
+- [API Versioning](/phala-cloud/phala-cloud-api/api-versioning) — selecting and pinning `X-Phala-Version`
+- [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog) — release-by-release API contract changes
 - [Private AI API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) — why Private AI uses a separate inference key (`https://inference.phala.com/v1`)
 - [Billing FAQ](/phala-cloud/faqs#how-does-gpu-tee-billing-work) — billing rules and top-ups
 - [Error Codes Reference](/phala-cloud/references/error-codes) — structured `ERR-xxxx` error codes
