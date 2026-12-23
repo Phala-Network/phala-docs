@@ -1,0 +1,164 @@
+---
+title: Billing Balance & Auth API
+description: Compare the current and upcoming billing balance fields and check how identity responses change between versions.
+---
+
+Use `GET /api/v1/billing/balance` for balance checks. Today, it returns the workspace ledger balance. On One Balance workspaces this can differ from what you see on the Billing page.
+
+<Note>
+Two changes are planned. First, a new API version will return the amount on your Billing page. A later version will remove billing fields from both identity routes. Neither date has been announced. Earlier supported versions keep their existing responses.
+</Note>
+
+See the [migration guide](/phala-cloud/references/balance-api-migration) for version selection, client examples and low-balance alerts.
+
+## Workspace key and permissions
+
+Use a workspace API key with `usage:read`. On the workspace **Tokens** page, set **Usage and costs** to **Read**. A Private AI inference key cannot read workspace billing data. Do not use `/billing/state` with an API key. It requires a dashboard session.
+
+## GET /api/v1/billing/balance
+
+Returns the workspace's current billing balance and tier.
+
+```bash
+curl --fail-with-body -sS "https://cloud-api.phala.com/api/v1/billing/balance" \
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
+  -H "X-Phala-Version: 2026-11-11"
+```
+
+### Current Response (Up to `2026-11-11`)
+
+The current response contains five fields. Amounts are decimal strings in USD.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `balance` | `string` | Workspace ledger balance, not the combined One Balance amount |
+| `granted_balance` | `string` | Gifted credits, shown separately |
+| `is_post_paid` | `boolean` | Whether CVM usage beyond available credits is billed post-paid |
+| `outstanding_amount` | `string` | Unpaid balance owed by the workspace as a USD decimal string |
+| `tier` | `string` | Workspace tier: `LEVEL_1`, `LEVEL_2`, `PRO`, or `ENTERPRISE` |
+
+```json
+{
+  "balance": "24.500000",
+  "granted_balance": "10.000000",
+  "is_post_paid": false,
+  "outstanding_amount": "0.000000",
+  "tier": "LEVEL_2"
+}
+```
+
+### Upcoming Snapshot Response (Stage 1 Release)
+
+The new version will always include the following fields. If you use the current `balance` for accounting, switch to `workspace_balance`. For alerts that match the Billing page, use the new `balance`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `balance` | `string \| null` | Dashboard display balance in USD. Equals `workspace_balance` in `standard` mode, or includes the Private AI balance after accounting for advances in `one_balance` mode. `null` when `balance_status` is `"unavailable"`. |
+| `balance_status` | `"available" \| "unavailable"` | `"available"` when the reading is usable; `"unavailable"` if a required upstream balance lookup failed and no fallback cache within 15 minutes exists. |
+| `balance_mode` | `"standard" \| "one_balance"` | `"standard"` for separated workspace and Private AI balances; `"one_balance"` for unified One Balance workspaces. |
+| `currency` | `"USD"` | Currency code for all monetary fields. |
+| `workspace_balance` | `string` | Workspace ledger balance in USD. |
+| `granted_balance` | `string` | Gifted credits in USD, separate from the displayed balance. |
+| `billing_mode` | `"prepaid" \| "prepaid_auto_topup" \| "post_paid"` | Active CVM billing mode. |
+| `outstanding_debt` | `string \| null` | Amount owed by the workspace for `prepaid` and `prepaid_auto_topup` modes. Always `null` when `billing_mode` is `"post_paid"`. |
+| `unbilled_amount` | `string \| null` | Accrued unbilled usage when `billing_mode` is `"post_paid"`. Always `null` for `prepaid` and `prepaid_auto_topup`. |
+| `tier` | `string` | Workspace tier: `LEVEL_1`, `LEVEL_2`, `PRO`, or `ENTERPRISE`. |
+| `is_stale` | `boolean` | `true` when an upstream provider call failed and `balance` fell back to cached data up to 15 minutes old; `false` otherwise. |
+| `read_at` | `string` | ISO 8601 UTC timestamp showing when this snapshot response was generated (not the upstream provider's internal sample time). |
+
+Do not add `granted_balance` to `balance` to reproduce the Billing page. The displayed amount does not tell you whether a specific payment will be approved.
+
+#### Snapshot Examples
+
+<CodeGroup>
+
+```json Standard Prepaid
+{
+  "balance": "24.500000",
+  "balance_status": "available",
+  "balance_mode": "standard",
+  "currency": "USD",
+  "workspace_balance": "24.500000",
+  "granted_balance": "10.000000",
+  "billing_mode": "prepaid",
+  "outstanding_debt": "0.000000",
+  "unbilled_amount": null,
+  "tier": "LEVEL_2",
+  "is_stale": false,
+  "read_at": "2026-12-01T10:15:30Z"
+}
+```
+
+```json Post-paid (Stale Cache)
+{
+  "balance": "12.400000",
+  "balance_status": "available",
+  "balance_mode": "one_balance",
+  "currency": "USD",
+  "workspace_balance": "10.000000",
+  "granted_balance": "5.000000",
+  "billing_mode": "post_paid",
+  "outstanding_debt": null,
+  "unbilled_amount": "4.250000",
+  "tier": "LEVEL_2",
+  "is_stale": true,
+  "read_at": "2026-12-01T10:18:45Z"
+}
+```
+
+```json Unavailable
+{
+  "balance": null,
+  "balance_status": "unavailable",
+  "balance_mode": "one_balance",
+  "currency": "USD",
+  "workspace_balance": "1.000000",
+  "granted_balance": "0.000000",
+  "billing_mode": "prepaid",
+  "outstanding_debt": "0.000000",
+  "unbilled_amount": null,
+  "tier": "LEVEL_1",
+  "is_stale": false,
+  "read_at": "2026-12-01T10:20:00Z"
+}
+```
+
+</CodeGroup>
+
+### Error Responses
+
+| HTTP Status | Cause | Recommended Action |
+|-------------|-------|--------------------|
+| `401 Unauthorized` | Missing, expired, or invalid `X-API-Key` | Check credentials; do not treat as zero balance |
+| `403 Forbidden` | Key is not authorized, for example because it lacks `usage:read` | Grant **Usage and costs → Read** to the token; do not treat as zero balance |
+| `404 Not Found` | Billing is not set up for the workspace | Verify workspace billing setup in the dashboard |
+| `5xx` | Temporary server error | Retry with backoff; keep prior monitoring state until recovered |
+
+---
+
+## GET /api/v1/auth/me and GET /api/v1/auth/authenticated
+
+Both endpoints are identity checks, not balance monitoring endpoints. Their response shapes change across API versions:
+
+| API Version | `/auth/me` & `/auth/authenticated` Billing Fields |
+|-------------|---------------------------------------------------|
+| Before `2026-01-21` (legacy) | Flat numeric `credits` and `granted_credits` on `/auth/me` (and under `user` on `/auth/authenticated`), plus `is_post_paid` and `outstanding_amount` on `/auth/me`. Reflects workspace ledger values only. |
+| `2026-01-21` – `2026-11-11` | Nested `credits` object with `balance` and `granted_balance` strings, a boolean `is_post_paid` and a nullable `outstanding_amount` string. On `/auth/authenticated`, `outstanding_amount` is `null`. |
+| Upcoming stage 1 (Balance release) | Same as `2026-01-21` – `2026-11-11` for backward compatibility. |
+| Upcoming stage 2 (Auth cleanup release) | **All billing fields removed.** The `credits` object and flat `credits` / `granted_credits` / `is_post_paid` / `outstanding_amount` keys are omitted completely (not `null` or `0`). |
+
+### Current Permission and Principal Behavior
+
+Under versions up to `2026-11-11` (and stage 1), what `/auth/me` and `/auth/authenticated` put in the balance fields depends on the credential:
+
+- **Dashboard session, legacy (unscoped) API key, or scoped API key with `usage:read` allowed:** Returns the workspace's ledger `balance` and `granted_balance` values.
+- **Scoped API key without `usage:read` (or with `usage:read` requiring approval):** Returns neutral placeholder zeros (`"0"` or `0`, `is_post_paid: false`, `outstanding_amount: null` or `0.0`) so legacy SDK schemas still parse.
+- **Service account key:** Always receives neutral placeholder zeros (`"0"` or `0`) on `/auth/me`. On `/auth/authenticated`, service account keys receive `{ "authenticated": false, "user": null }` because no human user is attached.
+
+A zero in an identity response is not proof that the workspace has run out of money.
+
+## Related
+
+- [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) — step-by-step migration, SDK/CLI/MCP usage, and safe alerting rules
+- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) — header precedence and pinned versions
+- [Error Codes Reference](/phala-cloud/references/error-codes) — structured `ERR-xxxx` error codes

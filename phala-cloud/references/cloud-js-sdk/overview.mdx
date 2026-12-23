@@ -53,7 +53,7 @@ const client = createClient();
 const client = createClient({
   apiKey: "phak_your_api_key",
   baseURL: "https://cloud-api.phala.com/api/v1",
-  version: "2026-06-23",
+  version: "2026-11-11",
   timeout: 60000,
 });
 ```
@@ -64,7 +64,7 @@ const client = createClient({
 |--------|------|---------|-------------|
 | `apiKey` | `string` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `baseURL` | `string` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `"2026-06-23"` | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to use |
+| `version` | `ApiVersion` | `"2026-11-11"` | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to use |
 | `timeout` | `number` | `60000` | Request timeout in milliseconds |
 | `useCookieAuth` | `boolean` | `false` | Use cookie-based auth instead of API key |
 | `headers` | `Record<string, string>` | — | Additional request headers |
@@ -119,7 +119,8 @@ Actions marked with **V** return different response types depending on the clien
 
 | Method | Description |
 |--------|-------------|
-| `getCurrentUser()` **V** | Get current user, workspace, and credits info |
+| `getCurrentUser()` **V** | Get the current identity and workspace. [Migrate balance checks](/phala-cloud/references/balance-api-migration) before upgrading. |
+| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`) |
 
 ### CVM Query
 
