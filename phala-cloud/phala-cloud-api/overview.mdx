@@ -14,6 +14,10 @@ The full interactive API reference is available in the sidebar — browse endpoi
 
 For working examples (creating and managing CVMs), see the [Cloud API examples](https://github.com/Phala-Network/phala-cloud).
 
+## Billing Balance and Auth Migration
+
+Use `GET /api/v1/billing/balance` for workspace balance checks instead of `/auth/me` or `/auth/authenticated`. See the [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) reference and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for versioning, minimum scope (`usage:read`), and upcoming schema changes.
+
 ## Error Handling
 
 API errors return structured error codes in the format `ERR-{MODULE}-{CODE}`. See the [Error Codes Reference](/phala-cloud/references/error-codes) for a complete list of error codes and their meanings.

@@ -19,13 +19,14 @@ Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud
 
 ## API Versioning
 
-The CLI communicates with the Phala Cloud API using header-based versioning. The current default API version is `2026-06-23`.
+The CLI communicates with the Phala Cloud API using header-based versioning. The current default API version is `2026-11-11`.
 
-The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See the [JS SDK API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) page for details on version differences.
+The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for version rules and upcoming `phala billing balance --json` support.
 
 | Version | Status |
 |---------|--------|
-| `2026-06-23` | Default |
+| `2026-11-11` | Default |
+| `2026-06-23` | Supported |
 | `2026-05-22` | Supported |
 | `2026-01-21` | Supported |
 | `2025-10-28` | Legacy |

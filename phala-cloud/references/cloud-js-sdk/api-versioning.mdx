@@ -3,20 +3,37 @@ title: API Versioning
 description: Supported Phala Cloud API versions, the current default, and version-specific TypeScript response types.
 ---
 
-`@phala/cloud` v0.4.0 uses API version `2026-06-23` by default. The SDK sends the selected version in the `X-Phala-Version` header and returns matching TypeScript types.
+The `@phala/cloud` SDK sends your selected version in the `X-Phala-Version` header (defaulting to `2026-11-11`) and returns matching TypeScript types.
 
 ## Supported versions
 
 | Version | Status | Response behavior |
 |---------|--------|-------------------|
-| `2026-06-23` | **Default** | Uses the latest CVM and app schemas and enables the contract-centric KMS API |
+| `2026-11-11` | **Default** | Omits `compose_file` on `GET /cvms/{cvm_id}` unless `include_compose=true` is requested |
+| `2026-06-23` | Supported | Uses the contract-centric KMS API alongside current CVM and app schemas |
 | `2026-05-22` | Supported | Uses hashed CVM IDs and the current CVM and app schemas |
 | `2026-01-21` | Supported | Uses the earlier workspace-aware CVM and app schemas |
 | `2025-10-28` | Legacy | Uses the legacy flat response schemas |
 
+## Version resolution and headers
+
+For API key requests, the server resolves the active API version in this order:
+
+1. Explicit `X-Phala-Version` request header (`YYYY-MM-DD`), if released or enabled for preview access.
+2. The API key's pinned default version, if configured when the token was created.
+3. The platform default version (`2026-11-11`).
+
+When present, `X-Phala-Schema-Version` tells you which response format the server used. For example, `/auth/me` can return schema `2026-01-21` for a request pinned to `2026-11-11`. The planned `X-Phala-Latest-Version` header will identify the upgrade target, not the schema of the current response.
+
+`X-Phala-Version: LATEST` overrides the token pin and follows the active default. To keep the same response format, send a supported date instead.
+
+Under the upcoming release policy, each version becomes active at 00:00 UTC on its announced date. If a preview is available, request that exact date to opt in. An unknown or unopened future date falls back to the key's pin or the default. A version that has reached its announced end of support will return HTTP `410` instead.
+
+See the [balance migration guide](/phala-cloud/references/balance-api-migration) for the two planned changes to balance and identity responses.
+
 ## Select a version
 
-Omit `version` to use `2026-06-23`:
+Omit `version` to use `2026-11-11`:
 
 ```typescript
 import { createClient } from "@phala/cloud";
