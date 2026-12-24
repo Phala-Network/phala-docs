@@ -12,7 +12,7 @@ Your service isn't responding on the expected port.
 ### Quick Checks
 
 ```bash
-# 1. SSH into CVM (development OS only)
+# 1. SSH into CVM (SSH must be enabled)
 ssh my-cvm
 
 # 2. Check if container is running
@@ -160,9 +160,9 @@ grpcurl -plaintext localhost:50051 list
 
 ## SSH Access Denied
 
-### Development OS Required
+### SSH Not Enabled
 
-SSH only works with development OS images. Production images have SSH disabled.
+SSH is off by default. Deploy with `phala deploy --dev`, or see [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).
 
 ### Debug with Verbose Mode
 
@@ -176,7 +176,7 @@ This shows detailed connection information including gateway resolution and SSH 
 
 ### Check SSH Keys
 
-SSH keys from Account Settings are only injected at CVM creation time. If you added keys after deployment, use Code Update to set `DSTACK_ROOT_PUBLIC_KEY`.
+SSH keys from Account Settings are only injected at CVM creation time. If you added keys after deployment, [add the key to the CVM](/phala-cloud/networking/enable-ssh-access#step-1-configure-ssh-keys).
 
 ### macOS OpenSSL Issue
 

@@ -27,7 +27,7 @@ Deploy new CVM or update existing one
 | `--kms <value>` | KMS type: phala (default), ethereum/eth, or base |
 | `--wait` | Wait for the deployment to finish and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update |
 | `--ssh-pubkey <value>` | SSH public key path (default: ~/.ssh/id_rsa.pub) |
-| `--dev-os, --no-dev-os` | Use dev OS image (requires SSH key) |
+| `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, picks the newest dstack release. On dstack 0.6 and newer, adds a `dev-box` service and saves it to your local compose file. On older releases (with `--image`), deploys the dev image |
 | `--public-logs, --no-public-logs` | Make CVM logs publicly accessible (default: true) |
 | `--public-sysinfo, --no-public-sysinfo` | Make CVM system info publicly accessible (default: true) |
 | `--public-tcbinfo, --no-public-tcbinfo` | Make attestation data publicly accessible (default: true) |

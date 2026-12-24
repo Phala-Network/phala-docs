@@ -4,7 +4,7 @@ description: Connect to your CVM via SSH for debugging and management
 ---
 
 <Warning>
-SSH works only on dev OS images. Select "dstack-dev" when you create your CVM. Production images have SSH turned off for security. You sign in with an SSH key. Passwords do not work.
+SSH is off by default. Turn it on only for CVMs you use for development. You sign in with an SSH key. Passwords do not work.
 </Warning>
 
 The Phala CLI connects you through the secure gateway tunnel in one command.
@@ -12,7 +12,7 @@ The Phala CLI connects you through the secure gateway tunnel in one command.
 ## Prerequisites
 
 - [Phala CLI](/phala-cloud/phala-cloud-cli/overview) (latest version)
-- CVM deployed with Development OS
+- An SSH key on your Phala Cloud account (Step 1)
 
 ## Step 1: Configure SSH Keys
 
@@ -20,7 +20,10 @@ Start by adding your SSH keys in **Account Settings > SSH Keys** on the [Phala C
 
 When creating a CVM, the SSH Authorization section lets you add one more public key just for that CVM. It is added alongside your account keys.
 
-Your keys are copied into the CVM when it starts for the first time. Adding a key to your account later does not reach a CVM that is already running. To add a key to a running CVM, use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
+Your keys are copied into the CVM when it starts for the first time. Adding a key to your account later does not reach a CVM that is already running. To add a key to a running CVM:
+
+- **dstack 0.6 and newer:** find the key ID with `phala ssh-keys list`, then run `phala ssh-keys grant <cvm> --id <key-id> --apply-now`. This restarts the CVM.
+- **dstack 0.5 and older:** use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
 
 If you restrict the gateway to certain ports, keep port `22` in the policy. Closing it can cut off SSH through the gateway. See [Gateway Port Policy](/phala-cloud/networking/gateway-port-policy#ssh-port-22).
 
@@ -28,7 +31,24 @@ If you restrict the gateway to certain ports, keep port `22` in the policy. Clos
 
 Since dstack 0.5.6, the SSH server rejects password logins. Only keys work. `DSTACK_ROOT_PASSWORD` still sets the Linux root password inside the CVM, but SSH will turn it down no matter what you set it to. Add a public key instead.
 
-## Step 2: Connect
+## Step 2: Turn On SSH
+
+Deploy with `--dev`, or turn on **SSH access** when you create the CVM in the dashboard:
+
+```bash
+phala deploy --dev
+```
+
+How SSH is provided depends on the dstack version:
+
+- **dstack 0.6 and newer:** there is no dev OS image. `--dev` adds a `dev-box` service to your compose file, saves the file, and prints the diff. Without `--image`, it picks the newest dstack release.
+- **dstack 0.5 and older:** SSH is part of the dev OS image. `phala deploy --dev --image <image>` deploys the dev variant of that release.
+
+<Warning>
+The `dev-box` container is privileged and can access the whole CVM. A CVM that has ever had SSH enabled is not classified as production.
+</Warning>
+
+## Step 3: Connect
 
 ```bash
 # Connect using phala.toml configuration
@@ -102,15 +122,15 @@ netstat -tulpn
 ```
 
 <Tip>
-Remember to switch to a Production OS image when you're done debugging.
+When you're done debugging, deploy your production app as a new CVM. On dstack 0.6 and newer, first remove the `dev-box` service and its `ssh-host-keys` and `home` volumes from your compose file. If `phala.toml` links to the debug CVM, remove that link too, or the deploy updates the debug CVM.
 </Tip>
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Permission denied | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, use Code Update to add a key. |
-| Connection refused | Confirm you deployed with Development OS, not Production |
+| Permission denied | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, [add the key](#step-1-configure-ssh-keys) to that CVM. |
+| Connection refused | Confirm you deployed with `--dev` or turned on **SSH access** |
 | Connection timeout | Run `phala ssh -v` to see detailed connection info |
 
 For more detailed troubleshooting, see [Networking Troubleshooting](/phala-cloud/networking/troubleshooting#ssh-access-denied).
