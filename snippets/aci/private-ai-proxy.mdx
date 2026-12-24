@@ -8,6 +8,8 @@ pap stop                             # stop protection and restore agent configu
 
 export const PrivateAiProxyApiKeyExample = ({ site }) => <CodeBlock language="bash">{`pap profiles add --id work --name ${site.brand} --provider ${site.privateAiProxy.provider}`}</CodeBlock>;
 
+export const PrivateAiProxySupportEmail = ({ site }) => <a href={`mailto:${site.privateAiProxy.supportEmail}`}>{site.privateAiProxy.supportEmail}</a>;
+
 ## Privacy: what Protected does
 
 **Protected** verifies the gateway using the [ACI workload identity checks](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/aci.md#91-verify-the-workload-identity) and a fresh nonce.
@@ -176,4 +178,4 @@ Exit status is `0` on success, `2` for invalid arguments, and `1` on operation f
 | A tool cannot reach `127.0.0.1:4180` | Confirm the background service is running and check **Settings > Local API**. Inference requires verified protection. |
 | Settings look wrong after an update | Settings > Advanced > Reset settings. |
 
-For help with Private AI Proxy, email [support@redpill.ai](mailto:support@redpill.ai).
+For help with Private AI Proxy, email <PrivateAiProxySupportEmail site={site} />.
