@@ -10,7 +10,7 @@ The Phala Cloud provider includes seven read-only data sources. Use them to disc
 Returns current account info including user profile, Balance, and active workspace linkage.
 
 <Note>
-An upcoming API release removes billing fields from `/auth/me`. Use the upcoming `data "phala_billing_balance" "current" {}` data source instead of reading credit attributes from `phala_account`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+API version `2027-01-25` will remove billing fields from `/auth/me`. Use the upcoming `data "phala_billing_balance" "current" {}` data source instead of reading credit attributes from `phala_account`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 </Note>
 
 ```hcl

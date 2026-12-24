@@ -3,7 +3,7 @@ title: Schema Reference
 description: Zod schema definitions for Phala Cloud API responses — CVM info, user info, and pagination schemas across API versions.
 ---
 
-The `@phala/cloud` SDK uses [Zod](https://zod.dev) to validate API responses. The default API version is `2026-11-11`. Its CVM detail type is `CvmInfoDetailV20261111`, which omits `compose_file` by default. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior.
+The `@phala/cloud` SDK uses [Zod](https://zod.dev) to validate API responses. For API version `2026-11-11`, the CVM detail type is `CvmInfoDetailV20261111`, which omits `compose_file` by default. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior.
 
 ## Schema Validation
 
@@ -30,7 +30,7 @@ const raw = await client.getCurrentUser({ schema: false });
 Three-layer user response with separate user, workspace, and credits objects.
 
 <Note>
-Scoped API keys without `usage:read` and service account keys receive placeholder `"0"` values in `credits`. An upcoming API release removes `credits` from `/auth/me` and `/auth/authenticated`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Scoped API keys without `usage:read` and service account keys receive placeholder `"0"` values in `credits`. API version `2027-01-25` will remove `credits` from `/auth/me` and `/auth/authenticated`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 </Note>
 
 ```typescript
