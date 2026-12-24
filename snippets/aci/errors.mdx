@@ -23,7 +23,8 @@ The `type` field is the machine-readable discriminator. Common values:
 | `authentication_error` | Missing or invalid API key (401). |
 | `invalid_request_error` | Malformed body or an unsupported parameter (400). |
 | `model_not_found` | The `model` id is unknown or has no route for this endpoint (404). |
-| `insufficient_quota` | The account quota or key budget is exhausted (402). |
+| `insufficient_quota` | The account quota is exhausted (402). |
+| `permission_error` | The API key is not allowed to make the request, for example because it has spent its own spending limit (403). |
 | `rate_limit_error` | Request or token limits, a gateway concurrency limit, or temporary upstream capacity exhaustion (429). The error can carry `rate_limit_exceeded` as its code. |
 | `not_found_error` | An existing non-TEE model on a TEE-only endpoint, or a model with no provider under the request’s routing constraints, for example <a href={site.paths.zdr}><code>{'provider: {"zdr": true}'}</code></a> (404). |
 | `upstream_error` | The upstream provider is unavailable (502). |
@@ -38,8 +39,8 @@ The `type` field is the machine-readable discriminator. Common values:
 | --- | --- |
 | 400 | Bad request (invalid parameters) |
 | 401 | Unauthorized (missing or invalid API key) |
-| 402 | Account quota or key budget exhausted |
-| 403 | Forbidden |
+| 402 | Account quota exhausted |
+| 403 | Forbidden, including an API key that has spent its spending limit |
 | 404 | An unknown model (`model_not_found`), an existing non-TEE model on a TEE-only endpoint, no eligible route under request constraints, or an unknown/expired receipt or session |
 | 412 | None of the pinned attested sessions could serve the request (`session_not_accepted`) |
 | 429 | Rate limit exceeded |
