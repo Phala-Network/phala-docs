@@ -34,7 +34,7 @@ The current response contains five fields. Amounts are decimal strings in USD.
 | `balance` | `string` | Workspace ledger balance, not the combined One Balance amount |
 | `granted_balance` | `string` | Gifted credits, shown separately |
 | `is_post_paid` | `boolean` | Whether CVM usage beyond available credits is billed post-paid |
-| `outstanding_amount` | `string` | Unpaid balance owed by the workspace as a USD decimal string |
+| `outstanding_amount` | `string` | Net debt from the live workspace ledger in USD |
 | `tier` | `string` | Workspace tier: `LEVEL_1`, `LEVEL_2`, `PRO`, or `ENTERPRISE` |
 
 ```json
@@ -60,13 +60,15 @@ The new version will always include the following fields. If you use the current
 | `workspace_balance` | `string` | Workspace ledger balance in USD. |
 | `granted_balance` | `string` | Gifted credits in USD, separate from the displayed balance. |
 | `billing_mode` | `"prepaid" \| "prepaid_auto_topup" \| "post_paid"` | Active CVM billing mode. |
-| `outstanding_debt` | `string \| null` | Amount owed by the workspace for `prepaid` and `prepaid_auto_topup` modes. Always `null` when `billing_mode` is `"post_paid"`. |
-| `unbilled_amount` | `string \| null` | Accrued unbilled usage when `billing_mode` is `"post_paid"`. Always `null` for `prepaid` and `prepaid_auto_topup`. |
+| `outstanding_debt` | `string \| null` | Amount owed in USD for `prepaid` and `prepaid_auto_topup`; `null` for `post_paid`. |
+| `unbilled_amount` | `string \| null` | Unbilled usage in USD for `post_paid`; `null` for `prepaid` and `prepaid_auto_topup`. |
 | `tier` | `string` | Workspace tier: `LEVEL_1`, `LEVEL_2`, `PRO`, or `ENTERPRISE`. |
 | `is_stale` | `boolean` | `true` when an upstream provider call failed and `balance` fell back to cached data up to 15 minutes old; `false` otherwise. |
 | `read_at` | `string` | ISO 8601 UTC timestamp showing when this snapshot response was generated (not the upstream provider's internal sample time). |
 
-Do not add `granted_balance` to `balance` to reproduce the Billing page. The displayed amount does not tell you whether a specific payment will be approved.
+In `standard` mode, `outstanding_debt` and `unbilled_amount` use the workspace’s cached net debt. In `one_balance` mode, they cover only CVM usage, not Private AI debt.
+
+Report `balance` as returned. Do not add or subtract `granted_balance`, `outstanding_debt`, or `unbilled_amount`. The displayed amount does not tell you whether a specific payment will be approved.
 
 #### Snapshot Examples
 
