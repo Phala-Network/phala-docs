@@ -45,52 +45,88 @@ For the new response, replace `2026-11-11` with the announced balance version on
 
 ### SDKs, CLI and Terraform
 
-These examples show upcoming client releases. Check your installed package and its selected API version before using them. A new client pinned to an older version still receives the old balance response.
+These upcoming clients default to `2026-11-11`, which returns the workspace ledger balance. Once the new balance version is available, export its announced date as `PHALA_BALANCE_VERSION` to run these examples. This variable is for the examples only. The clients do not read it automatically.
+
+Check for `balance_status` before using `balance` as a snapshot. The JavaScript, Python and CLI examples select the version for one request. The Go client and Terraform provider use it for all their requests.
 
 <CodeGroup>
 
 ```typescript JavaScript / TypeScript (upcoming)
 import { createClient } from "@phala/cloud";
 
+const version = process.env.PHALA_BALANCE_VERSION;
+if (!version) throw new Error("Set PHALA_BALANCE_VERSION to the announced balance date");
+
 const client = createClient({ apiKey: process.env.PHALA_CLOUD_API_KEY });
-const result = await client.getBillingBalance();
+const result = await client.getBillingBalance({ version });
 if ("balance_status" in result && result.balance_status === "available" && !result.is_stale) {
   console.log(result.balance);
 }
 ```
 
 ```python Python (upcoming)
-from phala_cloud import create_client, create_async_client
+import os
+
+from phala_cloud import BillingBalanceSnapshot, create_async_client, create_client
+
+version = os.environ["PHALA_BALANCE_VERSION"]
 
 with create_client() as client:
-    result = client.get_billing_balance()
+    result = client.get_billing_balance(version=version)
+    if isinstance(result, BillingBalanceSnapshot) and result.balance_status == "available" and not result.is_stale:
+        print(result.balance)
 
 
 async def read_balance():
     async with create_async_client() as client:
-        return await client.get_billing_balance()
+        result = await client.get_billing_balance(version=version)
+        if isinstance(result, BillingBalanceSnapshot) and result.balance_status == "available" and not result.is_stale:
+            return result.balance
+        return None
 ```
 
 ```go Go (upcoming)
+client, err := phala.NewClient(
+    phala.WithAPIVersion(os.Getenv("PHALA_BALANCE_VERSION")),
+)
+if err != nil {
+    log.Fatal(err)
+}
+
 bal, err := client.GetBillingBalance(ctx)
 if err != nil {
     log.Fatal(err)
 }
 
-if bal.BalanceStatus == nil {
-    log.Print("This version only returns the workspace ledger balance")
+if bal.BalanceStatus != nil && *bal.BalanceStatus == "available" &&
+    bal.IsStale != nil && !*bal.IsStale && bal.Balance != nil {
+    log.Print(*bal.Balance)
 }
 ```
 
 ```bash CLI (upcoming)
-phala billing balance --json
+phala billing balance --api-version "$PHALA_BALANCE_VERSION" --json
 ```
 
 ```hcl Terraform (upcoming)
+# In your shell: export TF_VAR_phala_balance_version="$PHALA_BALANCE_VERSION"
+variable "phala_balance_version" {
+  type = string
+}
+
+provider "phala" {
+  api_version = var.phala_balance_version
+}
+
 data "phala_billing_balance" "current" {}
 
 output "billing_balance" {
-  value = data.phala_billing_balance.current.balance
+  value = (
+    data.phala_billing_balance.current.balance_status == "available" &&
+    data.phala_billing_balance.current.is_stale == false
+    ? data.phala_billing_balance.current.balance
+    : null
+  )
 }
 ```
 
@@ -98,13 +134,11 @@ output "billing_balance" {
 
 ### Hosted MCP
 
-With `usage:read`, pass this object to `describe_operation` and then `call_read`. Check which response you receive before using the amount:
+With `usage:read`, look up the operation at runtime instead of hardcoding an `operation_id`:
 
-```json
-{
-  "operation_id": "get_billing_balance_api_v1_billing_balance_get"
-}
-```
+1. Call `search_operations` with `{"query": "billing balance"}` and find the entry for `GET /api/v1/billing/balance`.
+2. Pass its returned `operation_id` to `describe_operation` to inspect the schema.
+3. Call `call_read` with that `operation_id`, and check for `balance_status` before using `balance` so you do not treat a ledger response as a snapshot.
 
 ## Avoid false low-balance alerts
 
