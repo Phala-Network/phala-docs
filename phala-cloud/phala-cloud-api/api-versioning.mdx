@@ -27,7 +27,9 @@ Scheduled releases take effect automatically at 00:00 UTC on the announced date.
 - **New and upgraded keys pin the active default:** Keys created after a release (or explicitly upgraded in the dashboard) store the active default at that time.
 - **SDKs and CLI pin their own defaults:** Official SDK and CLI packages ship with a fixed `X-Phala-Version` default in code. A server rollout does not change what an already-installed SDK or CLI sends.
 
-For example, the [balance and identity changes](/phala-cloud/references/balance-api-migration) will use two different dates. On the first date, clients following the default will get the new balance response. On the second, their identity responses will stop including billing fields. A client pinned to `2026-11-11` keeps both earlier response formats.
+For the [balance and identity changes](/phala-cloud/references/balance-api-migration), the platform default is scheduled to switch to `2026-12-25` for the new balance response, then to `2027-01-25` for identity responses without billing fields. Once each version is deployed, you can preview it by sending `X-Phala-Version: 2026-12-25` or `X-Phala-Version: 2027-01-25`. A client pinned to `2026-11-11` keeps both earlier response formats.
+
+The next releases of the JavaScript, Python and Go SDKs and the CLI will default to `2026-12-25`. Check which version your installed package sends before relying on the new response.
 
 ## Inspect version headers with curl
 

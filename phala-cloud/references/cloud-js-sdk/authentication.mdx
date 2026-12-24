@@ -30,7 +30,9 @@ console.log(me.user.username, me.workspace.slug);
 ```
 
 <Note>
-The `2025-10-28` response uses flat fields. Later supported versions use a nested `credits` object. A key without `usage:read` or a service account key can get a placeholder zero. A future API version will omit billing fields. [Move balance checks to the billing API](/phala-cloud/references/balance-api-migration).
+The `2025-10-28` response uses flat fields. Versions `2026-01-21` through `2026-12-25` use a nested `credits` object. A key without `usage:read` or a service account key can get a placeholder zero.
+
+API version `2027-01-25` will omit billing fields. [Move balance checks to the billing API](/phala-cloud/references/balance-api-migration).
 </Note>
 
 ## revokeCurrentApiToken

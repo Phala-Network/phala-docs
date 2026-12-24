@@ -3,10 +3,10 @@ title: Billing Balance & Auth API
 description: Compare the current and upcoming billing balance fields and check how identity responses change between versions.
 ---
 
-Use `GET /api/v1/billing/balance` for balance checks. Today, it returns the workspace ledger balance. On One Balance workspaces this can differ from what you see on the Billing page.
+Use `GET /api/v1/billing/balance` for balance checks. Through API version `2026-11-11`, it returns the workspace ledger balance. On One Balance workspaces this can differ from what you see on the Billing page.
 
 <Note>
-Two changes are planned. First, a new API version will return the amount on your Billing page. A later version will remove billing fields from both identity routes. Neither date has been announced. Earlier supported versions keep their existing responses.
+Version `2026-12-25` will return the amount on your Billing page. Version `2027-01-25` will also remove billing fields from both identity routes. Each version is scheduled to become the platform default at **00:00 UTC** on its date. Once each version is deployed, you can preview it by sending its exact date in `X-Phala-Version`.
 </Note>
 
 See the [migration guide](/phala-cloud/references/balance-api-migration) for version selection, client examples and low-balance alerts.
@@ -47,7 +47,13 @@ The current response contains five fields. Amounts are decimal strings in USD.
 }
 ```
 
-### Upcoming Snapshot Response (Stage 1 Release)
+### Upcoming Snapshot Response (`2026-12-25`)
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+Check `balance_status` and `balance_mode` in the body of a successful response. If `balance_status` is missing, you still have the old ledger response, even if you requested the new version.
 
 The new version will always include the following fields. If you use the current `balance` for accounting, switch to `workspace_balance`. For alerts that match the Billing page, use the new `balance`.
 
@@ -146,12 +152,12 @@ Both endpoints are identity checks, not balance monitoring endpoints. Their resp
 |-------------|---------------------------------------------------|
 | Before `2026-01-21` (legacy) | Flat numeric `credits` and `granted_credits` on `/auth/me` (and under `user` on `/auth/authenticated`), plus `is_post_paid` and `outstanding_amount` on `/auth/me`. Reflects workspace ledger values only. |
 | `2026-01-21` – `2026-11-11` | Nested `credits` object with `balance` and `granted_balance` strings, a boolean `is_post_paid` and a nullable `outstanding_amount` string. On `/auth/authenticated`, `outstanding_amount` is `null`. |
-| Upcoming stage 1 (Balance release) | Same as `2026-01-21` – `2026-11-11` for backward compatibility. |
-| Upcoming stage 2 (Auth cleanup release) | **All billing fields removed.** The `credits` object and flat `credits` / `granted_credits` / `is_post_paid` / `outstanding_amount` keys are omitted completely (not `null` or `0`). |
+| `2026-12-25` (scheduled) | Same as `2026-01-21` – `2026-11-11` for backward compatibility. |
+| `2027-01-25` (scheduled) | **All billing fields removed.** The `credits` object and flat `credits` / `granted_credits` / `is_post_paid` / `outstanding_amount` keys are omitted completely (not `null` or `0`). |
 
 ### Current Permission and Principal Behavior
 
-Under versions up to `2026-11-11` (and stage 1), what `/auth/me` and `/auth/authenticated` put in the balance fields depends on the credential:
+Through version `2026-12-25`, what `/auth/me` and `/auth/authenticated` put in the balance fields depends on the credential:
 
 - **Dashboard session, legacy (unscoped) API key, or scoped API key with `usage:read` allowed:** Returns the workspace's ledger `balance` and `granted_balance` values.
 - **Scoped API key without `usage:read` (or with `usage:read` requiring approval):** Returns neutral placeholder zeros (`"0"` or `0`, `is_post_paid: false`, `outstanding_amount: null` or `0.0`) so legacy SDK schemas still parse.
