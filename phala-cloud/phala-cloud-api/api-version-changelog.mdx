@@ -1,0 +1,64 @@
+---
+title: API Version Changelog
+description: Release-by-release changelog of Phala Cloud API versions, schema changes, and client compatibility notes.
+---
+
+This changelog tracks every Phala Cloud API version date, what changed in each contract, and what clients need to update when upgrading.
+
+For header precedence, deprecation headers, and safe upgrade steps, see [API Versioning](/phala-cloud/phala-cloud-api/api-versioning).
+
+## Upcoming releases
+
+Each version is scheduled to become the platform default at **00:00 UTC** on its date. Once each version is deployed, you can preview it by sending its exact date in `X-Phala-Version`. Neither `LATEST` nor a saved key pin selects a preview.
+
+Pinned clients keep their response formats until the selected version retires. See [deprecation and sunset](/phala-cloud/phala-cloud-api/api-versioning#deprecation-and-sunset) for the proposed support period.
+
+### `2026-12-25` (scheduled): Balance on the Billing page
+
+`GET /api/v1/billing/balance` will return the amount shown on the Billing page in `balance`. If you need the original ledger amount, read `workspace_balance` instead. Check `balance_status` and `is_stale` before sending or clearing alerts. A missing reading is not zero.
+
+To test the new response with a workspace key that has `usage:read`, run:
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+Check `balance_status` and `balance_mode` in the JSON after a successful request. If `balance_status` is missing, you still have the old ledger response. The new `balance_mode` distinguishes separate balances (`standard`) from One Balance (`one_balance`).
+
+Use `billing_mode` instead of `is_post_paid`. The new response separates `outstanding_debt` from `unbilled_amount` instead of returning `outstanding_amount`. See the [full response and field types](/phala-cloud/phala-cloud-api/balance).
+
+The next releases of the JavaScript, Python and Go SDKs and the CLI will default to `2026-12-25`. Check your installed package's default before upgrading.
+
+### `2027-01-25` (scheduled): Identity responses without billing fields
+
+Version `2026-12-25` leaves identity responses unchanged. With `X-Phala-Version: 2027-01-25`, `GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated` will omit billing fields, not return them as zero or `null`.
+
+[Move balance checks to the billing API](/phala-cloud/references/balance-api-migration) and update any parser that requires `credits`, `granted_credits`, `is_post_paid` or `outstanding_amount`. You do not need to change how you authenticate.
+
+## Released versions
+
+### `2026-11-11`
+
+`GET /api/v1/cvms/{cvm_id}` omits `compose_file` by default. Add `?include_compose=true` if your client needs the compose file.
+
+### `2026-06-23`
+
+`GET /api/v1/kms` now lists KMS contracts instead of nodes. Use the contract slug in `GET /api/v1/kms/{slug}` and list its nodes with `GET /api/v1/kms/{slug}/nodes`. Earlier versions retain the node-based response.
+
+### `2026-05-22`
+
+Many resource IDs that were integers in earlier responses are now prefixed strings. Treat IDs as opaque strings. Do not parse them as numbers or assume every ID field changed in this release.
+
+### `2026-01-21`
+
+CVM, app and identity responses now group related fields into nested objects. For example, `/auth/me` moved the numeric `credits` and `granted_credits` fields to `credits.balance` and `credits.granted_balance` as decimal strings. Update your parser using the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference).
+
+### `2025-10-28`
+
+`GET /api/v1/teepods/available` excludes legacy dstack v0.3.x nodes by default. Identity responses still use flat credit fields.
+
+### `2025-05-31` (Baseline)
+
+This is the compatibility version for API keys created before date-based versioning.
+
+Not every SDK accepts this date. For example, the current JavaScript and Python SDKs support dates from `2025-10-28` onward. Test the response format before moving an older integration to an SDK.

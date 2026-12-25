@@ -1,22 +1,31 @@
 ---
 title: API Versioning
-description: Supported Phala Cloud API versions, the current default, and version-specific TypeScript response types.
+description: Supported Phala Cloud API versions in the JavaScript SDK, client configuration, and version-specific TypeScript response types.
 ---
 
-`@phala/cloud` v0.4.0 uses API version `2026-06-23` by default. The SDK sends the selected version in the `X-Phala-Version` header and returns matching TypeScript types.
+The `@phala/cloud` SDK sends your selected version in the `X-Phala-Version` header and returns matching TypeScript types. The next SDK release will default to `2026-12-25`. Your installed SDK may use an earlier default.
 
-## Supported versions
+For platform-wide header precedence, `LATEST` behavior, response headers (`X-Phala-Schema-Version`, `X-Phala-Latest-Version`), previews, and deprecation/sunset rules, see [API Versioning](/phala-cloud/phala-cloud-api/api-versioning). For per-release contract changes, see the [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog).
 
-| Version | Status | Response behavior |
-|---------|--------|-------------------|
-| `2026-06-23` | **Default** | Uses the latest CVM and app schemas and enables the contract-centric KMS API |
-| `2026-05-22` | Supported | Uses hashed CVM IDs and the current CVM and app schemas |
-| `2026-01-21` | Supported | Uses the earlier workspace-aware CVM and app schemas |
-| `2025-10-28` | Legacy | Uses the legacy flat response schemas |
+## Supported SDK versions
+
+`@phala/cloud` provides typed schemas and client options for these API versions (`2025-05-31` is not typed in the JS SDK; see the [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog)):
+
+| Version | Status | SDK TypeScript behavior |
+|---------|--------|-------------------------|
+| `2027-01-25` | Upcoming | Identity responses will omit billing fields. |
+| `2026-12-25` | Default in the next SDK release | `getBillingBalance()` will return a Billing page snapshot. |
+| `2026-11-11` | Supported | Omits `compose_file` on `getCvmInfo` by default (`CvmInfoDetailV20261111`) |
+| `2026-06-23` | Supported | Uses the contract-centric KMS API alongside `V20260522` CVM and app schemas |
+| `2026-05-22` | Supported | Uses hashed CVM IDs and `V20260522` CVM and app schemas |
+| `2026-01-21` | Supported | Uses the earlier workspace-aware `V20260121` CVM and app schemas |
+| `2025-10-28` | Legacy | Uses the legacy flat response schemas (`V20251028`) |
+
+See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for the two upcoming changes to balance and identity responses.
 
 ## Select a version
 
-Omit `version` to use `2026-06-23`:
+Omit `version` to use the default in your installed SDK:
 
 ```typescript
 import { createClient } from "@phala/cloud";
@@ -89,6 +98,8 @@ const cvm = await getCvmInfo(client, { id: "my-cvm" });
 
 ## Related
 
+- [Platform API Versioning](/phala-cloud/phala-cloud-api/api-versioning)
+- [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog)
 - [SDK Overview](/phala-cloud/references/cloud-js-sdk/overview)
 - [Schema Reference](/phala-cloud/references/cloud-js-sdk/schema-reference)
 - [KMS](/phala-cloud/references/cloud-js-sdk/kms)

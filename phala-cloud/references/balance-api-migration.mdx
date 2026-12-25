@@ -1,0 +1,187 @@
+---
+title: Balance API Migration Guide
+description: Migrate workspace balance checks from /auth/me and /auth/authenticated to GET /api/v1/billing/balance across HTTP, SDKs, CLI, Terraform, and MCP.
+---
+
+If your script reads `credits` or `credits.balance` from `/auth/me` or `/auth/authenticated`, switch to `GET /api/v1/billing/balance`. Identity responses can show a placeholder zero for a service account or a key without balance access.
+
+<Note>
+On One Balance workspaces, the workspace ledger balance can differ from the amount on the Billing page. API version `2026-12-25` will let you read both amounts. Move your balance checks before switching to `2027-01-25`, which will remove billing fields from identity responses.
+</Note>
+
+## What changes in each release
+
+| Version | Balance checks | Identity checks |
+| --- | --- | --- |
+| Through `2026-11-11` | `balance` is the workspace ledger amount. | Billing fields are still present for signed-in users. |
+| `2026-12-25` | Use `balance` for the amount on the Billing page. Use `workspace_balance` for the old ledger amount. | No change. You can test the new balance response before changing identity code. |
+| `2027-01-25` | Same as `2026-12-25`. | Both routes omit billing fields. Remove required credit fields from your response models, even if your code never reads them. |
+
+Each version is scheduled to become the platform default at **00:00 UTC** on its date. Neither change updates existing API key pins or retires earlier versions.
+
+The [planned sunset policy](/phala-cloud/phala-cloud-api/api-versioning#deprecation-and-sunset) allows one calendar year after the next version takes effect. No retirement dates have been announced. Once a version retires, requests for it return `410 Gone` instead of switching automatically.
+
+## Choose an API version
+
+Once each version is deployed, you can preview it before its default date. Send `X-Phala-Version: 2026-12-25` to test the new balance response, or `X-Phala-Version: 2027-01-25` to also test identity responses without billing fields. The header overrides your key's pin for that request only.
+
+Without a version header, the server uses the key's pin if it has one, then the platform default. `LATEST` overrides the pin and follows the platform default. Neither a saved pin nor `LATEST` selects a preview. See [API versioning](/phala-cloud/phala-cloud-api/api-versioning) for response headers, preview rules, and rollbacks.
+
+## Check your balance
+
+In your workspace, open **Tokens** and set **Usage and costs** to **Read** (`usage:read`). Use a workspace API key, not a Private AI inference key. The dashboard's `/billing/state` route does not accept API keys.
+
+### How to recognize the new response
+
+Use the CLI's `phala api` command with your workspace key. The `-i` flag shows the response headers, including the effective `X-Phala-Version` when reported.
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+Check `balance_status` and `balance_mode` in the JSON after a successful request. If `balance_status` is missing, you still have the old response: `balance` is the workspace ledger amount, not a Billing page snapshot. This can happen before the server supports the requested version.
+
+In the new response, `balance_mode` tells you whether the workspace uses separate balances (`standard`) or a combined balance (`one_balance`). If `balance_status` is `unavailable`, the displayed balance is unknown. Do not substitute zero or `workspace_balance`.
+
+### HTTP
+
+Set `PHALA_CLOUD_API_KEY` to your workspace key to make the same request with curl:
+
+```bash
+curl --fail-with-body -i -sS "https://cloud-api.phala.com/api/v1/billing/balance" \
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
+  -H "X-Phala-Version: 2026-12-25"
+```
+
+To test your identity parser, request `/api/v1/auth/me` or `/api/v1/auth/authenticated` with `X-Phala-Version: 2027-01-25` and verify that it accepts a response without `credits`. [Compare the response formats](/phala-cloud/phala-cloud-api/balance).
+
+### SDKs, CLI and Terraform
+
+The next releases of the JavaScript, Python and Go SDKs and the CLI will default to `2026-12-25`. Check your installed version before using these examples. Earlier packages may send an older date or lack the balance command or method.
+
+The examples set `2026-12-25` explicitly. The JavaScript, Python and CLI examples select the version for one request. The Go client and Terraform provider use it for all their requests.
+
+<CodeGroup>
+
+```typescript JavaScript / TypeScript (upcoming)
+import { createClient } from "@phala/cloud";
+
+const client = createClient({ apiKey: process.env.PHALA_CLOUD_API_KEY });
+const result = await client.getBillingBalance({ version: "2026-12-25" });
+if ("balance_status" in result && result.balance_status === "available" && !result.is_stale) {
+  console.log(result.balance);
+}
+```
+
+```python Python (upcoming)
+from phala_cloud import BillingBalanceSnapshot, create_async_client, create_client
+
+version = "2026-12-25"
+
+with create_client() as client:
+    result = client.get_billing_balance(version=version)
+    if isinstance(result, BillingBalanceSnapshot) and result.balance_status == "available" and not result.is_stale:
+        print(result.balance)
+
+
+async def read_balance():
+    async with create_async_client() as client:
+        result = await client.get_billing_balance(version=version)
+        if isinstance(result, BillingBalanceSnapshot) and result.balance_status == "available" and not result.is_stale:
+            return result.balance
+        return None
+```
+
+```go Go (upcoming)
+client, err := phala.NewClient(
+    phala.WithAPIVersion("2026-12-25"),
+)
+if err != nil {
+    log.Fatal(err)
+}
+
+bal, err := client.GetBillingBalance(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+
+if bal.BalanceStatus != nil && *bal.BalanceStatus == "available" &&
+    bal.IsStale != nil && !*bal.IsStale && bal.Balance != nil {
+    log.Print(*bal.Balance)
+}
+```
+
+```bash CLI (upcoming)
+phala billing balance --api-version 2026-12-25 --json
+```
+
+```hcl Terraform (upcoming)
+provider "phala" {
+  api_version = "2026-12-25"
+}
+
+data "phala_billing_balance" "current" {}
+
+output "billing_balance" {
+  value = (
+    data.phala_billing_balance.current.balance_status == "available" &&
+    data.phala_billing_balance.current.is_stale == false
+    ? data.phala_billing_balance.current.balance
+    : null
+  )
+}
+```
+
+</CodeGroup>
+
+### Hosted MCP
+
+With `usage:read`, look up the operation at runtime instead of hardcoding an `operation_id`:
+
+1. Call `search_operations` with `{"query": "billing balance"}` and find the entry for `GET /api/v1/billing/balance`.
+2. Pass its returned `operation_id` to `describe_operation` to inspect the schema.
+3. Call `call_read` with that `operation_id`, and check `balance_status` and `balance_mode` before using `balance` so you do not treat a ledger response as a snapshot.
+
+## Avoid false low-balance alerts
+
+Use the new response for alerts that match the Billing page. Do not add gifted credits. If the reading is stale or unavailable, keep the previous alert state and retry. Track repeated failures separately so that a broken monitor does not go unnoticed.
+
+This Python example uses `httpx` to request `2026-12-25` by default. The function returns `None` when there is no fresh reading. An HTTP error, including a missing permission, raises an exception instead of reporting zero.
+
+```python
+from decimal import Decimal
+
+import httpx
+
+
+def check_balance(api_key: str, version: str = "2026-12-25") -> str | None:
+    response = httpx.get(
+        "https://cloud-api.phala.com/api/v1/billing/balance",
+        headers={"X-API-Key": api_key, "X-Phala-Version": version},
+        timeout=15.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if "balance_status" not in data:
+        raise ValueError("This API version only returns the workspace ledger balance")
+    if data.get("balance_mode") not in ("standard", "one_balance"):
+        raise ValueError("Missing or unknown balance mode")
+    if data["balance_status"] != "available" or data["is_stale"] or data["balance"] is None:
+        return None
+
+    amount = Decimal(data["balance"])
+    if amount <= 0:
+        return "depleted"
+    return "low" if amount < Decimal("10.00") else "ok"
+```
+
+Only change an alert when the function returns a new state. For example, a fresh balance of `$9.99` is low, `$10.00` is not, and a zero or negative balance is depleted. If the request fails or the function returns `None`, do not open or clear an alert.
+
+## Related
+
+- [Billing Balance & Auth API Reference](/phala-cloud/phala-cloud-api/balance) — field definitions and response examples
+- [API Versioning](/phala-cloud/phala-cloud-api/api-versioning) — selecting and pinning `X-Phala-Version`
+- [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog) — release-by-release API contract changes
+- [Private AI API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) — why Private AI uses a separate inference key (`https://inference.phala.com/v1`)
+- [Billing FAQ](/phala-cloud/faqs#how-does-gpu-tee-billing-work) — billing rules and top-ups
+- [Error Codes Reference](/phala-cloud/references/error-codes) — structured `ERR-xxxx` error codes

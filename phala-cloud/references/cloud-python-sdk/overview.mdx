@@ -72,7 +72,7 @@ client = create_client()
 client = create_client(
     api_key="phak_your_api_key",
     base_url="https://cloud-api.phala.com/api/v1",
-    version="2026-06-23",
+    version="2026-11-11",
     timeout=30.0,
 )
 ```
@@ -85,7 +85,7 @@ client = create_client(
 | `bearer_token` | `str` | `PHALA_OIDC_TOKEN` env var | Bearer token; API key takes precedence |
 | `workspace` | `str` | `PHALA_CLOUD_WORKSPACE` env var | Workspace slug |
 | `base_url` | `str` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `"2026-06-23"` | API version to use |
+| `version` | `ApiVersion` | `2026-12-25` in the next release | API version to use |
 | `timeout` | `float` | `60.0` | Request timeout in seconds |
 | `use_cookie_auth` | `bool` | `False` | Use cookie-based auth instead of API key |
 | `headers` | `dict[str, str]` | `None` | Additional request headers |
@@ -104,14 +104,15 @@ client = create_client(
 
 ### API Versions
 
-The SDK supports four API versions. The version affects response shapes for endpoints such as `get_current_user()` and `get_cvm_list()`.
+The next Python SDK release will default to `2026-12-25`. Check the supported versions and default in your installed SDK before changing how you parse `get_current_user()` or `get_billing_balance()` results.
+
+See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning), the [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog), and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 
 ```python
 from phala_cloud import SUPPORTED_API_VERSIONS, DEFAULT_API_VERSION
 
 print(SUPPORTED_API_VERSIONS)
-# ("2025-10-28", "2026-01-21", "2026-05-22", "2026-06-23")
-print(DEFAULT_API_VERSION)  # "2026-06-23"
+print(DEFAULT_API_VERSION)
 ```
 
 You can switch versions on an existing client without creating a new one from scratch:
@@ -177,7 +178,8 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 
 | Method | Description |
 |--------|-------------|
-| `get_current_user()` | Get current user, workspace, and credits info |
+| `get_current_user()` | Get the current identity and workspace. [Migrate balance checks](/phala-cloud/references/balance-api-migration) before upgrading. |
+| `get_billing_balance()` / `safe_get_billing_balance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`) |
 | `revoke_current_api_token()` | Revoke the token used for the request |
 
 ### CVM Query

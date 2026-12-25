@@ -7,7 +7,7 @@ description: User authentication functions in the Cloud JS SDK
 
 `GET /auth/me`
 
-Returns the authenticated user's profile, workspace, and the workspace's Balance.
+Returns the current identity and workspace. The fields below describe the `2026-11-11` response.
 
 **Parameters:** None
 
@@ -17,7 +17,7 @@ Returns the authenticated user's profile, workspace, and the workspace's Balance
 |-------|------|-------------|
 | `user` | `object` | User info (username, email, avatar) |
 | `workspace` | `object` | Active workspace (name, slug, tier) |
-| `credits` | `object` | Money in the workspace: `balance` (Balance; pays for CVMs, GPU instances, and Private AI), `granted_balance` (Gifted credits; CVMs and GPU instances only, used first), `is_post_paid` (CVM usage beyond Balance is charged to the card), `outstanding_amount` (what the workspace owes) |
+| `credits` | `object` | Workspace ledger information, not the combined amount on the Billing page. |
 
 **Example:**
 
@@ -30,7 +30,9 @@ console.log(me.user.username, me.workspace.slug);
 ```
 
 <Note>
-Response shape varies by API version. The `v2026-01-21` response uses nested objects; the legacy `v2025-10-28` response uses a flat structure.
+The `2025-10-28` response uses flat fields. Versions `2026-01-21` through `2026-12-25` use a nested `credits` object. A key without `usage:read` or a service account key can get a placeholder zero.
+
+API version `2027-01-25` will omit billing fields. [Move balance checks to the billing API](/phala-cloud/references/balance-api-migration).
 </Note>
 
 ## revokeCurrentApiToken
