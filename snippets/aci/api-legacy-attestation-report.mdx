@@ -29,11 +29,42 @@ The Chutes shape differs from the gateway attestation in three ways:
   is not used.
 - `intel_quote` is base64, not hex.
 
-To verify one Chutes entry:
+Chutes instances on VM image 1.6.0 or later use a [newer quote format](#newer-chutes-vm-images)
+that this response cannot verify.
+
+To verify one entry from an older VM image:
 
 1. Base64-decode `intel_quote` and verify it against Intel DCAP collateral.
 2. Confirm the TD is not in debug mode (bit 0 of `td_attributes` is 0).
 3. Confirm the first 32 bytes of the quote's `report_data` equal
    `sha256(nonce + e2e_pubkey)`, concatenating the two strings as returned.
-4. Submit `gpu_evidence` to NVIDIA NRAS with that hash as the nonce, verify the platform JWT with [NVIDIA’s published keys](https://docs.api.nvidia.com/attestation/reference/nras-jwks-api),
+4. Submit `gpu_evidence` to NVIDIA NRAS with that hash in hex as the nonce, verify the platform JWT with [NVIDIA’s published keys](https://docs.api.nvidia.com/attestation/reference/nras-jwks-api),
    then confirm its `eat_nonce` equals the hash and `x-nvidia-overall-att-result` is `true`.
+
+### Newer Chutes VM images
+
+From VM image 1.6.0, the quote also binds the running workload and the raw GPU and NVSwitch evidence.
+This response does not include all of those inputs, so step 3 does not match for these instances. Use
+the <a href={site.paths.apiSessions}>session</a> cited by your receipt instead. Its evidence holds
+the original Chutes responses as `multipart/mixed` parts:
+
+| Part (`Content-ID`) | What to use |
+| --- | --- |
+| `chutes.attestation_evidence` | The entry for your `instance_id`: `quote`, `workload`, `gpu_evidence_raw`, and `nvswitch_evidence_raw`. The nonce is in the part's `Content-Location` URL. |
+| `chutes.e2ee_instances.<n>` | `e2e_pubkey` and `config_id` for the same `instance_id`. |
+| `chutes.measurements` | The TDX measurements that Chutes publishes for each VM image version. |
+
+The `instance_id` is the `key_id` in the session's `channel_binding`. After you check the evidence
+digest, base64-decode `quote` and do steps 1 and 2. Then:
+
+1. Confirm the quote's MRTD and RTMR0-3 match one published measurement entry with `version` 1.6.0 or later.
+2. Compute `n = sha256(nonce + e2e_pubkey)`, concatenating the two strings as returned.
+3. Confirm `workload.config_id` equals the `config_id` listed for the instance, and `workload.chute_id` is
+   the chute ID in the `Content-Location` URL.
+4. Confirm the first 32 bytes of the quote's `report_data` equal `sha256` of these 32-byte values, in order:
+   `n`, the decoded `workload.image_digest`, and the SHA-256 of `chute_id`, `config_id`,
+   `gpu_evidence_raw`, and `nvswitch_evidence_raw`. Hash each string's UTF-8 bytes as returned.
+
+The gateway runs the same checks before it sends a request. The
+[Chutes verification guide](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/providers/chutes/verification.md)
+describes the full algorithm, including the GPU evidence.
