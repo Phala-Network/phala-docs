@@ -40,7 +40,7 @@ Witness Data (Private) → TEE [zkVM Prover] → ZK Proof (Public)
 1. **Complete Witness Privacy**: No one, including the prover operator, can see witness data
 2. **Hardware-Level Security**: Data encrypted at the silicon level (Intel TDX, AMD SEV, AWS Nitro)
 3. **Developer-Friendly**: Write private applications in Rust using familiar zkVM frameworks
-4. **Performance**: Confidential GPU (H200) provides hardware acceleration for fast proof generation
+4. **Performance**: Confidential GPU provides hardware acceleration for fast proof generation
 5. **Verifiable Security**: Remote attestation cryptographically proves the secure execution environment
 
 **Impact**: Private proving transforms privacy from a specialized technical challenge into a standard feature. As Succinct states: "With Succinct, privacy will be a standard rather than an exception."
@@ -57,8 +57,8 @@ Learn more about Private Proving from Succinct Labs' [Private Proving announceme
 | **Witness Privacy** | ❌ Exposed to prover | ✅ Hardware encrypted |
 | **Verifiable Execution** | ❌ No guarantees | ✅ TEE attestation |
 | **Developer Experience** | Circuit development | ✅ No code changes (Rust/zkVM) |
-| **Performance** | Fast | Minimal overhead with GPU TEE |
-| **GPU Acceleration** | ✅ Yes | ✅ Yes (H100/H200) |
+| **Performance** | Fast | See the [SP1 benchmark](https://phala.com/posts/performance-benchmark-running-sp1-zkvm-in-tee-h200-with-low-overhead) |
+| **GPU Acceleration** | ✅ Yes | ✅ Yes |
 | **Trust Assumptions** | Cryptography only | Cryptography + hardware |
 
 ## Private Proving in Production
