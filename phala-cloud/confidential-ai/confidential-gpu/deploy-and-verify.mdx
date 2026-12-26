@@ -27,7 +27,7 @@ Check your Balance on the Billing page. GPU instances incur hourly charges, so c
 
 ### Choose GPU hardware
 
-Select your GPU type based on your compute needs.
+Under **Hardware**, select a card in **GPU model** based on your compute needs.
 
 Available options include:
 
@@ -38,57 +38,57 @@ Available options include:
 
 Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates.
 
-Click your preferred GPU card to highlight it in green.
-
 ### Configure GPU count
 
-Choose the number of GPUs for your instance: **1 or 8 GPUs** per instance. The UI updates resource totals dynamically:
+In **GPU count**, choose **1 or 8 GPUs** per instance. Each card shows the resources you get:
 
 | GPU count | Example: H200 | Total vCPU | Total VRAM | Total RAM | Total storage |
 |-----------|---------------|-----------|-----------|-----------|---------------|
 | 1 GPU | Single | 24 cores | 141 GB | 192 GB | 1 TB |
 | 8 GPUs | Multi | 192 cores | 1128 GB | 1536 GB | 1 TB |
 
-### Configure deployment
-
-Give your deployment a name or use the auto-generated name like `gpu-tee-1p1qp`. For the template, choose **Jupyter Notebook (PyTorch)** to get a GPU-accelerated JupyterLab environment with PyTorch and CUDA pre-installed. This template works well for running verification scripts and custom experiments.
-
-You can also choose vLLM for an inference server or Custom Configuration to provide your own Docker Compose file. For this tutorial, we'll use Jupyter Notebook because it gives us terminal access to run verification commands.
-
-<Tip>
-You can always deploy different containers later. Your initial template choice isn't permanent.
-</Tip>
-
 ### Select pricing plan
 
-Choose a commitment period:
+Under **Billing plan**, choose a plan:
 
 | Plan | Notes |
 |------|-------|
 | 6-month commitment | Lowest rate, long-term commitment |
 | 1-month commitment | Short-term commitment |
-| On-Demand | Pay-as-you-go, no commitment |
+| On-demand | Pay as you go, no commitment |
 
-Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates. Review the **Pricing Summary** showing estimated costs per hour, day, and month.
+Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates. The **Order summary** shows the hourly rate, the estimated monthly cost, and the minimum charge or total commitment.
 
-### Launch instance
+### Configure deployment
 
-Before launching, review the **Instance Summary** to confirm your GPU model and count, VRAM, RAM, and storage allocations, plus your total estimated costs.
+Under **Deployment**, give your instance a **Name** or keep the auto-generated one, like `gpu-tee-1p1qp`. In **Template**, choose **Jupyter Notebook** to get a GPU-accelerated JupyterLab environment with PyTorch and CUDA pre-installed. This template works well for running verification scripts and custom experiments.
 
-Click **Launch Instance** when you're ready to proceed.
+You can also choose **Model server** to serve an open model with vLLM, **ComfyUI** for image and video generation, or **Custom** to provide your own Docker Compose file. For this tutorial, we'll use Jupyter Notebook because it gives us terminal access to run verification commands.
+
+<Tip>
+You can always deploy different containers later. Your initial template choice isn't permanent.
+</Tip>
+
+### Place the order {#launch-instance}
+
+Check the GPU model and count, VRAM, RAM, storage, and costs in the **Order summary**. Then:
+
+1. Click **Configure deployment**. The deploy form opens with your choices filled in.
+2. Go through the steps to **Review & deploy**, then click **Prepare deployment**. This does not place an order yet.
+3. Click **Order**, review the upfront charge, and click **Confirm order**.
 
 <Warning>
-Launching creates hourly charges. Confirm your configuration and budget before proceeding. Provisioning takes approximately 1 day.
+Confirming the order charges your workspace. Check your configuration and budget first. Provisioning takes approximately 1 day.
 </Warning>
 
 ## Step 2: Access your Confidential GPU instance {#step-2-access-your-gpu-tee-instance}
 
 After provisioning completes, your instance appears on the **GPU Instances** page with connection details including the JupyterLab URL.
 
-In the dashboard, go to **GPU → Instances** and find your instance in the list. Click **View Details** to see the JupyterLab URL, then open that URL in your browser to access your instance.
+In the dashboard, go to **GPU → Instances** and find your instance in the list. The instance card lists its URLs under **Direct Access**. Open the JupyterLab URL in your browser.
 
 <Note>
-Monitor provisioning status in the GPU Instances list. Instances progress from **Preparing** → **Starting** → **Running**.
+Track provisioning in **GPU → Rental Orders**. The order moves from **Pending** to **Provisioning** to **Active**.
 </Note>
 
 ## Step 3: Verify Confidential GPU attestation {#step-3-verify-gpu-tee-attestation}

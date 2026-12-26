@@ -32,27 +32,27 @@ GPU instances incur hourly charges starting from provisioning. Check the [pricin
 
 <Steps>
   <Step title="Launch the GPU instance wizard">
-    Sign in to [cloud.phala.com](https://cloud.phala.com), go to **GPU → Instances** in the sidebar, then click **Launch**. Select your GPU type and count.
+    Sign in to [cloud.phala.com](https://cloud.phala.com), go to **GPU → Instances** in the sidebar, then click **Launch**. Select your **GPU model**, **GPU count**, and **Billing plan**.
   </Step>
 
-  <Step title="Choose the vLLM template">
-    In the deployment configuration, select **vLLM** as your template. This gives you a production-ready inference server with OpenAI-compatible API endpoints out of the box.
+  <Step title="Choose the Model server template">
+    Under **Template**, select **Model server**. It serves an open model with vLLM and an OpenAI-compatible API.
 
-    If you prefer full control, choose **Custom Configuration** and provide your own Docker Compose file. See the [custom vLLM compose example](#custom-vllm-docker-compose) below.
+    If you prefer full control, choose **Custom** and provide your own Docker Compose file. See the [custom vLLM compose example](#custom-vllm-docker-compose) below.
   </Step>
 
   <Step title="Configure your model">
-    Set the model you want to serve. For Hugging Face models, use the model ID directly (e.g., `meta-llama/Llama-3.1-70B-Instruct`). Add any required environment variables like `HUGGING_FACE_HUB_TOKEN` as encrypted secrets if your model needs authentication.
+    Pick a model from the **Model** list. If the model is gated, add your Hugging Face token as `HF_TOKEN` under **Encrypted secrets**. To serve a model that is not in the list, use the **Custom** template.
   </Step>
 
-  <Step title="Launch and wait for provisioning">
-    Review the pricing summary and click **Launch Instance**. GPU provisioning takes approximately 1 day. Monitor the status in your dashboard as it progresses through **Preparing**, **Starting**, and **Running**.
+  <Step title="Place the order and wait for provisioning">
+    Review the **Order summary** and click **Configure deployment**. In the deploy form, go to **Review & deploy** and click **Prepare deployment**, then **Order**, then **Confirm order**. GPU provisioning takes approximately 1 day. Track it in **GPU → Rental Orders**, where the order moves through **Pending**, **Provisioning**, and **Active**.
   </Step>
 </Steps>
 
 ## Custom vLLM Docker Compose
 
-If you chose Custom Configuration, here's a Docker Compose file for serving a model with vLLM. This example serves Qwen 2.5 7B on a single GPU.
+If you chose the **Custom** template, here's a Docker Compose file for serving a model with vLLM. This example serves Qwen 2.5 7B on a single GPU.
 
 ```yaml
 services:
@@ -98,7 +98,7 @@ Pin your Docker images by SHA256 digest (not tags) for attestation verification.
 
 ## Access the OpenAI-compatible API
 
-Once your instance is running, vLLM exposes an OpenAI-compatible API. Find your instance's URL in the dashboard in the instance details.
+Once your instance is running, vLLM exposes an OpenAI-compatible API. In the dashboard, go to **GPU → Instances** and find the instance's URL under **Direct Access** on its card.
 
 <CodeGroup>
 ```bash curl
