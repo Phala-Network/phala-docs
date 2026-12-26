@@ -20,16 +20,18 @@ description: Connect coding agents to Confidential Inference through Private AI 
   </Step>
 </Steps>
 
-| Agent | What Changes | Guide |
-| --- | --- | --- |
-| Claude Code | Messages provider in `~/.claude/settings.json` | [Claude Code](/phala-cloud/confidential-ai/agents/claude-code) |
-| Codex | Custom Responses provider in `~/.codex/config.toml` | [Codex CLI](/phala-cloud/confidential-ai/agents/codex) |
-| DeepSeek Harness | `~/.dsh/cordis.patch.yml` and `.credentials.yaml` | |
-| OpenCode | Provider in `~/.config/opencode/opencode.json` | [OpenCode](/phala-cloud/confidential-ai/agents/opencode) |
-| Pi | Provider in `~/.pi/agent/models.json` | [Pi](/phala-cloud/confidential-ai/agents/pi) |
-| Hermes | Provider in `~/.hermes/config.yaml` (`%LOCALAPPDATA%\hermes\config.yaml` on Windows) | [Hermes](/phala-cloud/confidential-ai/agents/hermes) |
-| OpenClaw | Native-host provider; restart required | [OpenClaw](/phala-cloud/confidential-ai/agents/openclaw) |
-| Oh My Pi | Local token and models file; restart `omp` | |
+The app configures these agents. Each guide covers the restart step and checks:
+
+- [Claude Code](/phala-cloud/confidential-ai/agents/claude-code)
+- [Codex CLI](/phala-cloud/confidential-ai/agents/codex)
+- [DeepSeek Harness](/phala-cloud/confidential-ai/agents/deepseek-harness)
+- [OpenCode](/phala-cloud/confidential-ai/agents/opencode)
+- [Pi](/phala-cloud/confidential-ai/agents/pi)
+- [Hermes](/phala-cloud/confidential-ai/agents/hermes)
+- [OpenClaw](/phala-cloud/confidential-ai/agents/openclaw)
+- [Oh My Pi](/phala-cloud/confidential-ai/agents/oh-my-pi)
+
+See [Agents](/phala-cloud/confidential-ai/agents/private-ai-proxy#agents) for the protocol and files each one uses.
 
 From the CLI, sign in and start protection before connecting an agent:
 
@@ -43,13 +45,7 @@ See [Private AI Proxy CLI](/phala-cloud/confidential-ai/agents/private-ai-proxy#
 
 ## Other Tools
 
-Tools with an OpenAI-compatible provider setting, such as [Cline](/phala-cloud/confidential-ai/agents/cline), can use the Proxy's Local API while Protected is on:
-
-| Field | Value |
-| --- | --- |
-| Base URL | `http://127.0.0.1:4180/v1` |
-| API Key | The client key from the app's Overview screen |
-| Model | `z-ai/glm-5.3`, or another chat model from the app's verified catalog |
+Tools with an OpenAI-compatible provider setting, such as [Cline](/phala-cloud/confidential-ai/agents/cline), can use the Proxy's [Local API](/phala-cloud/confidential-ai/agents/private-ai-proxy#local-api) while Protected is on. Enter its endpoint URL, the **API token** from the app's Overview screen, and a chat model from the app's verified catalog.
 
 See [Other Tools](/phala-cloud/confidential-ai/agents/other-tools) for Continue, Zed, Copilot, Aider, Goose, and chat apps.
 

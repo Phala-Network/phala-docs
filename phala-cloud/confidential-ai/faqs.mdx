@@ -12,7 +12,7 @@ description: "Common questions about the platform's attestation, receipts, confi
   </Accordion>
 
   <Accordion title="Which base URL should I use, and how do I troubleshoot connection failures?" icon="plug">
-    Use `https://inference.phala.com/v1`. This host always requires confidential models and verified upstream serving. See [Endpoint policy](/phala-cloud/confidential-ai/confidential-model/endpoint-policy).
+    Use `https://inference.phala.com/v1`. See [Endpoint policy](/phala-cloud/confidential-ai/confidential-model/endpoint-policy).
 
     If a connection fails, check the hostname, DNS resolution, and network access, and check whether
     your client appends `/v1` on its own. When you contact support, include the client name and
@@ -21,7 +21,7 @@ description: "Common questions about the platform's attestation, receipts, confi
   </Accordion>
 
   <Accordion title="What does this endpoint require?" icon="shield-check">
-    Every model is TEE-capable and every request requires a verified, channel-bound upstream. A non-TEE or unknown model returns `404`; if no attested provider is available, the gateway returns `503` before forwarding. See [How it works](/phala-cloud/confidential-ai/confidential-model/how-it-works).
+    A TEE-capable model and a verified, channel-bound upstream for every request. See [Endpoint policy](/phala-cloud/confidential-ai/confidential-model/endpoint-policy) for what is refused and with which status.
   </Accordion>
 
   <Accordion title="How do I verify the gateway before sending a prompt?" icon="shield-check">
@@ -33,9 +33,7 @@ description: "Common questions about the platform's attestation, receipts, confi
   </Accordion>
 
   <Accordion title="Which verification endpoints should I use?" icon="terminal">
-    The canonical endpoints live under `/v1/aci/`: `GET /v1/aci/attestation`,
-    `GET /v1/aci/receipts/{id}`, and `GET /v1/aci/sessions/{id}`. The older
-    `GET /v1/attestation/report` and `GET /v1/signature/{id}` remain for legacy compatibility. The signature endpoint wraps a canonical receipt; the legacy attestation uses a separate signer-and-nonce quote binding. Use the `/v1/aci/*` endpoints and canonical verification rules for new integrations.
+    Use the `/v1/aci/*` endpoints for new integrations. The [API overview](/phala-cloud/confidential-ai/confidential-model/api-reference/overview#verification) lists them and the legacy endpoints they replace. The legacy signature endpoint wraps a canonical receipt; the legacy attestation uses a separate signer-and-nonce quote binding.
   </Accordion>
 
   <Accordion title="How do I prove a response was genuinely confidential?" icon="circle-check">
@@ -76,7 +74,7 @@ description: "Common questions about the platform's attestation, receipts, confi
   </Accordion>
 
   <Accordion title="Which providers run confidential models?" icon="server">
-    Tinfoil, NEAR AI, Chutes, and Phala-backed enclaves, among others the platform adds over time. Each
+    [`GET /v1/providers`](https://inference.phala.com/v1/providers) lists the current ones. Each
     enforces a [channel binding](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#channel-binding) and records a set of
     [typed claims](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#claims). The receipt cites an attested `session_id`; fetch
     that session to see which provider served the request. See [Providers](/phala-cloud/confidential-ai/confidential-model/providers).
@@ -95,12 +93,8 @@ description: "Common questions about the platform's attestation, receipts, confi
 
   <Accordion title="What does the gateway store and log?" icon="database">
     Receipts hold hashes and request-path metadata; sessions hold upstream identity, channel
-    bindings, and evidence. The gateway's
-    [control-plane reports](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/control-plane-contract.md)
-    include `apiKeyHash` for authenticated requests, the endpoint, model ID, provider object, TEE-only host flag, and optional request features (`prefixHash`,
-    tool presence, modalities, token estimates) at `/consult/pre`, then usage, timing, and
-    `prefixHash` when present at `/consult/post`. These hashes and metadata can link requests; see
-    the [trust boundary](/phala-cloud/confidential-ai/confidential-model/trust-boundary) for retention and middleware limits.
+    bindings, and evidence. The gateway also sends request metadata to its control plane. See
+    [middleware and control-plane metadata](/phala-cloud/confidential-ai/confidential-model/trust-boundary#middleware-and-control-plane-metadata) for the fields and retention limits.
   </Accordion>
 
   <Accordion title="Does verified serving prove current firmware, GPU binding, and reviewed software and weights?" icon="certificate">

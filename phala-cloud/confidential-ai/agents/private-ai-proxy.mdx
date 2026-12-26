@@ -25,9 +25,9 @@ your agent  →  Local API on 127.0.0.1:4180 (agent-scoped Local API token)
   <img className="hidden dark:block" src="/phala-cloud/confidential-ai/agents/images/private-ai-proxy-overview-dark.png" alt="Private AI Proxy overview in the dark appearance" />
 </Frame>
 
-The sections below follow the app's screens: Profiles, Privacy, Agents, Local API, Usage, and
-Settings, then the CLI. In the desktop app, ⌘/Ctrl+1–4 opens Overview, Agents, Usage, and
-Settings, respectively.
+The sections below follow the app's screens: Profiles, Privacy, Agents, Models, Local API,
+Usage, and Settings, then the CLI. In the desktop app, ⌘/Ctrl+1–5 opens Overview, Agents, Usage,
+Models, and Settings, respectively.
 
 ## Install
 
@@ -49,10 +49,12 @@ to create a profile. If a profile needs attention, choose **Edit Profile…**. O
 ready, choose **Start Protection**, then connect an agent from **Agents**.
 
 For a Phala account, choose **Phala** under **Provider** and add its inference credential using
-either method below.
+either method below. Phala profiles always use the Rapid channel,
+`https://rapid.inference.phala.com`, not `https://inference.phala.com`. Rapid updates
+[without advance notice](/phala-cloud/confidential-ai/verify/typescript-sdk#release-policy).
 
 - On the **Account** tab, choose **Sign In to Phala**. The app shows a device code and opens your browser to approve it using device authorization (RFC 8628). The sign-in token stays in memory. If saving fails, **Retry** reuses the approval.
-- On the **API key** tab, choose **Get API key** to open the [Phala dashboard](https://cloud.phala.com/dashboard). Create a key under **Private AI → API Keys** and paste it into the **Phala API key** field.
+- On the **API key** tab, choose **Get API Key** to open the [Phala dashboard](https://cloud.phala.com/dashboard). Create a key under **Private AI → API Keys** and paste it into the **Phala API key** field.
 
 Credentials live in an owner-only, plaintext `credentials.toml` file in the app's settings directory. Profile exports contain profile metadata only. Sign in again or paste a new key to replace one, and revoke old keys in the dashboard. Choose **RedPill** for a RedPill workspace, or **Custom** to enter an **Endpoint URL** and API key.
 

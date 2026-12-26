@@ -39,21 +39,6 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-<Accordion title="Sample output of image analysis request">
-
-```text
-Here's what I see in the image:
-
-*   **Giant Pandas:** There are four young giant pandas in the image. They are black and white and appear to be playful.
-*   **Bamboo:** The scene is full of lush, green bamboo. The pandas are among the bamboo and seemingly eating it.
-*   **Greenery:** Besides the bamboo, there is other green vegetation surrounding the pandas.
-*   **Dirt mound:** The pandas are partially sitting on a raised earth mound.
-*   **Outdoor Setting:** It appears to be a natural or zoo-like outdoor enclosure.
-
-The overall impression is of a cute and peaceful scene with baby pandas enjoying their habitat.
-```
-</Accordion>
-
 ### Find Compatible Models
 
 ```bash
@@ -63,15 +48,10 @@ curl -s https://inference.phala.com/v1/models \
 
 ## Base64 images
 
+This example and the next one reuse the `client` from [Analyze images](#analyze-images).
+
 ```python
 import base64
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://inference.phala.com/v1",
-    api_key=os.environ["PHALA_AI_API_KEY"],
-)
 
 
 def encode_image(image_path):
@@ -100,14 +80,6 @@ response = client.chat.completions.create(
 ## Multiple images
 
 ```python
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://inference.phala.com/v1",
-    api_key=os.environ["PHALA_AI_API_KEY"],
-)
-
 response = client.chat.completions.create(
     model="qwen/qwen3-vl-30b-a3b-instruct",
     messages=[{

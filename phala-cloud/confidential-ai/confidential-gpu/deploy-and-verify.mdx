@@ -7,13 +7,12 @@ Confidential GPU gives you dedicated H200 or B300 GPUs running inside trusted ex
 
 This option works when you need to train, fine-tune, or run inference on proprietary datasets with custom code. For standard LLM inference, the [Confidential Inference API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) is a simpler alternative.
 
-Each instance comes with the NVIDIA driver and CUDA toolkit pre-installed, with 1 or 8 GPUs.
+Each instance comes with the NVIDIA driver and CUDA toolkit pre-installed. An H200 instance has 1 or 8 GPUs, and a B300 instance has 1, 2, 4, or 8 GPUs.
 
 ## Prerequisites
 
 - Phala Cloud account with enough Balance
-- Basic understanding of Jupyter notebooks
-- Familiarity with command-line tools
+- Basic understanding of Jupyter notebooks and command-line tools
 
 ## Step 1: Deploy a Confidential GPU instance {#step-1-deploy-gpu-tee-instance}
 
@@ -22,42 +21,18 @@ Each instance comes with the NVIDIA driver and CUDA toolkit pre-installed, with 
 Sign in to [cloud.phala.com](https://cloud.phala.com), go to **GPU → Instances** in the sidebar, then click **Launch** to open the **Launch GPU Instance** wizard.
 
 <Note>
-Check your Balance on the Billing page. GPU instances incur hourly charges, so confirm your Balance before launching.
+Check your Balance on the **Billing** page before launching. You pay the 24-hour minimum or the full commitment when you order.
 </Note>
 
 ### Choose GPU hardware
 
-Under **Hardware**, select a card in **GPU model** based on your compute needs.
-
-Available options include:
-
-| GPU type | Region | vCPU cores | VRAM | RAM | Storage |
-|----------|--------|-----------|------|-----|---------|
-| H200 (1 GPU) | US | 24 | 141 GB | 192 GB | 1 TB |
-| H200 (8 GPUs) | US | 192 | 1128 GB | 1536 GB | 1 TB |
-
-Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates.
-
-### Configure GPU count
-
-In **GPU count**, choose **1 or 8 GPUs** per instance. Each card shows the resources you get:
-
-| GPU count | Example: H200 | Total vCPU | Total VRAM | Total RAM | Total storage |
-|-----------|---------------|-----------|-----------|-----------|---------------|
-| 1 GPU | Single | 24 cores | 141 GB | 192 GB | 1 TB |
-| 8 GPUs | Multi | 192 cores | 1128 GB | 1536 GB | 1 TB |
+Under **Hardware**, select a card in **GPU model**, then choose the number of GPUs in **GPU count**. Each card shows the VRAM, RAM, and storage you get. The [pricing page](https://phala.com/pricing) lists every size.
 
 ### Select pricing plan
 
-Under **Billing plan**, choose a plan:
+Under **Billing plan**, choose **On-demand** or a **1-month** or **6-month commitment**. On-demand has an hourly rate, a 24-hour minimum, and no long-term commitment. Commitments renew automatically unless you turn auto-renew off.
 
-| Plan | Notes |
-|------|-------|
-| 6-month commitment | Lowest rate, long-term commitment |
-| 1-month commitment | Short-term commitment |
-| On-demand | Pay as you go, no commitment |
-
-Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates. The **Order summary** shows the hourly rate, the estimated monthly cost, and the minimum charge or total commitment.
+Check the [pricing page](https://phala.com/pricing) for current rates. The **Order summary** shows the hourly rate, the estimated monthly cost, and the minimum charge or total commitment.
 
 ### Configure deployment
 
@@ -78,7 +53,7 @@ Check the GPU model and count, VRAM, RAM, storage, and costs in the **Order summ
 3. Click **Order**, review the upfront charge, and click **Confirm order**.
 
 <Warning>
-Confirming the order charges your workspace. Check your configuration and budget first. Provisioning takes approximately 1 day.
+Confirming the order charges your workspace for the 24-hour minimum or the full commitment. Once the machine starts, the payment is not refunded, even if you end the rental early. Check your configuration and budget first.
 </Warning>
 
 ## Step 2: Access your Confidential GPU instance {#step-2-access-your-gpu-tee-instance}
@@ -88,7 +63,7 @@ After provisioning completes, your instance appears on the **GPU Instances** pag
 In the dashboard, go to **GPU → Instances** and find your instance in the list. The instance card lists its URLs under **Direct Access**. Open the JupyterLab URL in your browser.
 
 <Note>
-Track provisioning in **GPU → Rental Orders**. The order moves from **Pending** to **Provisioning** to **Active**.
+Orders are prepared in turn, and we email you when your GPU is ready. You can also track provisioning in **GPU → Rental Orders**. The order moves from **Pending** to **Provisioning** to **Active**.
 </Note>
 
 ## Step 3: Verify Confidential GPU attestation {#step-3-verify-gpu-tee-attestation}

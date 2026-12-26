@@ -3,15 +3,21 @@ title: Claude Code
 description: "Run Claude Code on Phala through Private AI Proxy, or configure it by hand."
 ---
 
+import ApiKey from "/snippets/agents/api-key.mdx";
+import DirectConnection from "/snippets/agents/direct-connection.mdx";
+
 Claude Code speaks the Anthropic Messages protocol. Private AI Proxy configures it automatically.
 
 ## With Private AI Proxy
 
 1. Install [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy), choose a **Phala** profile, sign in, and turn on **Protected**.
 2. On the **Agents** screen, connect **Claude Code**.
-3. Start `claude`.
+3. In the shell you use for Claude Code, unset `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY`. Shell credentials can override the connection.
+4. Restart `claude`.
 
-The app writes the Messages provider into Claude Code's settings with an agent-scoped token for its
+Use Claude Code 2.1.299 or later. It keeps gateway tokens out of Anthropic background requests.
+
+The app writes the Messages provider into `~/.claude/settings.json` with an agent-scoped token for its
 local API, and restores the previous settings when you disconnect or stop Protected.
 
 From the CLI, the same connection is:
@@ -22,7 +28,7 @@ pap agents connect claude-code
 
 ## Without the Proxy
 
-Create a key under **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+<ApiKey />
 
 Set the base URL to the host without `/v1`; Claude Code appends `/v1/messages` itself.
 
@@ -45,7 +51,7 @@ existing Anthropic key from adding a conflicting `x-api-key` header.
 Phala model IDs do not appear in the `/model` picker; set the model with `ANTHROPIC_MODEL` or
 `/model z-ai/glm-5.3`. The alias variables send plan mode and background work to a Phala model.
 
-This path does not verify attestation locally; use [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy) or the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk). Every model on this endpoint runs in a TEE.
+<DirectConnection />
 
 ## Check the Connection
 

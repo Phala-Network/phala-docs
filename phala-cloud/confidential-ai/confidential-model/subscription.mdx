@@ -1,0 +1,40 @@
+---
+title: Subscription
+description: "Pay for Confidential Inference with a monthly Private AI plan instead of your workspace Balance."
+---
+
+A Private AI subscription covers API keys and Private AI Proxy at a fixed monthly price. The plans are Lite, Pro, and Max. Each has a weekly usage allowance. See the [pricing page](https://phala.com/pricing) for prices, limits, and included models.
+
+## Subscribe
+
+Open [Subscription](https://cloud.phala.com/private-ai/subscription) in the console and choose a plan. Plans are for the personal workspace you created, and you pay by card. Other workspaces pay for Confidential Inference from their Balance.
+
+## Create a subscription key
+
+1. Go to **Private AI** → **API Keys** and click **Create Key**.
+2. Under **Pays with**, choose **Subscription**. The key keeps this choice for its lifetime.
+3. Decide whether to turn on **Use balance beyond the plan**.
+4. Copy the key from the dialog and save it, because it is shown only once.
+
+Use the key like any other Phala API key. See [On-demand API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api#make-your-first-request) for a first request.
+
+## When weekly usage runs out
+
+Subscription keys stop until the next weekly reset. A key with **Use balance beyond the plan** on continues at pay-as-you-go prices from your Balance. The same setting covers models outside your plan. You can give the key a spending limit.
+
+Check what is left with the key itself:
+
+```bash
+curl https://inference.phala.com/v1/usage \
+  -H "Authorization: Bearer $PHALA_AI_API_KEY"
+```
+
+For a subscription key, `quota.used` is the percentage of the weekly allowance you have used, and `rate_limits` holds the time it resets.
+
+## Change or cancel
+
+You can change or cancel a plan at any time:
+
+- An upgrade starts a new billing month, restarts your weekly usage, and credits the unused time on your current plan.
+- A downgrade applies at your next renewal.
+- After you cancel, the plan runs until the end of the month you paid for.

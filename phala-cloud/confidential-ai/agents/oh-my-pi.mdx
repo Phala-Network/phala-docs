@@ -1,0 +1,42 @@
+---
+title: Oh My Pi
+description: "Run Oh My Pi on Phala through Private AI Proxy."
+---
+
+Oh My Pi (`omp`) speaks Chat Completions. Private AI Proxy configures it automatically.
+
+## With Private AI Proxy
+
+1. Install [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy), choose a **Phala** profile, sign in, and turn on **Protected**.
+2. On the **Agents** screen, connect **Oh My Pi**.
+3. Restart `omp`.
+
+The app writes the provider into `~/.omp/agent/models.yml` with an agent-scoped token for its local
+API, and selects a compatible default model. When you disconnect or stop Protected, your earlier
+selection comes back and an inactive provider entry stays in the file.
+
+From the CLI, the same connection is:
+
+```bash
+pap agents connect oh-my-pi
+```
+
+The connection supports the default Oh My Pi profile only. It does not change named profiles.
+
+## Check the Connection
+
+Start `omp` and send a short prompt. The request appears in the app's **Usage** screen with the agent and model.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Oh My Pi ignores the Proxy | Confirm **Connected** in the app and that Protected is on, then restart `omp`. |
+| Connecting fails because of a named profile | Unset `OMP_PROFILE` and `PI_PROFILE`, or set them to `default`. |
+| Connecting fails because of `models.json` | Complete Oh My Pi's own migration to `models.yml`, then connect again. |
+| Connecting fails because of `disabledProviders` | Remove `private-ai-proxy` from that setting. |
+
+## Related
+
+- [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy#agents)
+- [Phala model catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models)

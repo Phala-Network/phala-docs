@@ -1,0 +1,56 @@
+---
+title: DeepSeek Harness
+description: "Run DeepSeek Harness on Phala through Private AI Proxy."
+---
+
+DeepSeek Harness (`dsh`) speaks Chat Completions. Private AI Proxy configures it automatically.
+
+## With Private AI Proxy
+
+1. Install [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy), choose a **Phala** profile, sign in, and turn on **Protected**.
+2. On the **Agents** screen, connect **DeepSeek Harness**.
+3. Restart any running `dsh headless` or `dsh acp` process. `dsh web` and the dsh desktop app apply the change at once.
+4. Start a new session. Existing sessions, including resumed `acp` sessions, keep the provider and model they started with.
+
+The app writes the provider and default model into `~/.dsh/cordis.patch.yml` and a local API token
+into `.credentials.yaml` in the same folder. If you set `DSH_HOME`, both files are in that folder.
+Your earlier defaults come back when you disconnect or stop Protected.
+
+From the CLI, the same connection is:
+
+```bash
+pap agents connect dsh
+```
+
+To change the default model, add `--model <id>`.
+
+## What the connection does not cover
+
+<Warning>
+These paths do not go through Private AI Proxy:
+
+- The `sdk` and `sdk-minimal` profiles, which choose their provider in code.
+- Runs started with `--patch`.
+- Search providers you installed yourself, such as Exa or Perplexity. They keep using your own keys.
+</Warning>
+
+DeepSeek web search is turned off while the agent is connected, because it would send your queries to DeepSeek directly.
+
+## Check the Connection
+
+Start a new session and send a short prompt. The request appears in the app's **Usage** screen with the agent and model.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| DeepSeek Harness ignores the Proxy | Confirm **Connected** in the app and that Protected is on, then start a new session. |
+| `dsh headless` or `dsh acp` uses the old provider | Restart the process. It reads the configuration at start. |
+| Connecting fails because of `DSH_HOME` | Set `DSH_HOME` to an absolute path. |
+| Connecting fails because of legacy settings | Start `dsh` once so it imports `settings.yaml`, then connect again. |
+| Connecting fails because of `PRIVATE_AI_PROXY_DSH_TOKEN` | Unset this variable in your environment. |
+
+## Related
+
+- [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy#agents)
+- [Phala model catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models)
