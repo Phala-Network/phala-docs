@@ -57,9 +57,7 @@ forge create \
 
 The last argument is the admin. The zero address means that only the timelock can change its own roles.
 
-<Warning>
-Check the timelock address, its delay and the Safe's roles before you transfer ownership. A wrong address locks you out of the contract for good.
-</Warning>
+Check the delay and the Safe's roles, then offer ownership to the timelock:
 
 ```bash
 export TIMELOCK=0xYOUR_TIMELOCK_ADDRESS
@@ -69,10 +67,19 @@ cast call $TIMELOCK "hasRole(bytes32,address)(bool)" $(cast keccak "EXECUTOR_ROL
 
 cast send $KMS_CONTRACT_ADDR "transferOwnership(address)" $TIMELOCK \
   --rpc-url $RPC_URL --private-key $PRIVATE_KEY
-cast call $KMS_CONTRACT_ADDR "owner()(address)" --rpc-url $RPC_URL
 ```
 
-Each `DstackApp` has its own owner. Transfer those contracts too, or one key can still authorize new app code.
+The timelock must now accept. From the Safe, [schedule and execute](/dstack-cloud/manage-governance#make-a-change) a call to `acceptOwnership()` on the DstackKms proxy. Its calldata is the output of `cast calldata "acceptOwnership()"`.
+
+<Warning>
+Until the timelock accepts, your deployer key is still the owner and can change policy at once. Check that `owner()` returns the timelock address before you rely on it:
+
+```bash
+cast call $KMS_CONTRACT_ADDR "owner()(address)" --rpc-url $RPC_URL
+```
+</Warning>
+
+Each `DstackApp` has its own owner. Transfer those contracts the same way, or one key can still authorize new app code.
 
 After this, the Foundry `Manage.s.sol` scripts no longer work, because they sign as the owner. Use [governance transactions](/dstack-cloud/manage-governance) instead.
 

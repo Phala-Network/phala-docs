@@ -19,7 +19,7 @@ Approvals belong to an epoch. A function that ends in `AtEpochs` takes the first
 | Register root keys | `registerRootEpoch(bytes,bytes,string)` |
 | Activate later root keys | `activateRootEpoch(uint256,bytes32)` |
 | Set trusted gateways | `setGatewayAppId(string)` |
-| Change the owner | `transferOwnership(address)` |
+| Change the owner | `transferOwnership(address)`, then `acceptOwnership()` from the new owner |
 | Upgrade the contract | `upgradeToAndCall(address,bytes)` |
 
 **DstackApp**
@@ -30,7 +30,7 @@ Approvals belong to an epoch. A function that ends in `AtEpochs` takes the first
 | Allow or remove a device | `addDeviceAtEpochs(uint256,uint256,bytes32)`, `removeDeviceAtEpochs(uint256,uint256,bytes32)` |
 | Allow any device | `setAllowAnyDevice(bool)` |
 | Require an up-to-date TCB | `setRequireTcbUpToDate(bool)` |
-| Change the owner | `transferOwnership(address)` |
+| Change the owner | `transferOwnership(address)`, then `acceptOwnership()` from the new owner |
 | Block upgrades for good | `disableUpgrades()` |
 
 App contracts deployed before app epochs existed have setters without an epoch. See [Apps deployed before app epochs](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/onchain-governance.md#apps-deployed-before-app-epochs).

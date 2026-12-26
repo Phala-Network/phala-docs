@@ -48,7 +48,7 @@ On every platform you also trust:
 - [ ] A second KMS holds the root keys
 - [ ] The OS image hash matches the official release
 - [ ] All container images are pinned by digest
-- [ ] A multisig and timelock own both contracts
+- [ ] `owner()` on both contracts returns a timelock controlled by a multisig
 - [ ] The RPC setup does not depend on one untrusted provider
 - [ ] Someone gets an alert when policy changes
 - [ ] Your users can [get and verify an attestation](/dstack-cloud/attestation-integration)

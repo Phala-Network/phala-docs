@@ -135,10 +135,10 @@ On AWS EC2, dstack OS runs in a normal instance and NitroTPM attests its boot st
 2. Follow Steps 1 and 3 above.
 3. Create the project:
 
-```bash
-dstack-cloud new my-aws-app --platform aws --region us-east-1 --os-image dstack-0.6.8 --key-provider tpm
-cd my-aws-app
-```
+   ```bash
+   dstack-cloud new my-aws-app --platform aws --region us-east-1 --os-image dstack-0.6.8 --key-provider tpm
+   cd my-aws-app
+   ```
 
 4. In `app.json`, set `aws_config.security_group_ids` to a security group that allows your app port. The `fw` commands work on GCP only.
 5. Edit `docker-compose.yaml` as in Step 5, then run `dstack-cloud deploy` and `dstack-cloud status`.

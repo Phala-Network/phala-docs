@@ -96,6 +96,6 @@ Stopping the KMS or changing the policy does not take back released keys. If the
 | KMS metrics | `GET /metrics` on the KMS port, in Prometheus format. It has no login. |
 | Rejected key requests | KMS logs, for `attestation verification failed` and the reasons above |
 | Policy changes | Events from DstackKms, each DstackApp and the timelock. Alert on any change you did not plan. |
-| Access changes | `owner()` on each contract, and the Safe's signers and threshold |
+| Access changes | `owner()` and `pendingOwner()` on each contract, and the Safe's signers and threshold |
 
 A timelock helps only if someone watches scheduled operations and can [cancel](/dstack-cloud/manage-governance#cancel-a-scheduled-change) a bad one in time.

@@ -18,9 +18,9 @@ These steps run the new version next to the old one, so you can test it and move
 1. Download the OS image if it changed: `dstack-cloud pull dstack-0.6.8`.
 2. Create a second project with the **same app ID**, so it gets the same app keys from the KMS:
 
-```bash
-dstack-cloud new my-app-v2 --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
-```
+   ```bash
+   dstack-cloud new my-app-v2 --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
+   ```
 
 3. Copy your compose file, scripts, `.env` and `app.json` settings. Keep the new instance name.
 4. [Register the new compose hash](/dstack-cloud/register-enclave-measurement#gcp-and-aws-ec2), and the OS image hash if it changed.
@@ -53,11 +53,11 @@ To roll back, point the apps at the old KMS.
 2. [Register the new hash](/dstack-cloud/register-enclave-measurement#nitro-enclaves) in both contracts.
 3. Replace the enclave:
 
-```bash
-nitro-cli describe-enclaves
-nitro-cli terminate-enclave --enclave-id ENCLAVE_ID
-nitro-cli run-enclave --eif-path enclave.eif --cpu-count 2 --memory 2048
-```
+   ```bash
+   nitro-cli describe-enclaves
+   nitro-cli terminate-enclave --enclave-id ENCLAVE_ID
+   nitro-cli run-enclave --eif-path enclave.eif --cpu-count 2 --memory 2048
+   ```
 
 4. Remove the old hash once the new enclave works.
 
