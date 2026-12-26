@@ -7,26 +7,20 @@ Deploy CVMs programmatically using the Phala Cloud API. The API exposes the same
 
 ## Authentication
 
-All API requests require an API key passed in the `X-API-Key` header. Generate your key at **Settings → API Keys** in the [Phala Cloud dashboard](https://cloud.phala.com).
+All API requests require an API key passed in the `X-API-Key` header. Generate your key at **Settings → API Tokens** in the [Phala Cloud dashboard](https://cloud.phala.com).
 
 ## Deployment Flow
 
-CVM deployment follows a two-phase **provision → commit** workflow:
+CVM deployment takes two calls to `POST /cvms`:
 
-1. **Provision** — reserve resources and receive a `compose_hash` and `app_env_encrypt_pubkey`
-2. **Commit** — finalize the deployment with the provisioned values
+1. **Provision:** send your configuration. The response has a one-time commit `token`, the `compose_hash`, and the `app_env_encrypt_pubkey` for encrypting environment variables. No CVM runs yet.
+2. **Commit:** send the `token`, plus `encrypted_env` if you have one. Phala Cloud creates and starts the CVM.
 
 Browse the interactive [API reference](/phala-cloud/phala-cloud-api/overview) for full request/response details on each endpoint.
 
-## KMS Types
+## KMS types
 
-| Feature | Built-in KMS | On-chain KMS |
-|---------|-------------|--------------|
-| Setup | Automatic | Requires smart contract deployment |
-| App ID | Derived from compose hash | Contract address |
-| Best for | Development and standard production | Decentralized access control |
-
-For on-chain KMS details, see the [On-chain KMS guide](/phala-cloud/key-management/cloud-vs-onchain-kms).
+With the default Phala KMS, Phala Cloud assigns the app ID when you provision. With an on-chain KMS, you deploy an app contract between the two calls, and its address is the app ID. See [Cloud vs Onchain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms) to choose.
 
 ## Using SDKs
 
