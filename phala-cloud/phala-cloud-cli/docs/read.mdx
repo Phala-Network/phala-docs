@@ -1,0 +1,48 @@
+---
+title: "docs read"
+description: "Read one or more Phala documentation pages in full. Accepts page paths from `phala docs search`/`phala docs tree` or docs.phala.com URLs."
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala docs read`
+
+### Syntax
+
+```
+phala docs read [options] <page...>
+```
+
+### Description
+
+Read one or more Phala documentation pages in full. Accepts page paths from `phala docs search`/`phala docs tree` or docs.phala.com URLs.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<page...>` | Page path (e.g. /phala-cloud/getting-started) or docs.phala.com URL |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Read a page by path
+
+```bash
+phala docs read /dstack/getting-started
+```
+
+* Read a page by URL
+
+```bash
+phala docs read https://docs.phala.com/phala-cloud/getting-started/overview
+```
+
+* Read multiple pages
+
+```bash
+phala docs read /dstack/overview /dstack/faqs
+```

@@ -1,0 +1,49 @@
+---
+title: "domains inspect"
+description: "Show the DNS records, status and routing of a domain"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains inspect`
+
+### Syntax
+
+```
+phala domains inspect [options] <domain>
+```
+
+### Description
+
+Show the DNS records, status and routing of a domain
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | Only show the binding to this app. |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Inspect a domain
+
+```bash
+phala domains inspect app.example.com
+```
+
+* Output as JSON
+
+```bash
+phala domains inspect app.example.com --json
+```

@@ -1,0 +1,38 @@
+---
+title: "kms info"
+description: "Show details for a KMS contract by slug"
+---
+
+## Command: `phala kms info`
+
+### Syntax
+
+```
+phala kms info [options] <slug>
+```
+
+### Description
+
+Show details for a KMS contract by slug
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<slug>` | KMS contract slug (e.g. phala, eth, fast-eth, base) |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Inspect the fast-eth KMS contract
+
+```bash
+phala kms info fast-eth
+```
+
+* Inspect the eth KMS contract as JSON
+
+```bash
+phala kms info eth --json
+```

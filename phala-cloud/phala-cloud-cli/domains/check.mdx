@@ -1,0 +1,50 @@
+---
+title: "domains check"
+description: "Check a domain's DNS records against an app, without adding it"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains check`
+
+### Syntax
+
+```
+phala domains check [options] <domain>
+```
+
+### Description
+
+Check a domain's DNS records against an app, without adding it
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | App ID (hex identifier). Defaults to app_id in phala.toml. |
+| `--port <value>` | External HTTPS port the domain is served on (default 443). |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Check a domain for an app
+
+```bash
+phala domains check app.example.com --app-id <app-id>
+```
+
+* Check a domain served on another port
+
+```bash
+phala domains check app.example.com --app-id <app-id> --port 8443
+```

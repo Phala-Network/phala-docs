@@ -1,0 +1,55 @@
+---
+title: "docs grep"
+description: "Grep the full text of the Phala documentation (ripgrep, smart-case). For relevance-ranked results use `phala docs search`."
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala docs grep`
+
+### Syntax
+
+```
+phala docs grep [options] <pattern> [<path>]
+```
+
+### Description
+
+Grep the full text of the Phala documentation (ripgrep, smart-case). For relevance-ranked results use `phala docs search`.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<pattern>` | Regex pattern to search for |
+| `<path>?` | Docs path to search under (default: /) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `-l, --files` | Only list matching file paths |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Find every mention of an env var
+
+```bash
+phala docs grep PHALA_CLOUD_API_KEY
+```
+
+* Search within one section
+
+```bash
+phala docs grep "attestation" /dstack
+```
+
+* List matching pages only
+
+```bash
+phala docs grep tdx_quote --files
+```

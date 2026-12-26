@@ -1,0 +1,51 @@
+---
+title: "domains ls"
+description: "List custom domains in the workspace"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains ls`
+
+### Syntax
+
+```
+phala domains ls [options]
+```
+
+### Description
+
+List custom domains in the workspace
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | Only list domains bound to this app. |
+| `--page <value>` | Page number (default 1). |
+| `--page-size <value>` | Items per page (1-100). |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* List every domain in the workspace
+
+```bash
+phala domains ls
+```
+
+* List the domains of one app
+
+```bash
+phala domains ls --app-id <app-id>
+```
+
+* Output as JSON
+
+```bash
+phala domains ls --json
+```
