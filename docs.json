@@ -273,6 +273,7 @@
                       "/phala-cloud/phala-cloud-cli/cp",
                       "/phala-cloud/phala-cloud-cli/gpu-policy",
                       "/phala-cloud/phala-cloud-cli/logs",
+                      "/phala-cloud/phala-cloud-cli/port-policy",
                       "/phala-cloud/phala-cloud-cli/ps",
                       "/phala-cloud/phala-cloud-cli/runtime-config",
                       "/phala-cloud/phala-cloud-cli/ssh"
@@ -285,7 +286,8 @@
                         "group": "apps",
                         "pages": [
                           "/phala-cloud/phala-cloud-cli/apps",
-                          "/phala-cloud/phala-cloud-cli/apps/launch-token"
+                          "/phala-cloud/phala-cloud-cli/apps/launch-token",
+                          "/phala-cloud/phala-cloud-cli/apps/compose-hashes"
                         ]
                       },
                       {
@@ -305,6 +307,7 @@
                           "/phala-cloud/phala-cloud-cli/cvms/delete",
                           "/phala-cloud/phala-cloud-cli/cvms/device-allowlist",
                           "/phala-cloud/phala-cloud-cli/cvms/get",
+                          "/phala-cloud/phala-cloud-cli/cvms/gpu-status",
                           "/phala-cloud/phala-cloud-cli/cvms/init-scripts",
                           "/phala-cloud/phala-cloud-cli/cvms/list",
                           "/phala-cloud/phala-cloud-cli/cvms/list-nodes",
@@ -315,7 +318,21 @@
                           "/phala-cloud/phala-cloud-cli/cvms/serial-logs",
                           "/phala-cloud/phala-cloud-cli/cvms/start",
                           "/phala-cloud/phala-cloud-cli/cvms/stop",
-                          "/phala-cloud/phala-cloud-cli/cvms/upgrade"
+                          "/phala-cloud/phala-cloud-cli/cvms/upgrade",
+                          "/phala-cloud/phala-cloud-cli/cvms/draft"
+                        ]
+                      },
+                      {
+                        "group": "domains",
+                        "pages": [
+                          "/phala-cloud/phala-cloud-cli/domains",
+                          "/phala-cloud/phala-cloud-cli/domains/ls",
+                          "/phala-cloud/phala-cloud-cli/domains/inspect",
+                          "/phala-cloud/phala-cloud-cli/domains/check",
+                          "/phala-cloud/phala-cloud-cli/domains/add",
+                          "/phala-cloud/phala-cloud-cli/domains/verify",
+                          "/phala-cloud/phala-cloud-cli/domains/rm",
+                          "/phala-cloud/phala-cloud-cli/domains/setup"
                         ]
                       },
                       {
@@ -333,7 +350,10 @@
                           "/phala-cloud/phala-cloud-cli/ssh-keys/list",
                           "/phala-cloud/phala-cloud-cli/ssh-keys/add",
                           "/phala-cloud/phala-cloud-cli/ssh-keys/remove",
-                          "/phala-cloud/phala-cloud-cli/ssh-keys/import-github"
+                          "/phala-cloud/phala-cloud-cli/ssh-keys/import-github",
+                          "/phala-cloud/phala-cloud-cli/ssh-keys/show",
+                          "/phala-cloud/phala-cloud-cli/ssh-keys/grant",
+                          "/phala-cloud/phala-cloud-cli/ssh-keys/revoke"
                         ]
                       },
                       {
@@ -353,6 +373,7 @@
                         "pages": [
                           "/phala-cloud/phala-cloud-cli/kms",
                           "/phala-cloud/phala-cloud-cli/kms/list",
+                          "/phala-cloud/phala-cloud-cli/kms/info",
                           "/phala-cloud/phala-cloud-cli/kms/nodes",
                           "/phala-cloud/phala-cloud-cli/kms/ethereum",
                           "/phala-cloud/phala-cloud-cli/kms/base",
@@ -372,7 +393,8 @@
                           "/phala-cloud/phala-cloud-cli/profiles",
                           "/phala-cloud/phala-cloud-cli/profiles/use",
                           "/phala-cloud/phala-cloud-cli/profiles/rename",
-                          "/phala-cloud/phala-cloud-cli/profiles/delete"
+                          "/phala-cloud/phala-cloud-cli/profiles/delete",
+                          "/phala-cloud/phala-cloud-cli/profiles/refresh"
                         ]
                       },
                       "/phala-cloud/phala-cloud-cli/status",
@@ -399,7 +421,18 @@
                   {
                     "group": "Misc",
                     "pages": [
-                      "/phala-cloud/phala-cloud-cli/completion",
+                      {
+                        "group": "docs",
+                        "pages": [
+                          "/phala-cloud/phala-cloud-cli/docs",
+                          "/phala-cloud/phala-cloud-cli/docs/search",
+                          "/phala-cloud/phala-cloud-cli/docs/read",
+                          "/phala-cloud/phala-cloud-cli/docs/tree",
+                          "/phala-cloud/phala-cloud-cli/docs/grep",
+                          "/phala-cloud/phala-cloud-cli/docs/feedback"
+                        ]
+                      },
+                      "/phala-cloud/phala-cloud-cli/help",
                       {
                         "group": "self",
                         "pages": [
@@ -412,15 +445,6 @@
                   {
                     "group": "Deprecated",
                     "pages": [
-                      {
-                        "group": "auth",
-                        "pages": [
-                          "/phala-cloud/phala-cloud-cli/auth",
-                          "/phala-cloud/phala-cloud-cli/auth/login",
-                          "/phala-cloud/phala-cloud-cli/auth/logout",
-                          "/phala-cloud/phala-cloud-cli/auth/status"
-                        ]
-                      },
                       {
                         "group": "config",
                         "pages": [
@@ -1175,7 +1199,7 @@
       "source": "/phala-cloud/references/phala-cloud-cli/phala/simulator"
     },
     {
-      "destination": "/phala-cloud/phala-cloud-cli/completion",
+      "destination": "/phala-cloud/phala-cloud-cli/overview",
       "source": "/phala-cloud/references/phala-cloud-cli/phala/completion"
     },
     {
@@ -2321,6 +2345,26 @@
     {
       "destination": "/phala-cloud/key-management/key-management-protocol",
       "source": "/dstack/design-documents/key-management-protocol"
+    },
+    {
+      "source": "/phala-cloud/phala-cloud-cli/completion",
+      "destination": "/phala-cloud/phala-cloud-cli/overview"
+    },
+    {
+      "source": "/phala-cloud/phala-cloud-cli/auth",
+      "destination": "/phala-cloud/phala-cloud-cli/overview"
+    },
+    {
+      "source": "/phala-cloud/phala-cloud-cli/auth/login",
+      "destination": "/phala-cloud/phala-cloud-cli/login"
+    },
+    {
+      "source": "/phala-cloud/phala-cloud-cli/auth/logout",
+      "destination": "/phala-cloud/phala-cloud-cli/logout"
+    },
+    {
+      "source": "/phala-cloud/phala-cloud-cli/auth/status",
+      "destination": "/phala-cloud/phala-cloud-cli/status"
     }
   ],
   "seo": {

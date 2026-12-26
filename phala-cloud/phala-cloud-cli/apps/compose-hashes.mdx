@@ -1,0 +1,95 @@
+---
+title: "apps compose-hashes"
+description: "List and revoke registered compose hashes that no CVM is using"
+---
+
+## Command: `phala apps compose-hashes`
+
+### Syntax
+
+```
+phala apps compose-hashes <command> [options]
+```
+
+### Description
+
+List and revoke registered compose hashes that no CVM is using. For apps that use Onchain KMS.
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `list` | List registered compose hashes that no CVM is using |
+| `revoke` | Revoke an unused compose hash with the app owner's wallet |
+
+## Command: `phala apps compose-hashes list`
+
+### Syntax
+
+```
+phala apps compose-hashes list <app_id>
+```
+
+### Description
+
+Prints each hash with its state, `unused` or `pending`. A staged update or deployment may still use a `pending` hash.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<app_id>` | App ID, with or without the app_ prefix |
+
+### Examples
+
+* List unused compose hashes
+
+```bash
+phala apps compose-hashes list <app-id>
+```
+
+## Command: `phala apps compose-hashes revoke`
+
+### Syntax
+
+```
+phala apps compose-hashes revoke [options] <app_id> <compose_hash>
+```
+
+### Description
+
+Sends a transaction from the app owner's wallet that revokes one `unused` hash. The CLI refuses a `pending` hash.
+
+<Warning>
+Revoking is irreversible, and it cannot take back keys already released.
+</Warning>
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<app_id>` | App ID, with or without the app_ prefix |
+| `<compose_hash>` | Compose hash listed as unused |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `-y, --yes` | Confirm the irreversible transaction without a prompt (required outside a terminal) |
+
+### Advanced Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
+| `--rpc-url <value>` | RPC URL for on-chain KMS transactions (or set ETH_RPC_URL env var) |
+
+### Examples
+
+* Revoke an unused compose hash
+
+```bash
+phala apps compose-hashes revoke <app-id> <compose-hash> --private-key <key>
+```

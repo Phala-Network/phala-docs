@@ -1,0 +1,37 @@
+---
+title: "docs feedback"
+description: "Report a documentation problem (incorrect, outdated, or confusing content) to the Phala docs team"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala docs feedback`
+
+### Syntax
+
+```
+phala docs feedback [options] <page> <message...>
+```
+
+### Description
+
+Report a documentation problem (incorrect, outdated, or confusing content) to the Phala docs team
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<page>` | Docs page path the feedback is about (e.g. /phala-cloud/getting-started) |
+| `<message...>` | Description of the issue |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Report an outdated page
+
+```bash
+phala docs feedback /phala-cloud/getting-started "The login example still shows the deprecated auth command"
+```

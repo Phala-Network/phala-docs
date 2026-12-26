@@ -19,9 +19,9 @@ phala link [options] [<cvm-id>]
 
 Link a local directory to a CVM.
 
-<Note>
-As of v1.1.18, `phala link` supports linking by a 40-character hex <code>app_id</code> (resolved via the <code>/apps/{app_id}</code> endpoint). After authentication, the CLI prints the workspace <code>name</code> and <code>slug</code> so you can confirm the target context before the link is written.
-</Note>
+The command writes `name`, `profile`, and `app_id` to [`phala.toml`](/phala-cloud/phala-cloud-cli/phala-toml) in the current directory. It adds `compose_file` and `env_file` when it finds `docker-compose.yml` or `.env.production`.
+
+You can also link by a 40-character hex app ID. After you sign in, the CLI prints the workspace name and slug, so you can check that you are in the right one.
 
 ### Arguments
 
@@ -29,18 +29,7 @@ As of v1.1.18, `phala link` supports linking by a 40-character hex <code>app_id<
 | -------- | ----------- |
 | `<cvm-id>?` | CVM ID or name (interactive if omitted) |
 
-### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `-v, --version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `-j, --json, --no-json` | Output in JSON format |
-| `--interactive` | Enable interactive mode for commands that support it |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2025-10-28, 2026-01-21) |
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 ### Examples
 
@@ -55,4 +44,3 @@ phala link my-cvm-name
 ```bash
 phala link
 ```
-

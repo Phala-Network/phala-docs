@@ -1,0 +1,42 @@
+---
+title: "cvms gpu-status"
+description: "Get observed CVM GPU status"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala cvms gpu-status`
+
+### Syntax
+
+```
+phala cvms gpu-status [options] [<cvm_id>]
+```
+
+### Description
+
+Get observed CVM GPU status
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<cvm_id>?` | CVM identifier (UUID, app_id, instance_id, or name) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `-i, --interactive` | Enable interactive mode |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Get GPU status
+
+```bash
+phala cvms gpu-status my-app
+```

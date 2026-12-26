@@ -19,17 +19,48 @@ const OUTPUT_DIR = path.join(
 );
 const DOCS_JSON_PATH = path.join(ROOT_DIR, "docs.json");
 
-// Commands to skip (deprecated or internal)
-const SKIP_COMMANDS = new Set(["help", "completion"]);
+// Top-level commands without a page.
+// - auth: its subcommands were removed from the CLI
+// - completion: the generated scripts do not return suggestions
+const SKIP_COMMANDS = new Set(["auth", "completion"]);
 
-// Files to preserve (manually edited, not auto-generated)
-// These files won't be overwritten but will still be included in docs.json
-const PRESERVE_FILES = new Set(["overview", "link"]);
+// Pages to preserve (manually edited, not auto-generated), relative to
+// OUTPUT_DIR. They won't be overwritten but are still included in docs.json.
+const PRESERVE_FILES = new Set([
+  "overview",
+  "apps/compose-hashes",
+  "apps/launch-token",
+  "cvms/draft",
+  "cvms/init-scripts",
+  "cvms/serial-logs",
+  "deploy",
+  "gpu-policy",
+  "help",
+  "keccak256sum",
+  "kms/list",
+  "link",
+  "logs",
+  "nodes/list",
+  "port-policy",
+  "simulator/start",
+]);
 
-// Commands that are deprecated but should redirect to new commands
-const DEPRECATED_REDIRECTS = {
-  auth: "Use `phala login`, `phala logout`, and `phala status` instead.",
-};
+// Commands whose subcommands are documented on the parent page
+const SINGLE_PAGE_COMMANDS = new Set(["gpu-policy", "port-policy"]);
+
+// Global options are documented once, on the overview page
+const GLOBAL_FLAGS_NOTE =
+  "This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).";
+
+// Changes to the help text: placeholders and pointers that help readers
+const TEXT_REPLACEMENTS = [
+  [/dstack-pha-prod\d+\.phala\.network/g, "<gateway-name>.phala.network"],
+  [/\/admin\/changelog\/images/g, "/endpoint"],
+  [
+    /(Physical node name for the (?:replica|new instance))\./g,
+    "$1, such as `usw5`. Run `phala nodes list` to list the nodes you can use.",
+  ],
+];
 
 /**
  * Execute a command and return its output
@@ -55,7 +86,11 @@ function runCommand(args) {
  * Parse the help output into a structured Command object
  */
 function parseHelpOutput(output, commandPath) {
-  const lines = output.split("\n");
+  // The help prints variadic arguments as `<name......>` or `<name...>...`
+  const lines = output
+    .replace(/\.{6}>/g, "...>")
+    .replace(/\.\.\.>\.\.\./g, "...>")
+    .split("\n");
 
   const command = {
     name: commandPath[commandPath.length - 1] || "phala",
@@ -235,7 +270,7 @@ function parseHelpOutput(output, commandPath) {
       // "  -t, --instance-type <value>Instance type..." (no space between <value> and description)
 
       // Look for pattern: flags (with optional value placeholder) followed by 2+ spaces then description
-      let optMatch = trimmedLine.match(/^(-[^\s]+(?:[\s,]+(?:<[^>]+>|\w+|--[^\s]+))*)\s{2,}(.+)$/);
+      let optMatch = trimmedLine.match(/^(-[^\s]+(?:[\s,]+(?:<[^>]+>|[\w|-]+))*)\s{2,}(.+)$/);
 
       // Fallback: handle cases where description immediately follows <value> with no space
       // e.g., "-t, --instance-type <value>Instance type..."
@@ -308,6 +343,25 @@ function parseHelpOutput(output, commandPath) {
   return command;
 }
 
+/**
+ * Drop the options that every command shares; they are documented once, on the
+ * overview page. An option that a command redefines (for example `--timeout` on
+ * `phala ssh`) has its own description, so it moves to the command's options.
+ */
+function removeGlobalOptions(command, globalOptions) {
+  const globals = command.optionGroups["Global Options"] || [];
+  delete command.optionGroups["Global Options"];
+
+  const shared = new Set(globalOptions.map((opt) => opt.description));
+  const own = globals.filter((opt) => !shared.has(opt.description));
+  if (own.length > 0) {
+    command.optionGroups["Options"] = [
+      ...(command.optionGroups["Options"] || []),
+      ...own,
+    ];
+  }
+}
+
 function h(level) {
   return "#".repeat(level);
 }
@@ -342,7 +396,7 @@ function renderCommandBody(command, commandPath, level) {
     mdx += `| Argument | Description |\n`;
     mdx += `| -------- | ----------- |\n`;
     for (const arg of command.arguments) {
-      const parts = arg.match(/^(\S+)\s+(.*)$/);
+      const parts = arg.match(/^(<[^>]+>\??|\S+)\s*(.*)$/);
       if (parts) {
         mdx += `| \`${parts[1]}\` | ${parts[2]} |\n`;
       } else {
@@ -353,39 +407,20 @@ function renderCommandBody(command, commandPath, level) {
   }
 
   // Options tables (grouped)
-  if (command.options.length > 0) {
-    const groupNames = Object.keys(command.optionGroups);
-    const hasNonGlobalGroups = groupNames.some(g => g !== "Global Options");
-
-    if (hasNonGlobalGroups) {
-      // Render groups in order: Options, Advanced Options, Deprecated Options, Global Options
-      const groupOrder = ["Options", "Advanced Options", "Deprecated Options", "Global Options"];
-      for (const groupName of groupOrder) {
-        const groupOpts = command.optionGroups[groupName];
-        if (groupOpts && groupOpts.length > 0) {
-          mdx += `${h(level + 1)} ${groupName}\n\n`;
-          mdx += `| Option | Description |\n`;
-          mdx += `| ------ | ----------- |\n`;
-          for (const opt of groupOpts) {
-            mdx += `| \`${opt.flags}\` | ${escapeForTable(opt.description)} |\n`;
-          }
-          mdx += "\n";
-        }
+  for (const groupName of ["Options", "Advanced Options", "Deprecated Options"]) {
+    const groupOpts = command.optionGroups[groupName];
+    if (groupOpts && groupOpts.length > 0) {
+      mdx += `${h(level + 1)} ${groupName}\n\n`;
+      mdx += `| Option | Description |\n`;
+      mdx += `| ------ | ----------- |\n`;
+      for (const opt of groupOpts) {
+        mdx += `| \`${escapeForTable(opt.flags)}\` | ${escapeForTable(opt.description)} |\n`;
       }
-    } else {
-      // Only global options — just render as "Global Options"
-      const globalOpts = command.optionGroups["Global Options"];
-      if (globalOpts && globalOpts.length > 0) {
-        mdx += `${h(level + 1)} Global Options\n\n`;
-        mdx += `| Option | Description |\n`;
-        mdx += `| ------ | ----------- |\n`;
-        for (const opt of globalOpts) {
-          mdx += `| \`${opt.flags}\` | ${escapeForTable(opt.description)} |\n`;
-        }
-        mdx += "\n";
-      }
+      mdx += "\n";
     }
   }
+
+  mdx += `${GLOBAL_FLAGS_NOTE}\n\n`;
 
   // Pass-through section
   if (command.passThrough) {
@@ -420,7 +455,7 @@ function renderCommandBody(command, commandPath, level) {
     mdx += `* Display help:\n\n`;
     mdx += "```bash\n";
     mdx += `${fullCommand} --help\n`;
-    mdx += "```\n";
+    mdx += "```\n\n";
   }
 
   return mdx;
@@ -459,7 +494,7 @@ description: "${escapeForYaml(command.description || `Reference for the ${["phal
   // Add deprecation notice
   if (command.deprecated) {
     mdx += `<Warning>
-This command is deprecated. ${DEPRECATED_REDIRECTS[command.name] || "See the newer alternatives."}
+This command is deprecated. See the [replacements](/phala-cloud/phala-cloud-cli/overview#deprecated).
 </Warning>
 
 `;
@@ -504,12 +539,11 @@ This command is marked as unstable and may change in future releases.
     }
   }
 
-  // Replace placeholder domains with realistic Phala examples
-  // TODO: Remove this workaround once CLI is fixed upstream
-  // See: https://github.com/Phala-Network/phala-cloud/issues/139
-  mdx = mdx.replace(/dstack-gateway\.example\.com/g, "dstack-prod5.phala.network");
+  for (const [pattern, replacement] of TEXT_REPLACEMENTS) {
+    mdx = mdx.replace(pattern, replacement);
+  }
 
-  return mdx;
+  return mdx.trimEnd() + "\n";
 }
 
 /**
@@ -550,22 +584,23 @@ function getAllCommands() {
     const cmdOutput = runCommand([subCmd.name]);
     const cmd = parseHelpOutput(cmdOutput, ["phala", subCmd.name]);
 
-    // Inherit deprecated/unstable status from parent's subcommand info
+    // Inherit deprecated/unstable status from the parent's command list
     if (subCmd.deprecated) cmd.deprecated = true;
     if (subCmd.unstable) cmd.unstable = true;
+    removeGlobalOptions(cmd, rootCommand.options);
 
     commands.set(subCmd.name, cmd);
 
     // Get subcommands for this command (for reference in the same page)
-    if (cmd.subcommands.length > 0) {
+    if (cmd.subcommands.length > 0 && !SINGLE_PAGE_COMMANDS.has(subCmd.name)) {
       console.log(`    Found ${cmd.subcommands.length} subcommands`);
       cmd.subcommandDetails = [];
       for (const nestedSub of cmd.subcommands) {
-        if (SKIP_COMMANDS.has(nestedSub.name)) continue;
         const nestedOutput = runCommand([subCmd.name, nestedSub.name]);
         const nestedCmd = parseHelpOutput(nestedOutput, ["phala", subCmd.name, nestedSub.name]);
         if (nestedSub.deprecated) nestedCmd.deprecated = true;
         if (nestedSub.unstable) nestedCmd.unstable = true;
+        removeGlobalOptions(nestedCmd, rootCommand.options);
         cmd.subcommandDetails.push(nestedCmd);
       }
     }
@@ -615,8 +650,12 @@ function generateMdxFiles(commands) {
 
       const subPages = [];
       for (const sub of command.subcommandDetails) {
-        if (SKIP_COMMANDS.has(sub.name)) continue;
         const subFile = path.join(subDir, `${sub.name}.mdx`);
+        if (PRESERVE_FILES.has(`${name}/${sub.name}`)) {
+          console.log(`Preserved: ${subFile} (manually edited)`);
+          subPages.push(sub.name);
+          continue;
+        }
         const subMdx = generateMdx(sub, ["phala", name, sub.name], true);
         fs.writeFileSync(subFile, subMdx);
         console.log(`Generated: ${subFile}`);
@@ -779,11 +818,9 @@ function updateDocsJson({ generatedFiles, subcommandGroups }) {
             "cvms",
             "ssh",
             "cp",
-            "docker",
             "simulator",
             "nodes",
             "config",
-            "auth",
           ];
           const sortedNames = generatedFiles.sort((a, b) => {
             const aIndex = commandOrder.indexOf(a);

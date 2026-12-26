@@ -1,0 +1,212 @@
+---
+title: "port-policy"
+description: "Read or change the gateway port policy of a CVM"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala port-policy`
+
+### Syntax
+
+```
+phala port-policy <command> [options]
+```
+
+### Description
+
+Read or change the gateway port policy of a CVM: which guest ports the gateway forwards, and which of them get a PROXY protocol header. See [Gateway Port Policy](/phala-cloud/networking/gateway-port-policy) for the policy modes, the default policy, and requirements.
+
+The commands use the CVM from `--cvm-id`, `--interactive`, or `phala.toml`. This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `show` | Show declared gateway policy and pending updates |
+| `allow` | Allow ports or change their PROXY protocol setting |
+| `deny` | Remove ports from a restricted gateway policy |
+| `replace` | Replace the complete gateway port policy |
+
+## Command: `phala port-policy show`
+
+### Syntax
+
+```
+phala port-policy show [options]
+```
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | Read the policy of every instance in this app. Cannot be combined with `--cvm-id` or `--interactive`. |
+| `-i, --interactive` | Enable interactive mode |
+
+### Examples
+
+* Show the policy of the CVM in phala.toml
+
+```bash
+phala port-policy show
+```
+
+* Compare the policies of every instance of an app
+
+```bash
+phala port-policy show --app-id <app-id>
+```
+
+## Command: `phala port-policy allow`
+
+### Syntax
+
+```
+phala port-policy allow [options] <port...>
+```
+
+### Description
+
+Adds ports to the policy. A port that is already listed keeps its PROXY protocol setting unless you pass one of the PROXY flags. If the policy forwards all ports, you must pass one of them.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<port...>` | One or more guest ports (1–65535) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--proxy-protocol, --no-proxy-protocol` | Turn PROXY protocol on or off for these ports |
+
+It also takes the [update options](#update-options).
+
+### Examples
+
+* Allow a port
+
+```bash
+phala port-policy allow 8081
+```
+
+* Allow a port and send it a PROXY protocol header
+
+```bash
+phala port-policy allow 8081 --proxy-protocol
+```
+
+## Command: `phala port-policy deny`
+
+### Syntax
+
+```
+phala port-policy deny [options] <port...>
+```
+
+### Description
+
+Removes ports from a restricted policy. If the policy forwards all ports, use `replace --restrict` with the ports you want to allow instead.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<port...>` | One or more guest ports (1–65535) |
+
+It takes the [update options](#update-options).
+
+### Examples
+
+* Stop forwarding a port
+
+```bash
+phala port-policy deny 8081
+```
+
+## Command: `phala port-policy replace`
+
+### Syntax
+
+```
+phala port-policy replace [options]
+```
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--restrict, --no-restrict` | Forward only listed ports, or forward all ports. `--restrict` needs at least one port. |
+| `--port <value>` | Port without PROXY protocol (repeatable) |
+| `--proxy-protocol-port <value>` | Port with PROXY protocol (repeatable) |
+| `--deny-all` | Forward no ports. Cannot be combined with other policy flags. |
+| `--file PATH\|-` | Read the full JSON policy from a file, or from stdin with `-` (requires `--yes`). Cannot be combined with other policy flags. |
+
+It also takes the [update options](#update-options).
+
+### Examples
+
+* Forward only the listed ports
+
+```bash
+phala port-policy replace --restrict --port 8090 --port 8080 --proxy-protocol-port 8443
+```
+
+* Forward all ports
+
+```bash
+phala port-policy replace --no-restrict
+```
+
+* Block every port
+
+```bash
+phala port-policy replace --deny-all --confirm-close all --yes
+```
+
+* Use a policy file
+
+```bash
+phala port-policy replace --file policy.json
+```
+
+```json policy.json
+{ "restrict_mode": true, "ports": [{ "port": 8090 }, { "port": 8080, "pp": true }] }
+```
+
+## Update options
+
+`allow`, `deny` and `replace` share these options:
+
+| Option | Description |
+| ------ | ----------- |
+| `--yes` | Confirm the policy update. Required in scripts and with `--json`. |
+| `--confirm-close 8090\|22\|ALL` | Confirm newly blocking a gateway port or all ports (repeatable). See [Confirm closing a port](#confirm-closing-a-port). |
+| `--wait` | Wait for the update to complete |
+| `--prepare-only` | Prepare an on-chain update without signing it |
+| `--compose-hash <value>` | Compose hash from a prepared update. Use it with `--transaction-hash` and without policy arguments. |
+| `--transaction-hash <value>` | Transaction hash proving on-chain compose hash registration. Pass `already-registered` to skip the proof and rely on state-only verification. |
+| `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
+| `--rpc-url <value>` | RPC URL for on-chain KMS transactions (or set ETH_RPC_URL env var) |
+| `-i, --interactive` | Enable interactive mode |
+
+The CLI shows the policy before and after the change and asks you to confirm. A running CVM may restart, and a stopped CVM stays stopped. If the new policy behaves the same as the current one, nothing changes.
+
+The CLI warns when a restricted policy leaves out a port published in Docker Compose. It may miss ports set through environment variables.
+
+An update is rejected if someone else changed the CVM after the CLI read it. Run `phala port-policy show` and try again.
+
+These commands do not edit `phala.toml`. If it has a `[port_policy]` table, copy the change there, or the next `phala deploy` puts the old policy back.
+
+## Confirm closing a port
+
+Three changes need a separate confirmation:
+
+- newly blocking port `8090`, which stops Phala Cloud from reading logs, status, and attestation data from the CVM
+- newly blocking port `22` on an existing CVM, which can cut off SSH through the gateway
+- blocking every port
+
+In a terminal, the CLI asks. In a script, pass `--confirm-close 8090`, `--confirm-close 22`, or `--confirm-close all`. When the policy blocks every port, only `all` works, and it also covers `8090` and `22`. `--yes` does not count as this confirmation. `phala deploy` takes the same `--confirm-close` flag.

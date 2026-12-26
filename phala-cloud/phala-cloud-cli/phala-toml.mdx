@@ -3,7 +3,7 @@ title: "phala.toml Configuration"
 description: "Project configuration file for the Phala Cloud CLI, defining default settings for CVM deployments and operations."
 ---
 
-`phala.toml` is the project configuration file for Phala Cloud CLI. Place it in your project root to set default CVM identity, gateway settings, and API version for all CLI commands.
+`phala.toml` is the project configuration file for Phala Cloud CLI. Place it in your project root to set the default CVM, auth profile, gateway, and deploy settings for all CLI commands.
 
 ## Quick Start
 
@@ -13,20 +13,20 @@ Create a minimal config with just a CVM name:
 name = "my-awesome-app"
 ```
 
-Create `phala.toml` manually in your project root. The current CLI reads this file but does not generate it for you.
+Run [`phala link`](/phala-cloud/phala-cloud-cli/link) in your project root to create `phala.toml` for an existing CVM, or write it by hand.
 
 ## CVM Identifier
 
-Use the `name` field to identify your CVM. It's human-readable and follows RFC 1123 hostname format.
+Use the `name` field to identify your CVM.
 
 ```toml
 name = "payment-service"
 ```
 
-Name requirements: 5–63 characters, starts with a letter, lowercase letters/numbers/hyphens only.
+Name requirements: 5–63 characters, starts with a letter, letters/numbers/hyphens only, no double or trailing hyphen.
 
 <Note>
-If you have existing deployments using UUIDs or app IDs, those legacy fields still work. See [Legacy Identifiers](#legacy-identifier-fields) below.
+You can also use a UUID or an app ID. See [Other identifier fields](#other-identifier-fields).
 </Note>
 
 ## Gateway Configuration
@@ -40,14 +40,6 @@ gateway_port = 8080
 ```
 
 Both fields are optional. The CLI uses Phala's default gateway when omitted.
-
-## API Version
-
-Rarely needed — the CLI defaults to the latest supported version:
-
-```toml
-api_version = "v1"
-```
 
 ## How the CLI Resolves CVM Identity
 
@@ -65,9 +57,9 @@ phala ssh --cvm-id my-service
 phala ssh
 ```
 
-## Legacy Identifier Fields
+## Other identifier fields
 
-For backward compatibility, these fields are supported. Use them only for existing deployments.
+These fields also identify a CVM or app:
 
 | Field | Format | Example |
 |-------|--------|---------|
@@ -76,7 +68,7 @@ For backward compatibility, these fields are supported. Use them only for existi
 | `app_id` | 40-char hex | `"50b0e827cc6c53f4010b57e588a18c5ef9388cc1"` |
 | `instance_id` | Instance ID | `"instance_abc123xyz"` |
 
-Priority when multiple fields exist: `id` > `uuid` > `app_id` > `instance_id` > `name`. Specify only one to avoid confusion.
+Priority when multiple fields exist: `id` > `uuid` > `app_id` > `instance_id` > `name`. `phala link` writes both `name` and `app_id`, so the CLI uses `app_id`.
 
 ### Migrating from UUID to Name
 
@@ -92,7 +84,7 @@ name = "my-production-api"
 
 ```typescript
 {
-  // CVM Identifiers (choose one)
+  // CVM identifiers
   id?: string;
   uuid?: string;
   app_id?: string;
@@ -103,15 +95,30 @@ name = "my-production-api"
   gateway_domain?: string;
   gateway_port?: number;
 
-  // API Version (optional)
-  api_version?: string;
+  profile?: string;           // Auth profile
+  compose_file?: string;      // Path to the Docker Compose file
+  env_file?: string;          // Path to the .env file
+
+  // Deploy settings (optional)
+  port_policy?: {             // Gateway port policy
+    restrict_mode: boolean;
+    ports: { port: number; pp?: boolean }[];
+  };
+  platforms?: string[];       // Attestation platforms, used only when creating a CVM
+  public_logs?: boolean;      // Make container logs public
+  public_sysinfo?: boolean;   // Make system info public
+  public_tcbinfo?: boolean;   // Make attestation data public
+  secure_time?: boolean;      // Enable secure time
+  listed?: boolean;           // List the CVM on the public Trust Center
 }
 ```
+
+See [Gateway Port Policy](/phala-cloud/networking/gateway-port-policy#phala-toml) for the `[port_policy]` table. `platforms` takes the same values as `--platform` on [`phala deploy`](/phala-cloud/phala-cloud-cli/deploy). To select an API version, use the `--api-version` flag.
 
 ## Troubleshooting
 
 **CVM not found** — Verify the name matches: `phala cvms list`. Check you're in the right workspace.
 
-**File not found** — Create `phala.toml` in your project root or ensure you're in the correct directory.
+**File not found** — Run `phala link` in your project root to create `phala.toml`, or ensure you're in the correct directory.
 
-**Validation errors** — Names must be 5–63 chars, lowercase, starting with a letter. UUIDs must be valid v4 format. Ports must be positive integers.
+**Validation errors** — Names must be 5–63 characters and start with a letter. UUIDs must be valid v4 format. Ports must be positive integers.

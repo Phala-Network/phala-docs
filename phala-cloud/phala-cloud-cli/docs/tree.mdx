@@ -1,0 +1,48 @@
+---
+title: "docs tree"
+description: "Show the structure of the Phala documentation site as a directory tree"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala docs tree`
+
+### Syntax
+
+```
+phala docs tree [options] [<path>]
+```
+
+### Description
+
+Show the structure of the Phala documentation site as a directory tree
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<path>?` | Docs path to start from (default: /) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `-L, --depth <value>` | Maximum depth to display (default: 2) |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Show the top-level docs structure
+
+```bash
+phala docs tree
+```
+
+* Explore a section in depth
+
+```bash
+phala docs tree /phala-cloud --depth 3
+```
