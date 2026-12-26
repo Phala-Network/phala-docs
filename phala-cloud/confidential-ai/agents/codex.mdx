@@ -12,7 +12,8 @@ Codex speaks the Responses protocol. Private AI Proxy configures it automaticall
 3. Start `codex`.
 
 The app adds a custom model provider to `~/.codex/config.toml` that points at its local API with an
-agent-scoped token, and restores the file when you disconnect or stop Protected.
+agent-scoped token. When you disconnect or stop Protected, your earlier defaults
+come back and an inactive provider entry stays in the file.
 
 From the CLI, the same connection is:
 

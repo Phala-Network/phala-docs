@@ -12,7 +12,8 @@ Hermes speaks Chat Completions. Private AI Proxy configures it automatically.
 3. Start a new Hermes session to use the provider.
 
 The app writes the provider into `~/.hermes/config.yaml` (`%LOCALAPPDATA%\hermes\config.yaml` on Windows) with an agent-scoped token for its local
-API, and restores the file when you disconnect or stop Protected.
+API. When you disconnect or stop Protected, your earlier defaults
+come back and an inactive provider entry stays in the file.
 
 From the CLI, the same connection is:
 

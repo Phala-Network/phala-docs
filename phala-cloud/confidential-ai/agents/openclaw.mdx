@@ -12,7 +12,8 @@ OpenClaw speaks Chat Completions. Private AI Proxy configures it automatically.
 3. Restart OpenClaw; it reads the native-host provider and local token on start.
 
 The app writes a native-host provider into OpenClaw's gateway configuration with an agent-scoped
-token for its local API, and restores the file when you disconnect or stop Protected.
+token for its local API. When you disconnect or stop Protected, your earlier defaults
+come back and an inactive provider entry stays in the file.
 
 From the CLI, the same connection is:
 
