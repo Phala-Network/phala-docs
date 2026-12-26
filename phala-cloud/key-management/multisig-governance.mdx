@@ -137,7 +137,7 @@ What each line is for:
 - `API Commit URL`: the endpoint for scripts and CI.
 - `On-chain Status`: what the contract allows right now.
 
-The prepare output does not include the call to submit. To get it, use the dashboard **Compose hashes** page or the webhook. See [How do I approve the update?](#how-do-i-approve-the-update)
+The prepare output does not include the call to submit. To get it, use the **Compose hashes** tab in the dashboard or the webhook. See [How do I approve the update?](#how-do-i-approve-the-update)
 
 For scripts, add `--json`:
 
@@ -212,11 +212,11 @@ Always send the call to your app contract (the **App ID**), never to the KMS con
 
 ### With the dashboard
 
-Open your app, go to **Key Provider**, then **Compose hashes**.
+Open your app, go to **Deployments**, and open the **Compose hashes** tab.
 
 If the owner is a wallet you can connect in the browser, register the hash there and sign.
 
-If the owner is a Safe or another contract, click **Register calldata**. The page shows the **Contract**, **Function**, **Arguments**, and **Data** to submit. On an epoch-capable contract it also shows the **App epochs** the call covers. Copy **Data** into your Safe, Timelock, or DAO proposal. When the owner is a Safe, the **Owner** row of the **Contract** card on **Key Provider** → **Overview** has an **Open Safe** link.
+If the owner is a Safe or another contract, click **Register: calldata** on the row of the hash. If the hash is not in the list, click **Register compose hash**, enter it, then click **Show calldata**. The page shows the **Contract**, **Function**, **Arguments**, and **Data** to submit. On an epoch-capable contract it also shows the **App epochs** the call covers. Copy **Data** into your Safe, Timelock, or DAO proposal. When the owner is a Safe, the **Owner** row of the **Contract** card on **Key Provider** → **Overview** has an **Open Safe** link.
 
 ### With Safe Transaction Builder
 
@@ -240,7 +240,7 @@ Most governance contracts want a target address and the encoded call:
 - **Target** is your app contract address.
 - **Data** is the encoded approval call.
 
-The easiest source for **Data** is the dashboard **Register calldata** button or the webhook `onchain_action.data` field. To build it yourself, use `cast` from Foundry. For an epoch-capable contract:
+The easiest source for **Data** is the dashboard **Register: calldata** button or the webhook `onchain_action.data` field. To build it yourself, use `cast` from Foundry. For an epoch-capable contract:
 
 ```bash
 APP=0x09cef33ca9c6e4f2b1d5a7c3e8f0b2a4d6e8f1c3
@@ -351,15 +351,9 @@ Subscribe to a webhook. Phala Cloud sends `cvm.update.pending_approval` every ti
 
 ### How do I subscribe?
 
-In the dashboard, go to **Workspace**, then **Webhooks**, and click **Add Webhook**:
+In the dashboard, go to **Settings**, then **Webhooks**, and click **Add Webhook**. Under **Events**, pick **Update Pending Approval**, and **Replica Pending Approval** if you add replicas. After you save, the dashboard shows the signing secret once, so store it right away.
 
-- **Endpoint URL** must use HTTPS and resolve to a public address. `localhost`, `.local` names, and private IPs are rejected.
-- **Events**: pick **Update Pending Approval**, and **Replica Pending Approval** if you add replicas.
-- **Name** is an optional label.
-
-After you save, the dashboard shows the signing secret once. It starts with `whsec_`. Store it in your secrets manager right away. You can reveal or rotate it later from the dashboard, after a second-factor check.
-
-![Webhook list with URL, masked secret, events, and stats columns](/images/cloud/webhooks-list.jpg)
+For URL rules, headers, retries, and secrets, see [Webhooks](/phala-cloud/references/webhooks). Check the [signature](/phala-cloud/references/webhooks#verifying-signatures) of every event before you act on it.
 
 ![Webhook Created dialog showing the signing secret](/images/cloud/webhook-created-signing-secret.jpg)
 
@@ -406,14 +400,6 @@ Creating, editing, and deleting webhooks needs the dashboard. An API key cannot 
 }
 ```
 
-Every webhook has the same envelope:
-
-- `id` is the event ID, in the form `evt_` plus 16 hex characters. Retries keep the same `id`, so use it to skip duplicates.
-- `event` is the event type.
-- `version` is the schema version, now `"1"`.
-- `created_at` is when the event was sent, in UTC.
-- `workspace.id` is the workspace slug, and `workspace.name` its display name.
-
 The `data` fields for this event:
 
 - `cvm_id` and `cvm_name` name the CVM being updated.
@@ -423,7 +409,7 @@ The `data` fields for this event:
 - `kms.chain_id` is the chain: `1` for Ethereum, `8453` for Base. `kms.contract_address` is the KMS contract, not your app contract.
 - `onchain_action` is the approval call. See below.
 - `commit_token`, `commit_url`, and `api_commit_url` finish the update, as in prepare.
-- `expires_at` is 7 days after the event. Phala Cloud does not enforce it. Use it as the deadline in your own approval pipeline. The token still works until 14 days after prepare.
+- `expires_at` is 7 days after the event for `cvm.update.pending_approval`, and 14 days for `cvm.replica.pending_approval`. Phala Cloud does not enforce it. Use it as the deadline in your own approval pipeline. The token works until 14 days after prepare.
 - `initiated_by` names who ran prepare. It is `null` when a service account ran it.
 
 ### What is in `onchain_action`?
@@ -440,172 +426,9 @@ If Phala Cloud cannot read your contract when it sends the event, `method`, `arg
 
 `onchain_action` covers the compose hash only. If `device_id` is new, allow the device in a separate call.
 
-### Which headers come with it?
+### What if I miss an event?
 
-- `Content-Type: application/json`
-- `User-Agent: PhalaCloud-Webhook/1.0`
-- `X-Webhook-Id`, the same as `id`.
-- `X-Webhook-Event`, the same as `event`.
-- `X-Webhook-Timestamp`, Unix time in seconds. It is new on every attempt.
-- `X-Webhook-Signature`, in the form `sha256=` plus 64 hex characters.
-
-### How do I verify the signature?
-
-Phala Cloud signs the timestamp and the raw body with your secret:
-
-```
-message   = f"{X-Webhook-Timestamp}.{raw_body_utf8}"
-signature = hex(HMAC_SHA256(key=secret, msg=message))
-header    = f"sha256={signature}"
-```
-
-Two rules:
-
-1. Use the raw body bytes. If your framework parses the JSON and encodes it again, the signature will not match.
-2. Compare signatures in constant time. A plain `==` leaks timing.
-
-#### Python (FastAPI)
-
-```python
-import hashlib
-import hmac
-import logging
-import os
-
-from fastapi import FastAPI, Header, HTTPException, Request
-
-app = FastAPI()
-logger = logging.getLogger("phala-webhook")
-
-WEBHOOK_SECRET = os.environ["PHALA_WEBHOOK_SECRET"]  # whsec_...
-
-
-def verify_signature(
-    secret: str, timestamp: str, raw_body: bytes, signature_header: str
-) -> bool:
-    if not signature_header.startswith("sha256="):
-        return False
-    provided = signature_header.removeprefix("sha256=")
-    message = f"{timestamp}.{raw_body.decode('utf-8')}".encode("utf-8")
-    expected = hmac.new(
-        secret.encode("utf-8"), message, hashlib.sha256
-    ).hexdigest()
-    return hmac.compare_digest(expected, provided)
-
-
-@app.post("/phala/webhook")
-async def receive_webhook(
-    request: Request,
-    x_webhook_timestamp: str = Header(...),
-    x_webhook_signature: str = Header(...),
-    x_webhook_event: str = Header(...),
-):
-    raw_body = await request.body()
-
-    if not verify_signature(
-        WEBHOOK_SECRET, x_webhook_timestamp, raw_body, x_webhook_signature
-    ):
-        raise HTTPException(status_code=401, detail="Invalid signature")
-
-    if x_webhook_event != "cvm.update.pending_approval":
-        return {"ok": True}
-
-    payload = await request.json()
-    data = payload["data"]
-    logger.info(
-        "Pending approval: cvm=%s hash=%s method=%s expires_at=%s",
-        data["cvm_id"],
-        data["compose_hash"],
-        data["onchain_action"]["method"],
-        data["expires_at"],
-    )
-    # Hand off to your approval pipeline here (Slack, Safe API, etc.)
-    return {"ok": True}
-```
-
-#### Node.js (Express)
-
-```javascript
-import crypto from "node:crypto";
-import express from "express";
-
-const app = express();
-const WEBHOOK_SECRET = process.env.PHALA_WEBHOOK_SECRET; // whsec_...
-
-// Keep the raw body for the signature check.
-app.use("/phala/webhook", express.raw({ type: "application/json" }));
-
-function verifySignature(secret, timestamp, rawBody, signatureHeader) {
-  if (!signatureHeader?.startsWith("sha256=")) return false;
-  const provided = signatureHeader.slice("sha256=".length);
-  const message = `${timestamp}.${rawBody.toString("utf8")}`;
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(message, "utf8")
-    .digest("hex");
-  const providedBuf = Buffer.from(provided, "hex");
-  const expectedBuf = Buffer.from(expected, "hex");
-  if (providedBuf.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
-}
-
-app.post("/phala/webhook", (req, res) => {
-  const timestamp = req.header("x-webhook-timestamp");
-  const signature = req.header("x-webhook-signature");
-  const event = req.header("x-webhook-event");
-
-  if (!verifySignature(WEBHOOK_SECRET, timestamp, req.body, signature)) {
-    return res.status(401).json({ error: "Invalid signature" });
-  }
-
-  const payload = JSON.parse(req.body.toString("utf8"));
-  if (event !== "cvm.update.pending_approval") {
-    return res.json({ ok: true });
-  }
-
-  const { cvm_id, compose_hash, onchain_action, expires_at } = payload.data;
-  console.log("Pending approval", {
-    cvm_id,
-    compose_hash,
-    method: onchain_action.method,
-    expires_at,
-  });
-  // Hand off to your approval pipeline here
-  return res.json({ ok: true });
-});
-
-app.listen(3000);
-```
-
-### What if my endpoint is down?
-
-Phala Cloud retries. Any `2xx` answer counts as delivered. Anything else, a connection error, or no answer within 10 seconds counts as failed. A failed delivery is retried 3 more times, after 1 minute, 10 minutes, and 1 hour. Answer fast and do the work in the background.
-
-Approval events cannot be resent by hand, because they carry a commit token. If all retries fail, run prepare again to get a new event.
-
-### How do I see past deliveries?
-
-In the dashboard, open **Workspace**, then **Webhooks**, and click the view icon on a webhook. The page lists each delivery with its status, attempts, response code, time taken, and any error.
-
-![Webhook deliveries table with status badges, latency, and resend button](/images/cloud/webhook-deliveries.jpg)
-
-You can also read them with an API key:
-
-```bash
-curl "https://cloud-api.phala.com/api/v1/workspace/webhooks/<id>/deliveries?limit=50" \
-  -H "X-API-Key: $PHALA_CLOUD_API_KEY"
-
-curl "https://cloud-api.phala.com/api/v1/workspace/webhooks/<id>/stats" \
-  -H "X-API-Key: $PHALA_CLOUD_API_KEY"
-```
-
-### What can I build with it?
-
-Post each event to a private Slack channel with the CVM name, compose hash, and Commit URL. After the Safe runs the approval, a bot calls `api_commit_url`.
-
-Propose the Safe transaction automatically. Use the [Safe API Kit](https://github.com/safe-global/safe-core-sdk) to propose a transaction to `onchain_action.to` with `onchain_action.data`. Signers approve in the Safe app, and a second script watches for the executed transaction and commits. A Timelock relay works the same way: turn each event into a proposal from `to` and `data`, wait for the delay, run it, and commit.
-
-Or store each event in a release queue. Your pipeline assigns a reviewer and commits with a service account. Drop events after `expires_at`.
+Phala Cloud [retries failed deliveries](/phala-cloud/references/webhooks#delivery-behavior). You cannot resend an approval event by hand, because it carries a commit token. If all retries fail, run prepare again to get a new event.
 
 ## What can go wrong?
 
@@ -638,12 +461,7 @@ That is expected. The wallet you signed with is no longer the owner. Check `owne
 
 ### What do the error codes mean?
 
-These codes come up in this flow. The full list is in [Error Codes](/phala-cloud/references/error-codes).
-
-- `ERR-01-005` (HTTP `465`): your app contract does not allow the new compose hash yet. Send the approval, then finish the update.
-- `ERR-01-006` (HTTP `466`): Phala Cloud no longer holds the update you started, or the saved compose no longer produces the same hash. A started update is kept for 14 days. Start the update again.
-- `ERR-01-007` (HTTP `467`): the transaction does not show your app contract approving this compose hash. It may have failed, or it went to another contract. Check the transaction hash on the block explorer, then try again.
-- `ERR-01-008` (HTTP `468`): your app contract does not allow the compose hash. Check that the approval went to your app contract, not the KMS contract. On an epoch-capable contract, also check that nobody advanced the app epoch since.
+For `ERR-01-005` to `ERR-01-008`, see [What do the error codes mean?](/phala-cloud/key-management/updating-with-onchain-kms#what-do-the-error-codes-mean)
 
 An invalid or expired commit token returns HTTP `401`. See [Why does the commit say the token is invalid or expired?](#why-does-the-commit-say-the-token-is-invalid-or-expired)
 

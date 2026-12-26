@@ -99,7 +99,7 @@ DEVICE_ID                                                            NODE
 
 The `App epoch` line appears only for an epoch-capable contract. When `allowAnyDevice` is on, the CLI does not print the device table, because every device ID would read as allowed.
 
-To use a specific RPC endpoint, pass `--rpc-url <URL>` or set `ETH_RPC_URL`. `list` never signs anything, so it does not need `--private-key`. For machine-readable output, pass `--json`.
+This command only reads the chain, so it needs no private key. See [`allow-devices list`](/phala-cloud/phala-cloud-cli/allow-devices/list) for its options.
 
 ### How do I check on the block explorer?
 
@@ -120,52 +120,21 @@ In the dashboard, open **Key Provider** → **Overview**, find the node under Av
 From the CLI:
 
 ```bash
-phala allow-devices add <cvm_or_app_id> <device> \
-  --private-key <owner_private_key>
+phala allow-devices add my-cvm prod6 --private-key <owner_private_key> --wait
 ```
 
-`<device>` is a node name as shown by `phala nodes ls`, for example `prod6` or `use2`, or a 32-byte hex string, with or without `0x`. When you pass a node name, the CLI looks it up in your workspace's deployable node list and uses the node's current device ID. It rejects a name that matches more than one node instead of guessing.
+`prod6` is a node name from `phala nodes ls`. The CLI looks up the node's current device ID, so running it again picks up a changed ID. It rejects a name that matches more than one node. You can also pass a 32-byte device ID, or use `-i` to pick several nodes from a list. The CLI sends one transaction for each node.
 
-```bash
-# By node name (recommended: rerunning it picks up a changed device ID)
-phala allow-devices add my-cvm prod6 --private-key <owner_private_key>
+Every command that changes the list needs two things:
 
-# By raw device ID
-phala allow-devices add my-cvm 0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c --private-key <owner_private_key>
-```
+- The private key of the app contract owner, with enough gas on the target chain. If a contract owns the app, see [How do I manage devices when a Safe owns the app?](#how-do-i-manage-devices-when-a-safe-owns-the-app)
+- An RPC URL for the chain. Without one, the CLI uses the chain's public default RPC, which is often rate-limited. Use your own RPC for anything beyond a quick test.
 
-To pick from a list, use interactive mode. It shows the nodes you can deploy to that are not on the list yet:
-
-```bash
-phala allow-devices add <cvm_or_app_id> -i --private-key <owner_private_key>
-```
-
-The CLI prints a checkbox list of candidate nodes (`<name>  <device_id>`). You can select several. It sends one transaction for each.
-
-A successful run prints:
-
-```
-Submitting add-device transaction for 0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c
-RPC URL: https://base-mainnet.example.com
-Add-device transaction for 0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c submitted: 0x3f9a2c7e1b5d8f4a6c0e2b9d7f1a3c5e8b0d2f4a6c9e1b3d5f7a0c2e4b6d8f1a
-Explorer:    https://basescan.org/tx/0x3f9a2c7e1b5d8f4a6c0e2b9d7f1a3c5e8b0d2f4a6c9e1b3d5f7a0c2e4b6d8f1a
-Waiting for 1 confirmation...
-Added 0x7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c
-Transaction: 0x3f9a2c7e1b5d8f4a6c0e2b9d7f1a3c5e8b0d2f4a6c9e1b3d5f7a0c2e4b6d8f1a
-Explorer:    https://basescan.org/tx/0x3f9a2c7e1b5d8f4a6c0e2b9d7f1a3c5e8b0d2f4a6c9e1b3d5f7a0c2e4b6d8f1a
-Backend allowlist API may lag behind chain. Use --wait to verify via RPC.
-```
-
-The CLI picks the right call for your contract version: `addDeviceAtEpochs(current, current + 1, deviceId)` on an epoch-capable contract, or `addDevice(deviceId)` on a legacy one.
-
-Every write command needs two things:
-
-- A signing key with enough gas on the target chain. Pass `--private-key` or set `PRIVATE_KEY` in your environment. The key must belong to the app contract owner. If a Safe, a timelock, or another contract owns the app, see [How do I manage devices when a Safe owns the app?](#how-do-i-manage-devices-when-a-safe-owns-the-app)
-- An RPC URL for the chain. Pass `--rpc-url <URL>` or set `ETH_RPC_URL`. Without one, the CLI uses the chain's public default RPC, which is often rate-limited. Use your own RPC for anything beyond a quick test.
+`--wait` makes the command wait until the chain shows the change. Without it, the command returns as soon as the transaction is sent.
 
 On an epoch-capable contract, `add` writes the current and the next app epoch, and `remove` clears every epoch from 0 to the next one. To write a single epoch, pass `--epoch <n>`. `--epoch` fails on a legacy contract. The output shows which epochs were written.
 
-Every write command accepts `--wait`. Without it, the command returns as soon as the transaction is sent. With it, the command polls the RPC until the chain shows the change, or gives up after about one minute.
+For all options, see [`allow-devices add`](/phala-cloud/phala-cloud-cli/allow-devices/add).
 
 ## How do I remove a node?
 
@@ -174,18 +143,10 @@ In the dashboard, open **Key Provider** → **Overview**, open the allowed devic
 From the CLI:
 
 ```bash
-phala allow-devices remove <cvm_or_app_id> <device_id> \
-  --private-key <owner_private_key> \
-  --rpc-url https://base-mainnet.example.com
+phala allow-devices remove my-cvm prod6 --private-key <owner_private_key> --wait
 ```
 
-Interactive mode lists the devices Phala Cloud currently shows as `allowed`:
-
-```bash
-phala allow-devices remove <cvm_or_app_id> -i --private-key <owner_private_key>
-```
-
-The CLI calls `removeDeviceAtEpochs(0, current + 1, deviceId)` on an epoch-capable contract, or `removeDevice(deviceId)` on a legacy one.
+For all options, see [`allow-devices remove`](/phala-cloud/phala-cloud-cli/allow-devices/remove).
 
 Removing a device while `allowAnyDevice` is `true` changes nothing in practice. The switch still lets the node boot. Turn off `allowAnyDevice` first if you want the list enforced. The CLI warns about this when you use `--wait`:
 
@@ -212,25 +173,12 @@ If where your app runs is part of your threat model or your audit requirements, 
 In the dashboard, switch the **Devices** row to **Any device**. From the CLI:
 
 ```bash
-phala allow-devices allow-any <cvm_or_app_id> --enable --private-key <owner_private_key>
-phala allow-devices allow-any <cvm_or_app_id> --disable --private-key <owner_private_key>
+phala allow-devices allow-any my-cvm --enable --private-key <owner_private_key>
 ```
 
-Pass exactly one of `--enable` or `--disable`. The command refuses to run otherwise. Both contract versions use the same call, `setAllowAnyDevice(bool)`, and it covers every app epoch. The contract emits `AllowAnyDeviceSet(allowAny)`.
+Pass `--disable` to turn it off again. Both contract versions use the same call, `setAllowAnyDevice(bool)`, and it covers every app epoch. The contract emits `AllowAnyDeviceSet(allowAny)`.
 
-`disallow-any` only turns the switch off. It does the same as `allow-any --disable`:
-
-```bash
-phala allow-devices disallow-any <cvm_or_app_id> --private-key <owner_private_key>
-```
-
-`toggle-allow-any` flips the current state:
-
-```bash
-phala allow-devices toggle-allow-any <cvm_or_app_id> --private-key <owner_private_key>
-```
-
-Without a flag, it reads the current `allowAnyDevice` value from Phala Cloud and sends a transaction that sets the opposite. Pass `--enable` or `--disable` to set a specific end state instead.
+For all options, see [`allow-devices allow-any`](/phala-cloud/phala-cloud-cli/allow-devices/allow-any). `disallow-any` and `toggle-allow-any` are shortcuts for the same switch.
 
 ## Does a device list stop a copy of my app?
 
@@ -254,12 +202,6 @@ To recover:
 2. Allow the node again, by node name or by device ID:
    ```bash
    phala allow-devices add <cvm-name-or-id> prod6 \
-     --private-key <owner_private_key> \
-     --wait
-   ```
-   The CLI looks up `prod6` in your workspace's node list and allows the node's current device ID. To be explicit, pass the 32-byte hex value instead:
-   ```bash
-   phala allow-devices add <cvm-name-or-id> <new_device_id> \
      --private-key <owner_private_key> \
      --wait
    ```
