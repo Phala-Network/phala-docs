@@ -40,7 +40,7 @@ The last command prints `true` only if the attestation is valid, the firmware is
 - **Which values are right.** The verifier reports the app ID, compose hash, OS image hash and KMS it found. It does not know which ones you expect.
 - **The KMS, the gateway and the contracts.** See the sections below.
 
-## 1. Hardware & Firmware Verification
+## 1. Hardware & Firmware Verification {#1-hardware--firmware-verification}
 
 The virtual firmware is the first code in the CVM. If an attacker could change it, they could load any OS. MRTD measures this firmware, and RTMR0 measures the virtual hardware.
 

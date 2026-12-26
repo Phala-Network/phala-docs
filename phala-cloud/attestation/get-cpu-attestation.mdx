@@ -107,7 +107,7 @@ The quote comes out of the map as a list of byte values, so the code turns it in
 The map also holds copies of values, such as `stack.data.report_data` and `stack.data.runtime_events`. The hardware does not sign these copies. Trust the report data only from a verified quote, and trust the events only after you replay them to RTMR3. See [Verify RTMR3 event log replay](/phala-cloud/attestation/verify-your-application#step-1-verify-rtmr3-event-log-replay).
 </Warning>
 
-## How do I attach my own data (reportData)?
+## How do I attach my own data (reportData)? {#how-do-i-attach-my-own-data-reportdata}
 
 The quote has a 64-byte `reportData` field. Whatever you pass to `attest()` is signed into it. This proves the quote was made for your request, so an old quote cannot be replayed.
 
@@ -238,7 +238,7 @@ if __name__ == '__main__':
 
 The caller picks the nonce and checks that it comes back inside the verified quote. That proves the attestation is fresh. See [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide) for a script that uses this route.
 
-## What if my CVM runs dstack OS 0.5.x?
+## What if my CVM runs dstack OS 0.5.x? {#what-if-my-cvm-runs-dstack-os-05x}
 
 SDK 0.6 cannot talk to dstack OS 0.5.x. You have two choices:
 

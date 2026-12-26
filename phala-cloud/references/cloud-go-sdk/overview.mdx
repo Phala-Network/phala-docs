@@ -365,7 +365,7 @@ func (c *Client) FollowCVMLogEntries(ctx context.Context, cvmID string, source L
 
 `LogEntry` has two fields: `Channel` (`"stdout"`, `"stderr"`, `"console"`, or `"stdin"`) and `Message`. `console` appears for containers started with a TTY. `Message` is exactly what the container wrote, usually ending in a newline. An empty message stays an empty string.
 
-**Container names:**
+#### Container names
 
 The SDK resolves the container name once at the start of a follow, with one composition call. It tries these steps in order:
 

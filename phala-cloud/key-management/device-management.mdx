@@ -186,7 +186,7 @@ Not on its own. The KMS reads the device ID from the CVM's attestation. Someone 
 
 A [launch ticket](/phala-cloud/key-management/launch-ticket) closes that gap. It is a secret only CVMs that Phala Cloud launched hold, and your app contract can require it. Use both: the device list decides which machines may run your app, and the launch ticket proves that Phala Cloud launched the CVM. A launch ticket also works when any device is allowed.
 
-## How do I fix a CVM that fails with "device not allowed"?
+## How do I fix a CVM that fails with "device not allowed"? {#how-do-i-fix-a-cvm-that-fails-with-device-not-allowed}
 
 Allow the node's current device ID, then restart the CVM. This happens when a node's device ID changed, for example after a BIOS, microcode, or platform update, and your list still has the old one.
 

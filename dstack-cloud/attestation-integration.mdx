@@ -63,7 +63,7 @@ A GCP attestation has two linked quotes:
 - The **TDX quote**, signed through Intel's certificate chain, covers the firmware and the runtime registers.
 - The **vTPM quote**, signed through Google's certificate chain, covers the boot image.
 
-The vTPM quote contains `sha256(tdx_quote)`, which ties the two together. Both must verify, TDX debug mode must be off, and the boot image must match the OS image hash. See the [GCP attestation flow](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/attestation-gcp.md) for each check, and [attestation fields](/phala-cloud/attestation/attestation-fields#runtime-measurement-registers-rtmrs) for what each TDX register holds.
+The vTPM quote contains `sha256(tdx_quote)`, which ties the two together. Both must verify, TDX debug mode must be off, and the boot image must match the OS image hash. See the [GCP attestation flow](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/attestation-gcp.md) for each check, and [attestation fields](/phala-cloud/attestation/attestation-fields#measurement-registers) for what each TDX register holds.
 
 ## AWS EC2: NitroTPM
 

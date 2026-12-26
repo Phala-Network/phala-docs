@@ -55,7 +55,7 @@ CAA constrains future issuance only while the DNS policy stays intact, so pair i
 Cloudflare Universal SSL can add partner-CA authorizations to an existing CAA RRset. Check every returned authorization after deployment with `dig @1.1.1.1 +short CAA your-domain.com`.
 </Warning>
 
-## What does /evidences/ publish?
+## What does /evidences/ publish? {#what-does-evidences-publish}
 
 `dstack-ingress` serves its evidence files over HTTP/1.1 at `https://<your domain>/evidences/`. The exact file set depends on your configured domains and hardware platform:
 
