@@ -1,31 +1,25 @@
 ---
 title: Overview
-description: Reference documentation for Phala Cloud — Cloud JS SDK, CLI, API error codes, and performance benchmarks.
+description: SDKs, CLI, Terraform provider, API, webhooks, and error codes for Phala Cloud.
 ---
 
-Welcome to the Phala Cloud References section. This comprehensive documentation provides detailed information about Phala Cloud's tools, performance characteristics, and technical specifications to help you effectively deploy and manage confidential applications.
+## SDKs and tools
 
-## What's Included
+- [JavaScript SDK](/phala-cloud/references/cloud-js-sdk/overview) (`@phala/cloud`)
+- [Python SDK](/phala-cloud/references/cloud-python-sdk/overview) (`phala-cloud`)
+- [Go SDK](/phala-cloud/references/cloud-go-sdk/overview) (`github.com/Phala-Network/phala-cloud/go`)
+- [Terraform provider](/phala-cloud/references/terraform-provider/overview) (`phala-network/phala`)
+- [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) (`phala`)
 
-### 🛠️ Cloud JS SDK
+## API
 
-The [`@phala/cloud`](/phala-cloud/references/cloud-js-sdk/overview) package is a type-safe JavaScript/TypeScript SDK for the Phala Cloud API. It features built-in [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning), [Zod schema validation](/phala-cloud/references/cloud-js-sdk/schema-reference), and a structured [error handling](/phala-cloud/references/cloud-js-sdk/error-handling) system.
+- [API reference](/phala-cloud/phala-cloud-api/overview)
+- [Deploy a CVM via the API](/phala-cloud/references/api-deployment-guide)
+- [Attestation API](/phala-cloud/phala-cloud-api/attestations)
+- [Webhooks](/phala-cloud/references/webhooks)
+- [Error codes](/phala-cloud/references/error-codes)
+- [Log API](/phala-cloud/monitoring/log-api)
 
-### ⌨️ Command Line Interface (CLI)
+## Performance
 
-The [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) (`phala`) is your primary tool for managing deployments and interacting with the platform from the command line.
-
-### 🚨 Error Codes
-
-The [Error Codes Reference](/phala-cloud/references/error-codes) documents all API error codes with their meanings. Useful for debugging deployment failures and API integration issues.
-
-### 📊 Performance Reports
-
-Comprehensive performance analysis of Phala Cloud's TEE infrastructure, including:
-
-#### Key Performance Metrics
-
-- **Compute Performance**: CPU efficiency, GPU acceleration, and scaling characteristics
-- **Storage I/O**: Random and sequential read/write performance in TEE environments
-- **Network Gateway**: Throughput and latency under various load conditions
-- **Security Overhead**: Impact of zero-knowledge proofs and cryptographic operations
+- [Performance report](/phala-cloud/references/performance-report)
