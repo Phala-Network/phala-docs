@@ -20,13 +20,13 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 | `region` | `string` | No | Region filter |
 | `image` | `string` | No | OS image name |
 | `disk_size` | `number` | No | Disk size in GB |
-| `kms` | `string` | No | KMS type: `"PHALA"` (default), `"ETHEREUM"`, or `"BASE"` |
+| `kms` | `string` | No | KMS contract slug: `"phala"` (default), `"eth"`, `"fast-eth"`, or `"base"` |
 | `kms_contract` | `string` | No | KMS contract address (on-chain KMS only) |
 | `env_keys` | `string[]` | No | Allowed environment variable keys |
-| `nonce` | `number` | No | Nonce for deterministic `app_id` (PHALA KMS only) |
+| `nonce` | `number` | No | Nonce for deterministic `app_id` (Phala KMS only) |
 | `app_id` | `string` | No | Expected `app_id` (must match nonce) |
 | `listed` | `boolean` | No | List CVM in public directory |
-| `init_scripts` | `"docker_cleanup"[]` | No | Platform init scripts the CVM runs on every boot: `docker_cleanup` (needs dstack OS 0.6.x, `ext4` storage and the `docker-compose` runner). The list is the whole set. See [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts). |
+| `init_scripts` | `string[]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot. The list is the whole set. |
 | `launch_token` | `string` | No | Launch token, at least 32 bytes, that the CVM must have on every boot. See [Launch Token](/phala-cloud/cvm/launch-token). |
 | `generate_launch_token` | `boolean` | No | Have Phala Cloud generate the launch token for a new app, or use the app's existing token. A new token is returned once, as `launch_token` in the commit response. |
 | `annotations` | `Record<string, string>` | No | Host-side settings for tools on the node, not measured. Needs a feature flag (`ERR-03-049` without it) and dstack VMM 0.6.1 or newer on the node (`ERR-03-050`). See [Annotations](/phala-cloud/cvm/advanced-settings#annotations). |
@@ -48,10 +48,12 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `compose_hash` | `string` | Hash of the compose configuration — pass to `commitCvmProvision` |
-| `app_id` | `string?` | App ID (only for PHALA KMS) |
-| `app_env_encrypt_pubkey` | `string?` | Encryption public key (only for PHALA KMS) |
-| `kms_id` | `string?` | KMS instance ID |
+| `token` | `string?` | One-time commit token. Pass it to `commitCvmProvision`. |
+| `compose_hash` | `string` | Hash of the compose configuration |
+| `app_id` | `string?` | App ID (only for Phala KMS) |
+| `app_env_encrypt_pubkey` | `string?` | Encryption public key (only for Phala KMS) |
+| `kms_contract_id` | `string?` | KMS contract ID |
+| `kms_id` | `string?` | Deprecated. Use `kms_contract_id`. |
 | `kms_info` | `KmsInfo?` | KMS details |
 | `device_id` | `string?` | Device ID for on-chain KMS |
 | `fmspc` | `string?` | FMSPC of the selected node |
@@ -59,7 +61,7 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 | `instance_type` | `string?` | Selected instance type |
 | `node_id` | `number?` | Selected node ID |
 
-**Example — PHALA KMS (default):**
+**Example — Phala KMS (default):**
 
 ```typescript
 import { createClient, encryptEnvVars, parseEnvVars } from "@phala/cloud";
@@ -75,18 +77,18 @@ const provision = await client.provisionCvm({
   },
 });
 
-// PHALA KMS returns app_id and pubkey directly
+// Phala KMS returns app_id and pubkey directly
+const envVars = parseEnvVars("API_KEY=secret\nSECRET=value");
 const encrypted = await encryptEnvVars(envVars, provision.app_env_encrypt_pubkey!);
 
 await client.commitCvmProvision({
-  app_id: provision.app_id!,
-  compose_hash: provision.compose_hash,
+  token: provision.token!,
   encrypted_env: encrypted,
   env_keys: ["API_KEY", "SECRET"],
 });
 ```
 
-**Example — On-chain KMS (ETHEREUM/BASE):**
+**Example — On-chain KMS (Ethereum or Base):**
 
 ```typescript
 import { deployAppAuth } from "@phala/cloud";
@@ -95,7 +97,7 @@ import { deployAppAuth } from "@phala/cloud";
 const provision = await client.provisionCvm({
   name: "my-app",
   compose_file: { docker_compose_file: composeYaml },
-  kms: "ETHEREUM",
+  kms: "eth",
 });
 
 // Step 2: Deploy an AppAuth contract to obtain an app_id
@@ -110,11 +112,12 @@ const deployed = await deployAppAuth({
 
 // Step 3: Commit — finalizes the deployment and starts the CVM
 await client.commitCvmProvision({
+  token: provision.token!,
   app_id: deployed.appId,
   compose_hash: provision.compose_hash,
-  kms_id: provision.kms_id!,
   contract_address: deployed.appAuthAddress,
   deployer_address: deployed.deployer,
+  transaction_hash: deployed.transactionHash,
 });
 ```
 

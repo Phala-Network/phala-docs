@@ -38,13 +38,15 @@ workspaces.data.forEach(ws => console.log(ws.name, ws.slug));
 
 Returns details about a specific workspace.
 
-**Parameters:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `teamSlug` | `string` | Yes | Workspace slug |
+**Parameters:** The workspace slug, as a plain string.
 
 **Returns:** `WorkspaceResponse` — workspace details.
+
+**Example:**
+
+```typescript
+const workspace = await client.getWorkspace("my-team");
+```
 
 ---
 
@@ -59,8 +61,10 @@ Returns the list of nodes available to a workspace.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `teamSlug` | `string` | Yes | Workspace slug |
+| `page` | `number` | No | Page number |
+| `pageSize` | `number` | No | Items per page |
 
-**Returns:** Array of node information.
+**Returns:** `{ items, total, page, page_size, pages }`.
 
 ---
 

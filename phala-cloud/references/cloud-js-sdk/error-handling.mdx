@@ -161,7 +161,7 @@ Thrown for network issues or unexpected errors.
 
 ## Safe Methods
 
-Every action has a `safe` variant that returns `SafeResult` instead of throwing:
+Every action except [`watchCvmState`](/phala-cloud/references/cloud-js-sdk/watch-cvm-state) has a `safe` variant that returns `SafeResult` instead of throwing:
 
 ```typescript
 const result = await client.safeProvisionCvm(payload);

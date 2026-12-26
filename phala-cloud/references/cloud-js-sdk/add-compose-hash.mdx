@@ -23,7 +23,6 @@ This function interacts directly with the blockchain (not the Phala Cloud API).
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `chain` | `Chain` | Conditional | Viem chain config (required if no `walletClient`) |
-| `kmsContractAddress` | `Address` | Yes | KMS contract address (for lookup) |
 | `appId` | `Address` | Yes | App identifier (AppAuth contract address) |
 | `composeHash` | `string` | Yes | Compose hash to register |
 | `privateKey` | `Hex` | Conditional | Caller private key (provide this or `walletClient`) |
@@ -62,7 +61,6 @@ import { addComposeHash } from "@phala/cloud";
 // After updateDockerCompose returns precondition_required:
 const receipt = await addComposeHash({
   chain: cvmInfo.kms_info.chain,
-  kmsContractAddress: cvmInfo.kms_info.kms_contract_address,
   appId: cvmInfo.app_id as `0x${string}`,
   composeHash: preconditionResult.compose_hash,
   privateKey: "0xabc123...",

@@ -67,7 +67,7 @@ Removes an SSH key from the user's account.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | `string` | Yes | Key identifier |
+| `keyId` | `string` | Yes | Key identifier |
 
 **Returns:** `void`
 
@@ -75,7 +75,7 @@ Removes an SSH key from the user's account.
 
 ## importGithubProfileSshKeys
 
-`POST /user/ssh-keys/import/github-profile`
+`POST /user/ssh-keys/github-profile`
 
 Imports SSH public keys from a GitHub user's profile.
 
@@ -85,7 +85,7 @@ Imports SSH public keys from a GitHub user's profile.
 |-------|------|----------|-------------|
 | `github_username` | `string` | Yes | GitHub username |
 
-**Returns:** `ImportGithubProfileResponse` — import results with count of keys added.
+**Returns:** `{ github_username, keys_added, keys_skipped, errors }`.
 
 **Example:**
 
@@ -93,20 +93,20 @@ Imports SSH public keys from a GitHub user's profile.
 const result = await client.importGithubProfileSshKeys({
   github_username: "octocat",
 });
-console.log(`Imported ${result.imported} keys`);
+console.log(`Imported ${result.keys_added} keys`);
 ```
 
 ---
 
 ## syncGithubSshKeys
 
-`POST /user/ssh-keys/sync/github`
+`POST /user/ssh-keys/github-sync`
 
 Syncs SSH keys with the authenticated user's linked GitHub account.
 
 **Parameters:** None
 
-**Returns:** `SyncGithubSshKeysResponse` — sync results.
+**Returns:** `{ synced_count, keys_added, keys_updated, keys_removed, errors }`.
 
 ---
 
