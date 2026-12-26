@@ -26,7 +26,7 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 | `nonce` | `number` | No | Nonce for deterministic `app_id` (Phala KMS only) |
 | `app_id` | `string` | No | Expected `app_id` (must match nonce) |
 | `listed` | `boolean` | No | List CVM in public directory |
-| `init_scripts` | `string[]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot. The list is the whole set. |
+| `init_scripts` | `string[]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot. The list is the whole set. `env_merge` has [requirements](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#env-merge-requirements). |
 | `launch_token` | `string` | No | Launch token, at least 32 bytes, that the CVM must have on every boot. See [Launch Token](/phala-cloud/cvm/launch-token). |
 | `generate_launch_token` | `boolean` | No | Have Phala Cloud generate the launch token for a new app, or use the app's existing token. A new token is returned once, as `launch_token` in the commit response. |
 | `annotations` | `Record<string, string>` | No | Host-side settings for tools on the node, not measured. Needs a feature flag (`ERR-03-049` without it) and dstack VMM 0.6.1 or newer on the node (`ERR-03-050`). See [Annotations](/phala-cloud/cvm/advanced-settings#annotations). |
@@ -92,6 +92,7 @@ await client.commitCvmProvision({
 
 ```typescript
 import { deployAppAuth } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
 
 // Step 1: Provision — reserves the CVM but does not start it
 const provision = await client.provisionCvm({
@@ -100,13 +101,18 @@ const provision = await client.provisionCvm({
   kms: "eth",
 });
 
+const { kms_info, device_id } = provision;
+if (!kms_info || !device_id) throw new Error("Missing KMS info or device ID");
+const chain = [mainnet, base].find((c) => c.id === kms_info.chain_id);
+if (!chain) throw new Error("Unsupported KMS chain");
+
 // Step 2: Deploy an AppAuth contract to obtain an app_id
 const deployed = await deployAppAuth({
-  chain: provision.kms_info!.chain,
+  chain,
   rpcUrl: "https://...",
-  kmsContractAddress: provision.kms_info!.kms_contract_address,
+  kmsContractAddress: kms_info.kms_contract_address,
   privateKey: "0x...",
-  deviceId: provision.device_id,
+  deviceId: device_id,
   composeHash: provision.compose_hash,
 });
 

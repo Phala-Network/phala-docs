@@ -6,7 +6,7 @@ description: Move an app from the dstack OS v0.3 guest API to the current one
 An app written for dstack OS v0.3 needs three changes: the socket path, the method names, and a plan for its wallets.
 
 <Warning>
-**Your wallet addresses will change.** `getKey()` returns raw key bytes, while the old `deriveKey()` returned a PEM key, so the wallet helpers compute a different private key. Read [Move your wallets](#move-your-wallets) before you switch. Data encrypted with a `deriveKey()` key needs the same care.
+**Your keys and wallet addresses will change.** Older wallets made with `deriveKey()` are not safe. Read [Move your wallets](#move-your-wallets) before you switch. If you encrypted data with a `deriveKey()` key, decrypt it with your old code before you remove that code.
 </Warning>
 
 ## Update the socket path
@@ -26,8 +26,8 @@ services:
 | Your app | Client |
 |----------|--------|
 | New keys, on dstack OS 0.6.0 or newer | `DstackClient`, with an explicit algorithm |
-| Already has keys or wallets from `getKey()` | `DstackClientV0` |
-| Runs on dstack OS 0.5.x | `DstackClientV0` |
+| Already has keys or wallets from `getKey()` | The client that created them: `DstackClient` or `DstackClientV0`. SDK 0.5.x keys match `DstackClientV0`. |
+| New keys, on dstack OS 0.5.x | `DstackClientV0` |
 
 The two clients derive different keys from the same name. Once a wallet or data depends on a key, keep the client that derived it.
 
@@ -64,14 +64,11 @@ result = client.get_key('wallet/ethereum/v1', 'secp256k1')
 ## Move your wallets
 
 <Warning>
-Wallets made from `deriveKey()` with the unhashed helpers (`toViemAccount`, `toKeypair`, `to_account`, `to_keypair`) are not safe. Move their funds first, and do not send anything more to them.
+Older wallets made with `deriveKey()` are not safe. Move their funds first, and do not send anything more to them.
 </Warning>
 
-Switching helpers does not bring the old address back. `toViemAccount` and `toViemAccountSecure` give the same address for a `getKey()` result, and neither matches a `deriveKey()` wallet.
-
-1. Create the new wallet from `getKey()`.
-2. Transfer the funds, signed by your old code: `TappdClient`, `deriveKey()`, the `tappd.sock` mount, the same wallet helper, and the SDK version you use today. SDK 0.6 wallet helpers reject `deriveKey()` results.
-3. Update every reference to the old address.
-4. Remove the old code after you confirm that the old wallets are empty.
-
-For the new wallet code, see [Create Crypto Wallets](/phala-cloud/key-management/create-crypto-wallet).
+1. Create the new wallet from `getKey()`. See [Create Crypto Wallets](/phala-cloud/key-management/create-crypto-wallet).
+2. Send a small test transfer to the new wallet, then send it on from there. This confirms that you control the new wallet.
+3. Transfer the rest of the funds with your old code. Keep its SDK version and the `tappd.sock` mount until you finish.
+4. Update every reference to the old address.
+5. Remove the old code after you confirm that the old wallets are empty.

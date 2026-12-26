@@ -61,6 +61,7 @@ const result = await client.updateDockerCompose({
 
 ```typescript
 import { addComposeHash } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
 
 // Phase 1
 const result = await client.updateDockerCompose({
@@ -68,10 +69,12 @@ const result = await client.updateDockerCompose({
   docker_compose_file: newComposeYaml,
 });
 
-if (result.status === "precondition_required") {
+if (result.status === "precondition_required" && "kms_info" in result) {
   // Register on-chain
+  const chain = [mainnet, base].find((c) => c.id === result.kms_info.chain_id);
+  if (!chain) throw new Error("Unsupported KMS chain");
   const receipt = await addComposeHash({
-    chain: result.kms_info.chain,
+    chain,
     appId: result.app_id as `0x${string}`,
     composeHash: result.compose_hash,
     privateKey: privateKey,

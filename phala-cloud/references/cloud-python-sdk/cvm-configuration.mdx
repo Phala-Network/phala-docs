@@ -317,7 +317,7 @@ A batch update method that can modify multiple CVM fields in a single request. T
 | `public_sysinfo` | `bool` | No | Whether system info is public |
 | `public_tcbinfo` | `bool` | No | Whether TCB info is public |
 | `compose` | `ComposePatch` | No | Other compose settings as a merge patch, for example `{"swap_size": "2G", "requirements": {"health_check": True}}` |
-| `init_scripts` | `list[str]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs, replacing the current set. `[]` removes them all. |
+| `init_scripts` | `list[str]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs, replacing the current set. `[]` removes them all. `env_merge` has [requirements](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#env-merge-requirements). |
 | `confirm_data_wipe` | `bool` | No | Confirms turning on the `docker_cleanup` or `runtime_tmpfs` init script or `requirements.ephemeral_data_disk`, which erase data on every boot |
 | `encrypted_env` | `str` | No | Encrypted environment variables |
 | `user_config` | `str` | No | User configuration string |

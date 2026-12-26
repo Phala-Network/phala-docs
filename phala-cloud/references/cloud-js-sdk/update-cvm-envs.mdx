@@ -56,7 +56,8 @@ import { encryptEnvVars, parseEnvVars } from "@phala/cloud";
 
 const envVars = parseEnvVars("API_KEY=secret\nDB_URL=postgres://...");
 const cvm = await client.getCvmInfo({ id: "my-app" });
-const pubkey = cvm.kms_info.encrypted_env_pubkey;
+const pubkey = cvm.kms_info?.encrypted_env_pubkey;
+if (!pubkey) throw new Error("No encryption public key for this CVM");
 const encrypted = await encryptEnvVars(envVars, pubkey);
 
 const result = await client.updateCvmEnvs({
@@ -70,6 +71,9 @@ const result = await client.updateCvmEnvs({
 **Example — On-chain KMS (two phases):**
 
 ```typescript
+import { addComposeHash } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
+
 // Phase 1: attempt update
 const result = await client.updateCvmEnvs({
   id: "my-app",
@@ -79,8 +83,10 @@ const result = await client.updateCvmEnvs({
 
 if (result.status === "precondition_required") {
   // Register compose hash on-chain
+  const chain = [mainnet, base].find((c) => c.id === result.kms_info.chain_id);
+  if (!chain) throw new Error("Unsupported KMS chain");
   const receipt = await addComposeHash({
-    chain: result.kms_info.chain,
+    chain,
     appId: result.app_id as `0x${string}`,
     composeHash: result.compose_hash,
     privateKey: privateKey,

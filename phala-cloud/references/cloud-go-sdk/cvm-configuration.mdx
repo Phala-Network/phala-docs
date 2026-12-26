@@ -264,7 +264,7 @@ func (c *Client) PatchCVM(ctx context.Context, cvmID string, req *PatchCVMReques
 | `PublicLogs` | `*bool` | Make logs public |
 | `PublicTcbinfo` | `*bool` | Make TCB info public |
 | `Compose` | `*ComposePatch` | Other compose settings as a merge patch |
-| `InitScripts` | `[]InitScriptSlug` | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs (`InitScriptDockerCleanup`, `InitScriptRuntimeTmpfs`, `InitScriptEnvMerge`), replacing the current set. `nil` keeps them; an empty non-nil slice removes them all. |
+| `InitScripts` | `[]InitScriptSlug` | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs (`InitScriptDockerCleanup`, `InitScriptRuntimeTmpfs`, `InitScriptEnvMerge`, which has [requirements](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#env-merge-requirements)), replacing the current set. `nil` keeps them; an empty non-nil slice removes them all. |
 | `ConfirmDataWipe` | `bool` | Confirms turning on the `docker_cleanup` or `runtime_tmpfs` init script or `requirements.ephemeral_data_disk`, which erase data on every boot |
 | `UserConfig` | `*string` | User configuration string |
 | `GPUs` | `*GPUConfig` | GPU assignment: `GPUs []GPUSpec{Slot, ProductID}` and `AttachMode`. `AttachMode` `"all"` attaches every GPU on the node. |

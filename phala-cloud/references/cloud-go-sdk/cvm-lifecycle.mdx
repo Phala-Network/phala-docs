@@ -31,7 +31,7 @@ func (c *Client) ProvisionCVM(ctx context.Context, req *ProvisionCVMRequest) (*P
 | `KMS` | `*string` | No | KMS contract slug: `phala` (default), `eth`, `fast-eth`, or `base` |
 | `Listed` | `*bool` | No | Whether the CVM is publicly listed |
 | `SSHKeyIDs` | `[]string` | No | SSH key IDs to authorize |
-| `InitScripts` | `[]InitScriptSlug` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot: `InitScriptDockerCleanup`, `InitScriptRuntimeTmpfs`, `InitScriptEnvMerge`. The list is the whole set. `EnabledInitScriptsDockerCleanup` is deprecated. |
+| `InitScripts` | `[]InitScriptSlug` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot: `InitScriptDockerCleanup`, `InitScriptRuntimeTmpfs`, `InitScriptEnvMerge` (see [requirements](#env-merge-requirements)). The list is the whole set. `EnabledInitScriptsDockerCleanup` is deprecated. |
 | `LaunchToken` | `*string` | No | Launch token, at least 32 bytes, that the CVM must have on every boot. See [Launch Token](/phala-cloud/cvm/launch-token). |
 | `GenerateLaunchToken` | `*bool` | No | Have Phala Cloud generate the launch token for a new app, or use the app's existing token. A new token is returned once, in `CommitCVMProvisionResponse.LaunchToken`. |
 | `Annotations` | `map[string]string` | No | Host-side settings for tools on the node, not measured. Needs a feature flag (`ERR-03-049` without it) and dstack VMM 0.6.1 or newer on the node (`ERR-03-050`). See [Annotations](/phala-cloud/cvm/advanced-settings#annotations). |
@@ -46,6 +46,10 @@ For slice fields with `omitzero`, a nil slice is omitted and an explicitly empty
 For creation, set the encrypted environment in `ProvisionCVMRequest.EncryptedEnv`. For changes to a CVM's encrypted environment, use `UpdateCVMEnvs`.
 
 `ComposeFile.InitScript` uses `ComposeInitScripts`, a string slice. It decodes historical single-string and array responses and encodes as an array. The server ignores `compose_file.init_script` during creation; use `ProvisionCVMRequest.InitScripts` to select platform-owned scripts.
+
+### Env merge requirements
+
+The `env_merge` init script merges the encrypted environment on every boot. It needs dstack OS 0.6.0 or newer, and Phala Cloud must enable the feature for you first. Phala Cloud fixes the order in which init scripts run, whatever order you send: `docker_cleanup` runs before `env_merge`.
 
 **Returns:** `*ProvisionCVMResponse` with `Token`, `AppID`, `ComposeHash`, `AppEnvEncryptPubkey`, and other provisioning details.
 
