@@ -4,7 +4,7 @@ description: Reference for Phala Cloud API error codes
 ---
 # Error Code Catalog
 
-This document lists all error codes used by Phala Cloud API.
+This page lists the error codes the Phala Cloud API returns. Words in `<angle brackets>` are filled in by the API. Match on the code, not on the message, which can change.
 
 Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 - **MODULE**: Two-digit module identifier (01, 02, 03, ...)
@@ -22,7 +22,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 - **Module 10** - GPU Rental
 - **Module 11** - Centralized KMS
 - **Module 12** - KMS
-- **Module 14** - Confidential AI
+- **Module 14** - Confidential Inference
 - **Module 16** - Trust Center
 - **Module 17** - Log Access
 
@@ -36,14 +36,14 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-01-001` | The requested node is not available |
 | `ERR-01-002` | The request contains invalid parameters |
 | `ERR-01-003` | The Docker Compose file contains errors |
-| `ERR-01-004` | (dynamic: A CVM with name '...) |
+| `ERR-01-004` | A CVM with name `<name>` already exists in this workspace |
 | `ERR-01-005` | Compose hash registration required on-chain |
 | `ERR-01-006` | The provided compose hash is invalid or has expired |
 | `ERR-01-007` | Transaction verification failed |
 | `ERR-01-008` | The compose hash is not allowed by the on-chain contract |
 | `ERR-01-009` | VM creation failed on the target node |
 | `ERR-01-010` | The deployment violates the terms of use |
-| `ERR-01-011` | node_id and teepod_id are not supported for node selection |
+| `ERR-01-011` | `node_id` and `teepod_id` are not supported for node selection. Select a node by name with `node`, or upgrade the Phala CLI to 1.2.0 or later and use `--node`. |
 
 
 ## Module 02: Inventory
@@ -76,13 +76,13 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-02-023` | The KMS node did not respond |
 | `ERR-02-024` | Invalid GPU product requirement |
 | `ERR-02-025` | GPU instance type has no configured GPU product requirement |
-| `ERR-02-026` | (dynamic: This CVM's active GPU allocation does not match th...) |
-| `ERR-02-027` | (dynamic: A GPU CVM cannot be resized into an instance type ...) |
-| `ERR-02-028` | (dynamic: Instance type '...) |
-| `ERR-02-029` | (dynamic: This instance type requires ...) |
+| `ERR-02-026` | This CVM's active GPU allocation does not match the GPU product required by its instance type (`<product>`). The allocation was left unchanged; contact support to resolve the hardware mismatch. |
+| `ERR-02-027` | A GPU CVM cannot be resized into an instance type with a different GPU product or count (current: `<current>`; target: `<target>`). |
+| `ERR-02-028` | Instance type `<type>` is in use by CVMs with active GPU allocations; changing its GPU product or count requirement would invalidate running CVMs |
+| `ERR-02-029` | This instance type requires `<count>` GPUs of product `<product>`, and the selected node does not expose GPU-layout support. Choose a node with GPU-layout support or use a single-GPU instance type. |
 | `ERR-02-030` | The requested KMS is disabled |
 | `ERR-02-031` | The requested KMS contract is disabled |
-| `ERR-02-032` | (dynamic message) |
+| `ERR-02-032` | The network configuration of the instance type is not valid. `details` names the field. |
 | `ERR-02-033` | Port mappings cannot be set at creation for an instance type that uses bridge networking. |
 
 
@@ -115,7 +115,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-03-026` | The container registry rejected the login when this CVM tried to pull an image from your compose file. |
 | `ERR-03-027` | KMS did not let this CVM boot. Its compose hash is not on your app's allow list. |
 | `ERR-03-028` | This CVM did not boot because one of its environment variables was rejected. A name or a value is empty, too long, or not valid. |
-| `ERR-03-029` | (dynamic: The ...) |
+| `ERR-03-029` | The `<name>` init script is not enabled for this account or workspace. |
 | `ERR-03-030` | Guest agent access for this app is restricted to Phala Cloud. Relaxing the restriction requires Phala Cloud support. |
 | `ERR-03-031` | Manifest version 3 is not supported by this legacy endpoint. Use app-compose.json instead. |
 | `ERR-03-032` | This CVM's configuration on our side is incomplete, so we cannot reach it right now. Please contact support. |
@@ -126,23 +126,24 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-03-037` | This CVM is protected from shutdown |
 | `ERR-03-038` | This CVM cannot start while its host is being decommissioned. |
 | `ERR-03-039` | This CVM is being deleted. |
-| `ERR-03-040` | (dynamic:  cannot be changed on an existing CVM....) |
+| `ERR-03-040` | `<field>` cannot be changed on an existing CVM. Send the current value or omit the field. |
 | `ERR-03-041` | tproxy_enabled cannot be set when creating a CVM. Use gateway_enabled instead. |
 | `ERR-03-043` | requirements.launch_token_hash does not match this app's launch token. |
 | `ERR-03-044` | This app already has a different launch token. |
-| `ERR-03-045` | (dynamic:  is not enabled for this account or workspace....) |
-| `ERR-03-046` | (dynamic: Runner ...) |
-| `ERR-03-047` | (dynamic: The ...) |
-| `ERR-03-048` | (dynamic: Turning on ...) |
+| `ERR-03-045` | `<field>` is not enabled for this account or workspace. Use the `docker-compose` runner and `compose_file`. |
+| `ERR-03-046` | Runner `<runner>` is not supported. Use `docker-compose`, `nerdctl-compose` or `bash`. |
+| `ERR-03-047` | The `<runner>` runner requires `<field>`. |
+| `ERR-03-048` | Turning on `<field>` erases data on every boot. Set `confirm_data_wipe` to `true` to apply it. |
 | `ERR-03-049` | CVM annotations are not enabled for this account or workspace. |
-| `ERR-03-050` | (dynamic: The node runs dstack VMM ...) |
-| `ERR-03-051` | (dynamic: The node could not read or update the CVM annotati...) |
+| `ERR-03-050` | The node runs dstack VMM `<version>`; CVM annotations require dstack VMM 0.6.1 or newer. |
+| `ERR-03-051` | The node could not read or update the CVM annotations: `<reason>` |
 | `ERR-03-052` | This CVM has no staged changes. |
 | `ERR-03-053` | The CVM changed after these changes were staged. |
 | `ERR-03-054` | The staged changes were changed by another request. Load them and try again. |
 | `ERR-03-056` | This app_id is reserved and cannot be deployed |
 | `ERR-03-057` | This CVM is not reachable via its node right now. Retry in a moment, or contact support if it persists. |
 | `ERR-03-058` | Send either init_script or init_scripts, not both. |
+| `ERR-03-067` | Confirm that you want to replace the pending CVM update. Another update still waits for on-chain finality; `details` has its `correlation_id` and `stage`. |
 | `ERR-03-075` | requirements.gpu_policy needs a GPU instance type. |
 | `ERR-03-079` | This app has no launch token. |
 
@@ -169,8 +170,8 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 
 | Error Code | Message |
 |------------|---------|
-| `ERR-05-001` | (dynamic: You have reached the maximum of ...) |
-| `ERR-05-002` | (dynamic: Rate limit exceeded: maximum ...) |
+| `ERR-05-001` | You have reached the maximum of `<limit>` active API tokens for this workspace |
+| `ERR-05-002` | Rate limit exceeded: maximum `<limit>` tokens can be created per `<period>` |
 
 
 ## Module 06: Auth
@@ -189,6 +190,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-06-009` | This API key is not allowed to use this permission |
 | `ERR-06-010` | API keys cannot access this user route |
 | `ERR-06-012` | API keys cannot access slug-resolved workspace routes |
+| `ERR-06-014` | This operation can only be done from the Phala Cloud web console while signed in. |
 
 
 ## Module 09: Billing
@@ -234,9 +236,11 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-12-001` | The app ID is not a valid KMS app identifier |
 | `ERR-12-002` | The KMS did not return the environment encryption public key |
 | `ERR-12-003` | The KMS replica did not pass its health check |
+| `ERR-12-008` | The app is registered, but its registration has not reached the KMS policy block yet. Wait and retry. |
+| `ERR-12-009` | The app is not registered with KMS `<kms>` on `<chain>` |
 
 
-## Module 14: Confidential AI
+## Module 14: Confidential Inference
 
 
 | Error Code | Message |
@@ -290,4 +294,3 @@ Retired codes are never reused.
 | `ERR-03-021` | 2026-10-22 |
 
 ---
-

@@ -82,6 +82,7 @@ Updates the pre-launch script for a CVM.
 **Returns:** Union type:
 
 - `{ status: "in_progress", message, correlation_id }` — update accepted
+- `{ status: "no_change", message }` — the CVM already runs this script
 - `{ status: "precondition_required", message, compose_hash, app_id, device_id, kms_info }` — on-chain KMS requires compose hash registration first
 
 <Note>
@@ -103,58 +104,73 @@ Updates the OS image for a CVM. The CVM will restart with the new image.
 | `id` | `string` | Yes | CVM identifier |
 | `os_image_name` | `string` | Yes | OS image name |
 
-**Returns:** `undefined`. The API answers `202` with `{ message, correlation_id, status }`, but `updateOsImage` discards it.
+**Returns:** `{ status, message, correlation_id, finality_wait? }`.
+
+**Example:**
+
+```typescript
+await client.updateOsImage({ id: "my-app", os_image_name: "dstack-0.6.7" });
+```
+
+List the images this CVM can move to with [`getAvailableOsImages`](#getavailableosimages).
 
 ---
 
 ## getAvailableOsImages
 
-`GET /os-images`
+`GET /cvms/{cvmId}/available-os-images`
 
-Returns the list of available OS images.
+Returns the OS images this CVM can move to. For the full catalog, use [`getOsImages`](/phala-cloud/references/cloud-js-sdk/nodes-and-instance-types#getosimages).
 
-**Parameters:** None (optional filters).
+**Parameters:** `id` (CVM identifier).
 
-**Returns:** `GetAvailableOSImagesResponse` — array of OS image variants with version info.
+**Returns:** Array of `{ version, release, published_at, prod, dev }`. `prod` and `dev` are the image variants of that version.
 
 **Example:**
 
 ```typescript
-const images = await client.getAvailableOsImages();
-images.forEach(img => console.log(img.name, img.version));
+const images = await client.getAvailableOsImages({ id: "my-app" });
+images.forEach(img => console.log(img.version, img.prod?.name));
 ```
 
 ---
 
 ## refreshCvmInstanceId
 
-`POST /cvms/{cvmId}/refresh-instance-id`
+`PATCH /cvms/{cvmId}/instance-id`
 
-Generates a new instance ID for a CVM. This invalidates the old instance ID.
+Reads the CVM's instance ID from its node and stores it. By default it only fills in a missing value.
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `id` | `string` | Yes | CVM identifier |
+| `overwrite` | `boolean` | No | Replace a stored value that differs |
+| `dry_run` | `boolean` | No | Report the result without storing it |
 
-**Returns:** `InstanceIdRefreshResult` with the new `instance_id`.
+**Returns:** `{ cvm_id, identifier, status, old_instance_id, new_instance_id, source, verified_with_gateway, reason }`. `status` is `updated`, `unchanged`, `skipped`, `conflict`, or `error`.
 
 ---
 
 ## refreshCvmInstanceIds
 
-`POST /cvms/refresh-instance-ids`
+`PATCH /cvms/instance-ids`
 
-Generates new instance IDs for multiple CVMs in a single request.
+Does the same for several CVMs in one request.
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `ids` | `string[]` | Yes | Array of CVM identifiers |
+| `cvm_ids` | `string[]` | No | CVM identifiers |
+| `running_only` | `boolean` | No | Only running CVMs |
+| `missing_only` | `boolean` | No | Only CVMs without a stored instance ID |
+| `overwrite` | `boolean` | No | Replace stored values that differ |
+| `limit` | `number` | No | Maximum number of CVMs (1 to 500) |
+| `dry_run` | `boolean` | No | Report the results without storing them |
 
-**Returns:** `RefreshCvmInstanceIdsResponse` — batch results.
+**Returns:** `{ total, scanned, updated, unchanged, skipped, conflicts, errors, items }`.
 
 ---
 
@@ -168,7 +184,7 @@ Provisions a compose file update — the first phase of a two-phase compose file
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | `string` | Yes | CVM identifier (also accepts `uuid`) |
+| `id` | `string` | Yes | CVM identifier |
 | `app_compose` | `object` | Yes | Updated compose file object |
 
 **Returns:** `ProvisionCvmComposeFileUpdateResult`
@@ -185,21 +201,24 @@ Provisions a compose file update — the first phase of a two-phase compose file
 
 ```typescript
 import { addComposeHash } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
 
 const compose = await client.getCvmComposeFile({ id: "my-app" });
 compose.docker_compose_file = newYaml;
 
 const provision = await client.provisionCvmComposeFileUpdate({
-  uuid: "my-app",
+  id: "my-app",
   app_compose: compose,
 });
 
-if (provision.kms_info && !provision.compose_hash_registered) {
+const { kms_info } = provision;
+if (kms_info && !provision.compose_hash_registered) {
   // On-chain KMS: register the new hash before commit.
   // See addComposeHash docs for the full parameter set.
+  const chain = [mainnet, base].find((c) => c.id === kms_info.chain_id);
+  if (!chain) throw new Error("Unsupported KMS chain");
   await addComposeHash({
-    chain: provision.kms_info.chain,
-    kmsContractAddress: provision.kms_info.kms_contract_address,
+    chain,
     appId: provision.app_id as `0x${string}`,
     composeHash: provision.compose_hash,
     privateKey: process.env.ETH_PRIVATE_KEY as `0x${string}`,
@@ -216,7 +235,7 @@ await client.commitCvmComposeFileUpdate({
 
 ## commitCvmComposeFileUpdate
 
-`POST /cvms/{cvmId}/compose_file/commit`
+`PATCH /cvms/{cvmId}/compose_file`
 
 Commits a compose file update — the second phase. For on-chain KMS, the `compose_hash` must be registered on-chain before calling this.
 
@@ -228,6 +247,7 @@ Commits a compose file update — the second phase. For on-chain KMS, the `compo
 | `compose_hash` | `string` | Yes | From `provisionCvmComposeFileUpdate` |
 | `encrypted_env` | `string` | No | Hex-encoded encrypted env vars |
 | `env_keys` | `string[]` | No | Allowed env variable keys |
+| `update_env_vars` | `boolean` | No | Whether to update the encrypted env vars |
 | `transaction_hash` | `string` | No | On-chain transaction hash |
 
 **Returns:** `CommitCvmComposeFileUpdate` — update details.
@@ -256,8 +276,10 @@ For CVMs with on-chain KMS (ETHEREUM/BASE), a change to the compose needs a seco
 | `public_sysinfo` | `boolean` | No | Make system info public |
 | `public_tcbinfo` | `boolean` | No | Make TCB info public |
 | `compose` | `ComposePatch` | No | Other compose settings as a merge patch, for example `{ swap_size: "2G", requirements: { health_check: true } }` |
-| `init_scripts` | `"docker_cleanup"[]` | No | Platform init scripts the CVM runs, replacing the current set. `[]` removes them all. |
-| `confirm_data_wipe` | `boolean` | No | Confirms turning on `docker_cleanup` or `requirements.ephemeral_data_disk`, which erase data on every boot |
+| `init_scripts` | `string[]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs, replacing the current set. `[]` removes them all. `env_merge` has [requirements](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#env-merge-requirements). |
+| `confirm_data_wipe` | `boolean` | No | Confirms turning on the `docker_cleanup` or `runtime_tmpfs` init script or `requirements.ephemeral_data_disk`, which erase data on every boot |
+| `guest_agent_gateway_access` | `"closed"` | No | Blocks gateway access to port 8090 (the guest agent) |
+| `expected_compose_hash` | `string` | No | Reject the change if this is no longer the CVM's stored compose hash |
 | `encrypted_env` | `string` | No | Hex-encoded encrypted env vars |
 | `user_config` | `string` | No | User configuration string |
 | `gpus` | `object` | No | GPU assignment: `{ gpus: [{ slot, product_id? }], attach_mode? }`. `attach_mode: "all"` attaches every GPU on the node instead of the listed slots. |
@@ -266,9 +288,10 @@ For CVMs with on-chain KMS (ETHEREUM/BASE), a change to the compose needs a seco
 | `disk_size` | `number` | No | Disk size in GB |
 | `instance_type` | `string` | No | Instance type, for example `tdx.medium` |
 | `image` | `string` | No | OS image name |
-| `shutdown_timeout` | `number` | No | Seconds to wait for a clean shutdown (10 to 1200) |
+| `shutdown_timeout` | `number \| null` | No | Seconds to wait for a clean shutdown (10 to 1200) |
 | `allow_force_stop` | `boolean` | No | Skip the clean shutdown and stop the CVM at once |
 | `prepareOnly` | `boolean` | No | Sent as the `X-Prepare-Only: true` header. On Onchain KMS, the hash-required result then carries a commit token for multisig approval. |
+| `confirmFinalityReplacement` | `string` | No | What to do when another update still waits for on-chain finality. Omit it to replace that update, pass `"none"` to fail with `ERR-03-067`, or pass the waiting update's correlation ID to confirm the replacement. |
 
 **Returns:** Discriminated union on `requiresOnChainHash`:
 
@@ -301,13 +324,16 @@ const result = await client.patchCvm({
   vcpu: 4,
   memory: 8192,
 });
-console.log(result.correlationId);
+if (!result.requiresOnChainHash) {
+  console.log(result.correlationId);
+}
 ```
 
 **Example — on-chain KMS compose update (two-phase):**
 
 ```typescript
 import { addComposeHash } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
 
 const result = await client.patchCvm({
   id: "my-app",
@@ -315,9 +341,10 @@ const result = await client.patchCvm({
 });
 
 if (result.requiresOnChainHash) {
+  const chain = [mainnet, base].find((c) => c.id === result.kmsInfo.chain_id);
+  if (!chain) throw new Error("Unsupported KMS chain");
   const tx = await addComposeHash({
-    chain: result.kmsInfo.chain,
-    kmsContractAddress: result.kmsInfo.kms_contract_address,
+    chain,
     appId: result.appId as `0x${string}`,
     composeHash: result.composeHash,
     privateKey: privateKey,

@@ -40,16 +40,16 @@ Returns all instance type families and their configurations.
 
 **Parameters:** None
 
-**Returns:** `AllFamiliesResponse` — families with their instance types.
+**Returns:** `{ result }`, an array of families. Each has a `name` and its instance types in `items`.
 
 **Example:**
 
 ```typescript
-const families = await client.listAllInstanceTypeFamilies();
-families.forEach(family => {
+const { result } = await client.listAllInstanceTypeFamilies();
+result.forEach(family => {
   console.log(`${family.name}:`);
-  family.instance_types.forEach(t => {
-    console.log(`  ${t.slug}: ${t.vcpu} vCPU, ${t.memory_mb}MB`);
+  family.items.forEach(t => {
+    console.log(`  ${t.id}: ${t.vcpu} vCPU, ${t.memory_mb}MB`);
   });
 });
 ```

@@ -1,9 +1,9 @@
 ---
 title: Webhooks
-description: Receive real-time HTTP notifications for CVM lifecycle events
+description: Receive HTTP notifications for CVM, GPU rental, and balance events
 ---
 
-Phala Cloud sends HTTP POST requests to your endpoint when events occur in your workspace — CVM deployments, updates, stops, deletes, and multisig approval requests.
+Phala Cloud sends HTTP POST requests to your endpoint when something happens in your workspace: a CVM changes state, a change needs multisig approval, a GPU rental order changes, or your Balance runs low.
 
 Each request includes an HMAC-SHA256 signature for verification.
 
@@ -19,6 +19,12 @@ Each request includes an HMAC-SHA256 signature for verification.
 | `cvm.stopped` | CVM stopped or shut down |
 | `cvm.deleted` | CVM deleted |
 | `cvm.update.pending_approval` | On-chain KMS update requires multisig approval |
+| `cvm.replica.pending_approval` | New replica of an on-chain KMS app requires multisig approval |
+| `gpu_rental.order.activated` | GPU rental order became active |
+| `gpu_rental.order.completed` | GPU rental order completed |
+| `billing.balance.low` | Balance fell below your alert threshold |
+| `billing.balance.depleted` | Balance ran out |
+| `billing.balance.recovered` | Balance recovered |
 
 ## Payload Format
 
@@ -128,7 +134,7 @@ except ValueError:
 ```
 
 ```go Go
-import phala "github.com/Phala-Network/phala-cloud-sdk-go"
+import phala "github.com/Phala-Network/phala-cloud/go"
 
 // Option 1: Verify signature
 ok := phala.VerifyWebhookSignature(secret, timestamp, string(body), signature)
@@ -144,7 +150,7 @@ fmt.Println(event.Event, string(event.Data))
 
 </CodeGroup>
 
-All three SDKs automatically reject timestamps older than 5 minutes (configurable via `toleranceSeconds`) and use constant-time comparison to prevent timing attacks.
+All three SDKs automatically reject timestamps older than 5 minutes (change it with `toleranceSeconds` in JavaScript, `tolerance_seconds` in Python, or an optional last argument in Go) and use constant-time comparison to prevent timing attacks.
 
 <Accordion title="Manual Verification (Python / Node.js)">
 
@@ -194,30 +200,9 @@ function verifyWebhook(secret, timestamp, body, signature) {
 
 ## Secret Management
 
-Webhook signing secrets follow a strict security model:
-
-- **Shown once at creation** — the full secret is returned only in the `POST /workspace/webhooks` response
-- **Masked afterward** — subsequent `GET`/`LIST` responses return a masked value (e.g. `whsec_****...xxxx`)
-- **Reveal requires 2FA** — to view the full secret again, your account must have two-factor authentication enabled and recently verified
-- **Rotation requires 2FA** — generating a new secret also requires 2FA verification
-
-### Reveal Secret
-
-```
-POST /api/v1/workspace/webhooks/{id}/reveal-secret
-```
-
-Returns the full signing secret. Requires:
-- Account with 2FA enabled (returns `403` if not)
-- Recent 2FA step-up verification (returns `428` if not verified)
-
-### Rotate Secret
-
-```
-POST /api/v1/workspace/webhooks/{id}/rotate-secret
-```
-
-Generates a new signing secret and invalidates the previous one. Same 2FA requirements as reveal.
+- **Shown once at creation:** copy the full secret when you create the webhook.
+- **Masked afterward:** the console and API then show a masked value, such as `whsec_****...xxxx`.
+- **Reveal and rotate need 2FA:** your account must have two-factor authentication enabled and recently verified. Rotating generates a new secret and invalidates the old one.
 
 <Warning>
 After rotation, update your webhook consumer with the new secret immediately. Events signed with the old secret will fail verification.
@@ -238,9 +223,7 @@ These restrictions apply both at webhook creation and at delivery time to preven
 
 ## Managing Webhooks
 
-### Dashboard
-
-**Settings → Webhooks** in your workspace:
+Go to **Settings → Webhooks** in your workspace to:
 
 - Create, edit, enable/disable, delete webhooks
 - Select subscribed events
@@ -248,35 +231,9 @@ These restrictions apply both at webhook creation and at delivery time to preven
 - View delivery history with stats (success rate, response time)
 - Resend failed deliveries
 
-### API
+A workspace can have up to 10 webhooks. To add one, the workspace needs at least one CVM or a payment method on file.
 
-```bash
-# Create
-POST /api/v1/workspace/webhooks
-{"url": "https://example.com/webhook", "events": ["cvm.created", "cvm.stopped"], "name": "My Hook"}
-
-# List
-GET /api/v1/workspace/webhooks
-
-# Update
-PUT /api/v1/workspace/webhooks/{id}
-{"enabled": false}
-
-# Delete
-DELETE /api/v1/workspace/webhooks/{id}
-
-# Test
-POST /api/v1/workspace/webhooks/{id}/test
-
-# Deliveries
-GET /api/v1/workspace/webhooks/{id}/deliveries
-
-# Stats
-GET /api/v1/workspace/webhooks/{id}/stats
-
-# Resend
-POST /api/v1/workspace/webhooks/{id}/deliveries/{event_id}/resend
-```
+With an API key you can list and delete webhooks, send a test event, and read deliveries and stats. See the webhook endpoints in the [API reference](/phala-cloud/phala-cloud-api/overview). Creating, updating, and resending, and revealing or rotating a secret, work only in the console while you are signed in. With an API key they return `403` (`ERR-06-014`).
 
 ## Best Practices
 

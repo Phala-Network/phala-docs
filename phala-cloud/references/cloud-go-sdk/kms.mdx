@@ -3,7 +3,7 @@ title: KMS
 description: List KMS contracts, inspect their nodes and verification anchors, and retrieve app encryption keys.
 ---
 
-The Go SDK v0.2.0 models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
+The SDK models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
 
 ## ListKMSContracts
 
@@ -85,16 +85,7 @@ for _, node := range nodes.Items {
 
 ## Legacy node methods
 
-```go
-func (c *Client) GetKMSList(ctx context.Context) (*GetKMSListResponse, error)
-func (c *Client) GetKMSInfo(ctx context.Context, kmsID string) (*KMSInfo, error)
-```
-
-`GetKMSList` takes a request context. `GetKMSInfo` also requires a KMS node ID or slug. They return the earlier node-centric KMS shapes or an error.
-
-Both methods are deprecated and remain pinned to API version `2026-05-22`.
-
-Use `ListKMSContracts`, `GetKMSContract`, and `ListKMSContractNodes` for new code.
+`GetKMSList` and `GetKMSInfo` are deprecated. Use `ListKMSContracts`, `GetKMSContract`, and `ListKMSContractNodes`.
 
 ## GetAppEnvEncryptPubKey
 
@@ -108,7 +99,7 @@ func (c *Client) GetAppEnvEncryptPubKey(
 ) (*AppEnvPubKeyResponse, error)
 ```
 
-**Parameters:** `ctx` controls cancellation, `kmsType` is a KMS node ID or slug, and `appID` is the app ID.
+**Parameters:** `ctx` controls cancellation, `kmsType` is a KMS contract slug (`phala`, `eth`, `fast-eth`, or `base`) or a `kms_`-prefixed node ID, and `appID` is the app ID.
 
 **Returns:** `*AppEnvPubKeyResponse` containing the public key response, or an error.
 
@@ -136,16 +127,16 @@ func (c *Client) NextAppIDs(ctx context.Context) (*NextAppIDsResponse, error)
 
 **Parameters:** `ctx` controls cancellation and request lifetime.
 
-**Returns:** `*NextAppIDsResponse` with the reserved app IDs, or an error.
+**Returns:** `*NextAppIDsResponse` with the predicted app IDs, or an error.
 
-Reserves app IDs from the Phala KMS for deterministic provisioning.
+Predicts the next app ID of your workspace on the Phala KMS. Nothing is reserved: another deployment can take the ID first.
 
 ```go
-reserved, err := client.NextAppIDs(ctx)
+predicted, err := client.NextAppIDs(ctx)
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println(reserved)
+fmt.Println(predicted)
 ```
 
 ## GetKMSOnChainDetail
@@ -178,51 +169,36 @@ for _, contract := range detail.Contracts {
 
 ## Compute a compose hash
 
-`GetComposeHash` normalizes an `AppCompose` before hashing by default. Pass `false` as the second argument to hash the typed compose without normalization. This default differs from older SDK behavior.
+`GetComposeHash` normalizes an `AppCompose` before hashing by default. Pass `false` as the second argument to hash the typed compose without normalization.
 
 `AppCompose` models only a subset of fields. For a complete decoded document, use `GetComposeHashFromMap`; it normalizes a copy without changing the input. Decode JSON with `json.Decoder.UseNumber` to preserve numeric values. `DumpAppComposeFromMap` returns the normalized canonical JSON used for hashing. These two hash `manifest_version` and `init_script` as given. To get the hash Phala Cloud computes for a CVM, use `GetComposeHashFromMapForOSImage` (or `DumpAppComposeFromMapForOSImage`) with the CVM's OS image version, for example `"0.6.0"`: below 0.6.0 the compose carries `manifest_version` 2 and a single `init_script` string, from 0.6.0 `manifest_version` "3" and a list.
 
 ## Compute and verify mr_config_id
 
-Use `GetMrConfigIdHex` when your inputs are hex strings:
+New TDX VMs measure MrConfig V3. V1 and V2 exist only on VMs created by older VMMs.
 
 ```go
-func GetMrConfigId(input MrConfigIdInput) ([48]byte, error)
-func GetMrConfigIdHex(
-    composeHashHex string,
-    appIDHex string,
-    kp KeyProviderKind,
-    kpIDHex string,
-) (string, error)
-func GetMrConfigIdV1(composeHash [32]byte) [48]byte
-func VerifyMrConfigId(
-    mrConfigIDHex string,
-    composeHashHex string,
-    appIDHex string,
-    kp KeyProviderKind,
-    kpIDHex string,
-) (bool, error)
+func VerifyMrConfigIdAnyVersion(mrConfigIDHex string, input MrConfigV3Input) (bool, error)
+func VerifyMrConfigIdV3(mrConfigIDHex string, input MrConfigV3Input) (bool, error)
+
+func BuildMrConfigV3Document(input MrConfigV3Input) (MrConfigV3Document, error)
+func GetMrConfigIdV3(document MrConfigV3Document) [48]byte
+func GetMrConfigIdV3Hex(input MrConfigV3Input) (string, error)
+func GetSnpHostDataV3(document MrConfigV3Document) [32]byte
 ```
 
-For `KeyProviderKMS`, set `kpIDHex` to the contract's `K256Pubkey`, not its `CAPubkey`.
+`VerifyMrConfigIdAnyVersion` reads the version from the value and checks V1, V2, and V3. For `KeyProviderKMS`, set `KeyProviderID` to the contract's `CAPubkey`, not its `K256Pubkey`.
 
 ```go
-mrConfigID, err := phala.GetMrConfigIdHex(
-    "0x<64-hex-characters>",
-    "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
-    phala.KeyProviderKMS,
-    "0x<kms-key-provider-id>",
-)
-if err != nil {
-    log.Fatal(err)
-}
-
-matches, err := phala.VerifyMrConfigId(
-    mrConfigID,
-    "0x<64-hex-characters>",
-    "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
-    phala.KeyProviderKMS,
-    "0x<kms-key-provider-id>",
+matches, err := phala.VerifyMrConfigIdAnyVersion(
+    "0x<mr-config-id-from-the-quote>",
+    phala.MrConfigV3Input{
+        ComposeHash:   "0x<64-hex-characters>",
+        AppID:         "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
+        KeyProvider:   phala.KeyProviderKMS,
+        KeyProviderID: "0x<kms-ca-pubkey>",
+        InstanceID:    "0x<40-hex-characters>",
+    },
 )
 if err != nil {
     log.Fatal(err)
@@ -230,7 +206,17 @@ if err != nil {
 fmt.Println(matches)
 ```
 
-Use `GetMrConfigId` for fixed-size byte inputs and `GetMrConfigIdV1` for the V1 compose-hash-only format.
+These fields apply to V3 only:
+
+| Field | When to set it |
+|-------|----------------|
+| `InstanceID` | Always, unless the compose sets `no_instance_id` |
+| `GpuPolicyHash` | The VM has GPUs attached |
+| `InitScriptHashes` | The compose has `manifest_version` 3 or later. Pass a non-nil empty slice when there are no init scripts |
+
+To compute a V3 value yourself, call `GetMrConfigIdV3Hex`. On AMD SEV-SNP, pass the document from `BuildMrConfigV3Document` to `GetSnpHostDataV3` to get the expected `host_data`.
+
+For VMs on older VMMs, `GetMrConfigId`, `GetMrConfigIdHex`, and `VerifyMrConfigId` cover V2, and `GetMrConfigIdV1` covers V1.
 
 ## Related
 

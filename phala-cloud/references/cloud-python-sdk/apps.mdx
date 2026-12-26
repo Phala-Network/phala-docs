@@ -13,7 +13,7 @@ Lists all apps visible to the authenticated user. Supports optional filtering vi
 
 **Parameters:** Optional dictionary of filter parameters (passed as query params).
 
-**Returns:** App list response.
+**Returns:** App list response with `dstack_apps`, `page`, `page_size`, `total`, and `total_pages`.
 
 **Example:**
 
@@ -21,13 +21,13 @@ Lists all apps visible to the authenticated user. Supports optional filtering vi
 
 ```python Sync
 apps = client.get_app_list()
-for app in apps.items:
+for app in apps.dstack_apps:
     print(app.app_id, app.name)
 ```
 
 ```python Async
 apps = await client.get_app_list()
-for app in apps.items:
+for app in apps.dstack_apps:
     print(app.app_id, app.name)
 ```
 
@@ -55,12 +55,12 @@ Retrieves detailed information about a specific app.
 
 ```python Sync
 app = client.get_app_info({"app_id": "app-123"})
-print(app.name, app.status)
+print(app.name, app.cvm_count)
 ```
 
 ```python Async
 app = await client.get_app_info({"app_id": "app-123"})
-print(app.name, app.status)
+print(app.name, app.cvm_count)
 ```
 
 </CodeGroup>
@@ -115,7 +115,7 @@ revisions = client.get_app_revisions({
     "page": 1,
     "page_size": 10,
 })
-for rev in revisions.items:
+for rev in revisions.revisions:
     print(rev.revision_id, rev.created_at)
 ```
 
@@ -215,13 +215,17 @@ options = client.get_app_filter_options()
 
 `POST /apps/{appId}/is-allowed`
 
-Checks whether an app is allowed to run based on device allowlist constraints.
+Checks whether the on-chain app contract allows a compose hash and device.
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `app_id` | `str` | Yes | App identifier |
+| `compose_hash` | `str` | Yes | Compose hash to check |
+| `node` | `str` | No | Physical node name used to resolve the device ID |
+| `device_id` | `str` | No | Device ID (hex) |
+| `chain_id` | `int` | No | Chain ID |
 
 **Returns:** Allowance check response.
 

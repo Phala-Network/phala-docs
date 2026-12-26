@@ -577,6 +577,14 @@
                           "GET /api/v1/apps",
                           "GET /api/v1/apps/filter-options",
                           "GET /api/v1/apps/{app_id}",
+                          "GET /api/v1/apps/{app_id}/commit-instance",
+                          "GET /api/v1/apps/{app_id}/compose-hash-history",
+                          "GET /api/v1/apps/{app_id}/gateway",
+                          "POST /api/v1/apps/{app_id}/guest-agent-access/restrict",
+                          "GET /api/v1/apps/{app_id}/integrations/github",
+                          "PUT /api/v1/apps/{app_id}/integrations/github",
+                          "DELETE /api/v1/apps/{app_id}/integrations/github",
+                          "GET /api/v1/apps/{app_id}/trust-center-status",
                           "GET /api/v1/apps/{app_id}/attestations",
                           "GET /api/v1/apps/{app_id}/attestations/tcb-evaluation",
                           "GET /api/v1/apps/{app_id}/cvms",
@@ -592,6 +600,7 @@
                           "GET /api/v1/apps/{app_id}/kms-info",
                           "GET /api/v1/apps/{app_id}/pending-updates",
                           "GET /api/v1/apps/{app_id}/pending-updates/{vm_uuid}/{compose_hash}/preview",
+                          "DELETE /api/v1/apps/{app_id}/pending-updates/{vm_uuid}/{compose_hash}",
                           "GET /api/v1/apps/{app_id}/revisions",
                           "GET /api/v1/apps/{app_id}/revisions/{revision_id}",
                           "POST /api/v1/apps/{app_id}/revisions/{revision_id}/redeploy",
@@ -612,6 +621,7 @@
                           "PATCH /api/v1/cvms/{cvm_id}",
                           "GET /api/v1/cvms/{cvm_id}/annotations",
                           "PUT /api/v1/cvms/{cvm_id}/annotations",
+                          "GET /api/v1/cvms/{cvm_id}/app-compose.json",
                           "GET /api/v1/cvms/{cvm_id}/attestation",
                           "GET /api/v1/cvms/{cvm_id}/available-os-images",
                           "POST /api/v1/cvms/{cvm_id}/commit-replica",
@@ -645,16 +655,22 @@
                           "PUT /api/v1/cvms/{cvm_id}/ports",
                           "GET /api/v1/cvms/{cvm_id}/pre-launch-script",
                           "PATCH /api/v1/cvms/{cvm_id}/pre-launch-script",
+                          "GET /api/v1/cvms/{cvm_id}/pre-launch-script/upgrade-status",
+                          "POST /api/v1/cvms/{cvm_id}/pre-launch-script/upgrade-to-latest-official",
                           "POST /api/v1/cvms/{cvm_id}/replicas",
                           "POST /api/v1/cvms/{cvm_id}/restart",
                           "POST /api/v1/cvms/{cvm_id}/revisions/{revision_id}/redeploy",
                           "PATCH /api/v1/cvms/{cvm_id}/scheduled-delete",
                           "POST /api/v1/cvms/{cvm_id}/shutdown",
+                          "GET /api/v1/cvms/{cvm_id}/ssh-keys",
+                          "PUT /api/v1/cvms/{cvm_id}/ssh-keys",
                           "POST /api/v1/cvms/{cvm_id}/start",
                           "GET /api/v1/cvms/{cvm_id}/state",
                           "GET /api/v1/cvms/{cvm_id}/stats",
                           "POST /api/v1/cvms/{cvm_id}/stop",
-                          "GET /api/v1/cvms/{cvm_id}/user_config"
+                          "GET /api/v1/cvms/{cvm_id}/user_config",
+                          "GET /api/v1/pre-launch-script",
+                          "GET /api/v1/managed-init-scripts"
                         ]
                       },
                       {
@@ -677,6 +693,8 @@
                           "GET /api/v1/kms",
                           "GET /api/v1/kms/{kms_id}",
                           "GET /api/v1/kms/{kms_id}/info",
+                          "GET /api/v1/kms/{kms_id}/nodes",
+                          "GET /api/v1/kms/{kms_contract_slug}/nodes/{node_id}/info",
                           "GET /api/v1/kms/{kms_id}/pubkey/{app_id}",
                           "GET /api/v1/kms/on-chain/{chain}",
                           "GET /api/v1/kms/phala/next_app_id"
@@ -689,7 +707,8 @@
                           "POST /api/v1/user/ssh-keys",
                           "DELETE /api/v1/user/ssh-keys/{key_id}",
                           "POST /api/v1/user/ssh-keys/github-profile",
-                          "POST /api/v1/user/ssh-keys/github-sync"
+                          "POST /api/v1/user/ssh-keys/github-sync",
+                          "GET /api/v1/workspaces/{workspace_slug}/ssh-keys"
                         ]
                       },
                       {

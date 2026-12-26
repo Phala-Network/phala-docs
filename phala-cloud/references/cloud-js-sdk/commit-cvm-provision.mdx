@@ -9,28 +9,31 @@ description: Commit a CVM provision — second phase of the two-phase deployment
 
 Commits a CVM provision, finalizing the deployment. This is the **second phase** of the two-phase flow started by [`provisionCvm`](/phala-cloud/references/cloud-js-sdk/provision-cvm).
 
-The required parameters differ based on the KMS type:
+Pass the `token` from the `provisionCvm` response. The `app_id` depends on the KMS type:
 
-- **PHALA KMS:** `app_id` comes from the `provisionCvm` response.
-- **On-chain KMS (ETHEREUM/BASE):** `app_id` comes from deploying an AppAuth contract via [`deployAppAuth`](/phala-cloud/references/cloud-js-sdk/deploy-app-auth). You must also provide `kms_id`, `contract_address`, and `deployer_address`.
+- **Phala KMS:** the provision already has an `app_id`, so the token is enough.
+- **On-chain KMS (Ethereum or Base):** `app_id` comes from deploying an AppAuth contract with [`deployAppAuth`](/phala-cloud/references/cloud-js-sdk/deploy-app-auth). Also pass `contract_address` and `deployer_address`.
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `app_id` | `string` | Yes | App ID from provision (PHALA) or contract deployment (on-chain) |
-| `compose_hash` | `string` | Yes | Hash from `provisionCvm` |
+| `token` | `string` | Recommended | One-time commit token from `provisionCvm` |
+| `app_id` | `string` | Without `token`, or for on-chain KMS | App ID from the provision or the contract deployment |
+| `compose_hash` | `string` | Without `token` | Hash from `provisionCvm` |
 | `encrypted_env` | `string` | No | Hex-encoded encrypted environment variables |
 | `env_keys` | `string[]` | No | Allowed environment variable keys |
-| `kms_id` | `string` | No | KMS instance slug (required for on-chain KMS) |
+| `kms_contract_id` | `string` | No | KMS contract ID from `provisionCvm` |
 | `contract_address` | `string` | No | AppAuth contract address (on-chain KMS only) |
 | `deployer_address` | `string` | No | Deployer wallet address (on-chain KMS only) |
+| `transaction_hash` | `string` | No | Hash of the on-chain transaction (on-chain KMS only) |
+| `kms_id` | `string` | No | Deprecated. Use `kms_contract_id`. |
 
 **Returns:** `CommitCvmProvision`
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | `number` | CVM ID |
+| `id` | `string` | CVM ID |
 | `name` | `string` | CVM name |
 | `status` | `string` | Initial status (typically `"starting"`) |
 | `app_id` | `string?` | App ID |
@@ -44,15 +47,17 @@ The required parameters differ based on the KMS type:
 | `encrypted_env_pubkey` | `string?` | Public key for encrypting environment variables |
 | `app_auth_contract_address` | `string?` | AppAuth contract address (on-chain KMS only) |
 | `deployer_address` | `string?` | Deployer wallet address (on-chain KMS only) |
+| `correlation_id` | `string?` | Tracking ID |
+| `finality_wait` | `object?` | Present while the CVM waits for an on-chain transaction to become final |
+| `launch_token` | `string?` | A launch token generated for this app, returned once |
 
 After a successful commit, the CVM begins booting. Track progress with [`watchCvmState`](/phala-cloud/references/cloud-js-sdk/watch-cvm-state) or subscribe to [`cvm.created`](/phala-cloud/references/webhooks) / [`cvm.create_failed`](/phala-cloud/references/webhooks) webhook events.
 
-**Example — PHALA KMS:**
+**Example — Phala KMS:**
 
 ```typescript
 const result = await client.commitCvmProvision({
-  app_id: provision.app_id!,
-  compose_hash: provision.compose_hash,
+  token: provision.token!,
   encrypted_env: encryptedEnvHex,
   env_keys: ["API_KEY"],
 });
@@ -62,11 +67,12 @@ const result = await client.commitCvmProvision({
 
 ```typescript
 const result = await client.commitCvmProvision({
+  token: provision.token!,
   app_id: deployedContract.appId,
   compose_hash: provision.compose_hash,
   encrypted_env: encryptedEnvHex,
   env_keys: ["API_KEY"],
-  kms_id: kmsSlug,
+  transaction_hash: deployedContract.transactionHash,
   contract_address: deployedContract.appAuthAddress,
   deployer_address: deployedContract.deployer,
 });

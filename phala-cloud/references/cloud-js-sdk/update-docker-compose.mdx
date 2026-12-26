@@ -24,7 +24,7 @@ This function uses a **two-phase flow** for CVMs with on-chain KMS:
 | `compose_hash` | `string` | No | Compose hash (Phase 2, sent via `X-Compose-Hash` header) |
 | `transaction_hash` | `string` | No | On-chain transaction hash (Phase 2, sent via `X-Transaction-Hash` header) |
 
-**Returns:** Union of two possible responses:
+**Returns:** One of these responses:
 
 **Success (`in_progress`):**
 
@@ -33,6 +33,8 @@ This function uses a **two-phase flow** for CVMs with on-chain KMS:
 | `status` | `"in_progress"` | Update accepted |
 | `message` | `string` | Status message |
 | `correlation_id` | `string` | Tracking ID |
+
+**No change (`no_change`):** `{ status: "no_change", message }`. The CVM already runs this configuration, so nothing happens.
 
 **Precondition required (`precondition_required`):**
 
@@ -59,6 +61,7 @@ const result = await client.updateDockerCompose({
 
 ```typescript
 import { addComposeHash } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
 
 // Phase 1
 const result = await client.updateDockerCompose({
@@ -66,11 +69,12 @@ const result = await client.updateDockerCompose({
   docker_compose_file: newComposeYaml,
 });
 
-if (result.status === "precondition_required") {
+if (result.status === "precondition_required" && "kms_info" in result) {
   // Register on-chain
+  const chain = [mainnet, base].find((c) => c.id === result.kms_info.chain_id);
+  if (!chain) throw new Error("Unsupported KMS chain");
   const receipt = await addComposeHash({
-    chain: result.kms_info.chain,
-    kmsContractAddress: result.kms_info.kms_contract_address,
+    chain,
     appId: result.app_id as `0x${string}`,
     composeHash: result.compose_hash,
     privateKey: privateKey,
