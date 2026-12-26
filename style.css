@@ -485,13 +485,13 @@ a.card:hover,
   border-color: var(--edge);
 }
 
-[data-testid="api-playground-modal"] :is(input, textarea, select) {
+[data-testid="api-playground-modal"] :is(input, textarea, select, .text-playground-input) {
   border-color: var(--control) !important;
   border-radius: 0;
 }
 
 [data-testid="api-playground-modal"] :is(input, textarea)::placeholder,
-.switch-option,
+.switch-option[aria-pressed="false"],
 [data-component-part="field-info-pill"] span,
 .font-mono > .text-gray-400 {
   color: var(--ink-muted) !important;
