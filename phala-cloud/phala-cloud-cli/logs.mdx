@@ -39,20 +39,9 @@ Fetch logs from a CVM
 | `-t, --timestamps` | Show timestamps |
 | `--since SINCE` | Start time (RFC3339, Unix seconds, or relative, e.g. 42m) |
 | `--until UNTIL` | End time (RFC3339, Unix seconds, or relative) |
-
-#### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `-v, --version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `-j, --json, --no-json` | Output in JSON format |
 | `-i, --interactive` | Enable interactive mode |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
-| `--timeout SECONDS` | Request timeout in seconds (default 60) |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 #### Examples
 
@@ -123,5 +112,4 @@ phala logs my-service --cvm-id app_abc123
 * `-n, --tail` takes an integer from 0 to 10000, or `all`.
 * `--since`, `--until`, and `--timestamps` work for container logs only. They are rejected with `--serial`, `--cvm-stdout`, and `--cvm-stderr`.
 * Errors from the log service print their code once, for example `Error [ERR-17-009]: Docker responded ...`. See [Fetch Logs over HTTP](/phala-cloud/monitoring/log-api#errors) for the code list.
-* With `-f`, a container that has exited makes the stream end with no new output. The command counts such an end toward the stop only if the connection lasted less than 10 s. After 5 such ends in a row, it stops with `log stream keeps ending without new output; the container may have stopped`. A longer idle connection that ends reconnects without counting.
-* `phala logs` needs CLI 1.2.6 or later for the behavior above.
+* With `-f`, if the container has exited, the command stops with `log stream keeps ending without new output; the container may have stopped`.
