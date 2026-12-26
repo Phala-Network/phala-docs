@@ -4,7 +4,7 @@ pap profiles login work --provider ${site.privateAiProxy.provider}
 pap start --profile work             # verify the gateway and start protection
 pap agents connect codex             # add --model MODEL to select a model
 pap status --json
-pap stop                             # stop protection and restore agent configuration`}</CodeBlock>;
+pap stop                             # stop protection and restore earlier agent defaults`}</CodeBlock>;
 
 export const PrivateAiProxyApiKeyExample = ({ site }) => <CodeBlock language="bash">{`pap profiles add --id work --name ${site.brand} --provider ${site.privateAiProxy.provider}`}</CodeBlock>;
 
@@ -26,15 +26,16 @@ the Local API. A verification failure or network loss keeps connected agents poi
 API, which refuses requests until protection is verified again.
 
 Choose **Stop Protection**, select **Stop Background Service and Quit…**, stop the background
-service, or disconnect an agent to restore the affected agent configuration. When protection
+service, or disconnect an agent to restore the affected agents' earlier defaults. When protection
 resumes, the app verifies the gateway again.
 
 ## Agents
 
 The **Agents** screen lists the agents the app can configure. **Connect** configures the
 agent to use Private AI Proxy in the protocol it speaks, with an agent-scoped Local API
-token. **Disconnect** restores the file you had before, preserves edits you made in the meantime,
-and lets you retry an incomplete restore.
+token. **Disconnect** restores your earlier defaults, preserves unrelated edits you made in the
+meantime, and lets you retry an incomplete restore. An inactive Private AI Proxy provider entry
+stays in the agent's configuration, except for Claude Code and DeepSeek Harness.
 
 | Agent | Protocol | Where the app writes | After connecting |
 | --- | --- | --- | --- |
@@ -134,7 +135,7 @@ line once the session has billed media. Missing usage is not estimated.
 - Closing the window leaves the background service running. On direct desktop installs,
   **Quit Private AI Proxy** from the tray or menu also leaves it running. The Mac App Store build
   stops the background service on quit. **Stop Background Service and Quit…** stops protection,
-  restores agent configuration, and stops the background service.
+  restores earlier agent defaults, and stops the background service.
 
 ## CLI
 
