@@ -1,207 +1,99 @@
 ---
-title: Register Workload Measurements On-chain
-description: Register workload measurements (OS_IMAGE_HASH / RTMR) on-chain for KMS authorization.
+title: Register Workload Measurements
+description: Authorize an app's compose hash and OS image hash on-chain so dstack-kms releases keys to it.
 ---
 
-# Register Workload Measurements On-chain
+The KMS releases keys only when two hashes are allowed on-chain:
 
-This guide explains how to register workload measurements (RTMR / OS_IMAGE_HASH) on-chain so that KMS will authorize your workloads to receive keys.
+| Hash | Contract | What it identifies |
+|------|----------|--------------------|
+| OS image hash | `DstackKms` | The dstack OS release, or the whole image for a Nitro Enclave |
+| Compose hash | Your `DstackApp` | The app configuration |
 
-## Background
+The device must also be allowed on the app contract, unless the app allows any device. To authorize the KMS itself, see [Run dstack-kms on GCP](/dstack-cloud/run-kms-on-gcp#step-4-check-and-authorize-the-kms).
 
-When a TEE workload starts — whether a dstack CVM (GCP) or a Nitro Enclave (AWS) — it generates a hardware attestation that includes measurements (cryptographic hashes of the code and configuration). KMS checks these measurements against an on-chain allowlist before dispatching keys.
+## Before you start
 
-If you update your application code, Docker images, or the base image version, the measurements change. You must register the new measurements before KMS will authorize the updated workload.
+Run the commands in `dstack/dstack/kms/auth-eth` with `KMS_CONTRACT_ADDR`, `RPC_URL` and `PRIVATE_KEY` set, as in [Deploy KMS contracts](/dstack-cloud/deploy-onchain-kms). They sign as the contract owner. If a multisig or timelock owns the contract, submit the same change as a [governance transaction](/dstack-cloud/manage-governance).
 
-### Two Layers of On-chain Registration
-
-The dstack ecosystem has two distinct registration flows:
-
-| Registration Type | What Gets Registered | Purpose | Where to Find |
-|-------------------|---------------------|---------|---------------|
-| **KMS Registration** | KMS's `mrAggregated` (GCP) or public key | Proves KMS runs in a genuine TEE | [Run dstack-kms on GCP](/dstack-cloud/run-kms-on-gcp) Step 8 |
-| **Workload Registration** (this guide) | Workload's `compose-hash` or `OS_IMAGE_HASH` | Authorizes workload to receive keys from KMS | This document |
-
-**This guide covers workload registration** — the process of registering your application's measurement so that KMS will dispatch keys to it. This applies to:
-
-- **GCP workloads** — dstack CVMs running applications that need keys from KMS
-- **Nitro workloads** — Enclaves that need keys from KMS (KMS itself runs on GCP only)
-
-Both types of workloads must register their measurements on-chain before KMS will authorize key delivery.
-
-| Platform | Measurement Field | Where It Comes From |
-|----------|-------------------|---------------------|
-| GCP (TDX) | `compose-hash` (in RTMR3) | `dstack-cloud deploy` output |
-| AWS Nitro | `OS_IMAGE_HASH` | `nitro-cli describe-enclave` output |
-
-## Prerequisites
-
-- A deployed dstack-kms instance with on-chain governance configured
-- Governance contracts (DstackKms, DstackApp) deployed
-- Multisig Safe with signer access
-- The new measurement value (from your build/deploy output)
-
-## Step 1: Build and Deploy Your Workload
-
-First, build and deploy your application to get the measurements:
+`ROOT_EPOCH=0` and `APP_EPOCH=0` below fit a deployment that never rotated its keys. Policy belongs to one epoch and is not carried over, so check yours first:
 
 ```bash
-# On GCP
-dstack-cloud deploy
-dstack-cloud status
-# Note the compose-hash value in RTMR3
-
-# On Nitro
-./scripts/build-eif.sh
-# Note the OS_IMAGE_HASH value from output
+cast call $KMS_CONTRACT_ADDR "currentRootEpoch()(uint256,bytes32)" --rpc-url $RPC_URL
+cast call $APP_CONTRACT_ADDR "currentAppEpoch()(uint256)" --rpc-url $RPC_URL
 ```
 
-## Step 2: Extract the Measurement
+## GCP and AWS EC2
 
-**GCP (TDX):**
-The measurement is the `compose-hash` value in RTMR3, displayed in the `dstack-cloud status` output. This value represents the hash of your docker-compose.yaml configuration.
-
-**AWS Nitro:**
-The measurement is the `OS_IMAGE_HASH`, calculated as `sha256(PCR0 || PCR1 || PCR2)`. Run:
+**1. Allow the OS image.** Do this once per OS release. The hash is in `digest.txt` in the image folder and on the [release page](https://github.com/Dstack-TEE/dstack/releases). Check that they match.
 
 ```bash
-./scripts/build-eif.sh
+OS_IMAGE_HASH=0x<hash> ROOT_EPOCH=0 \
+  forge script script/Manage.s.sol:AddOsImage --broadcast --rpc-url $RPC_URL
 ```
 
-The script outputs:
-```text
-PCR0: <hash>
-PCR1: <hash>
-PCR2: <hash>
-OS_IMAGE_HASH: <combined-hash>
-```
-
-**PCR values are derived from:**
-- **PCR0** — Complete EIF content hash (enclave image)
-- **PCR1** — Linux kernel and boot ramdisk
-- **PCR2** — Application layer (Docker image filesystem)
-
-> **Note:** The `OS_IMAGE_HASH` is the value you register on-chain. Any change to the Dockerfile, application code, or configuration produces a different hash.
-
-**Alternative: Preview measurements without full build:**
+**2. Get the compose hash.** Run this in your project folder. You don't need to deploy first:
 
 ```bash
-dstack-util get-keys --show-mrs \
-  --kms-url "https://your-kms:12001" \
-  --app-id "0xYOUR_APP_ID"
+dstack-cloud prepare
+sha256sum shared/app-compose.json
 ```
 
-> **Important:** When using `--show-mrs` to preview, you must use the exact same `KMS_URL`, `APP_ID`, and `root_ca.pem` as the production build. Any difference will produce different PCR values.
+The compose hash is the SHA-256 of `app-compose.json`, not of `docker-compose.yaml`. It also covers `prelaunch.sh` and settings such as the key provider and the names of your environment variables.
 
-## Step 3: Prepare the Governance Transaction
-
-You need to call `DstackKms.addOsImageHash()` with the new measurement value.
-
-### 3.1 Draft the Transaction
-
-Using the Safe web interface (https://app.safe.global):
-
-1. Connect your signer wallet
-2. Go to your Safe
-3. Click "New Transaction" → "Contract interaction"
-4. Select the `DstackKms` contract
-5. Select the `addOsImageHash` function
-6. Enter the measurement value (hex string)
-7. Review and submit
-
-### 3.2 Alternative: Using CLI
+**3. Allow the compose hash.**
 
 ```bash
-# Using cast (from Foundry)
-cast send <DstackKms_ADDRESS> \
-  "addOsImageHash(bytes32)" \
-  0xYOUR_MEASUREMENT_HASH \
-  --rpc-url $RPC_URL \
-  --private-key $SIGNER_KEY
+APP_CONTRACT_ADDR=0x<app-id> COMPOSE_HASH=0x<hash> APP_EPOCH=0 \
+  forge script script/Manage.s.sol:AddComposeHash --broadcast --rpc-url $RPC_URL
 ```
 
-> **Note:** In production, do not use a single private key. Submit the transaction through the multisig Safe instead.
+## Nitro Enclaves
 
-## Step 4: Collect Signatures
-
-The transaction enters the multisig queue. Other signers must approve it.
-
-1. Each signer connects to the Safe web interface
-2. Opens the pending transaction
-3. Reviews the measurement value
-4. Confirms (signs) the transaction
-
-The transaction is executed once the required threshold of signatures is collected.
-
-## Step 5: Wait for Timelock
-
-After multisig approval, the transaction enters the Timelock queue.
-
-- **Production:** Wait 24-72 hours (depending on your configuration)
-- **Testnet:** Wait 1-4 hours
-
-During this period, any signer or observer can review and, if necessary, raise concerns.
-
-## Step 6: Execute
-
-After the Timelock expires, the transaction can be executed:
-
-1. Open the Safe web interface
-2. Find the transaction in the queue
-3. Click "Execute"
-
-The measurement is now registered on-chain. KMS will authorize workloads with this measurement.
-
-## Step 7: Verify
-
-Verify that the measurement is registered:
+An enclave has one hash, `sha256(PCR0 || PCR1 || PCR2)`. The build script prints it as `CODE_HASH (OS_IMAGE_HASH)`. The KMS uses it as both the OS image hash and the compose hash, so register it in both contracts:
 
 ```bash
-# Using cast
-cast call <DstackKms_ADDRESS> \
-  "isAuthorized(bytes32)(bool)" \
-  0xYOUR_MEASUREMENT_HASH \
-  --rpc-url $RPC_URL
+OS_IMAGE_HASH=0x<hash> ROOT_EPOCH=0 \
+  forge script script/Manage.s.sol:AddOsImage --broadcast --rpc-url $RPC_URL
+
+APP_CONTRACT_ADDR=0x<app-id> COMPOSE_HASH=0x<hash> APP_EPOCH=0 \
+  forge script script/Manage.s.sol:AddComposeHash --broadcast --rpc-url $RPC_URL
 ```
 
-Expected output: `true`
-
-## Workflow Summary
-
-![Measurement Registration Flow](/images/dstack-cloud/measurement-registration-flow.png)
-
-## Registering Multiple Measurements
-
-If you are deploying multiple workloads (e.g., different application versions for canary testing), you can register multiple measurements in a single governance transaction:
-
-1. Call `addOsImageHash` for each measurement value
-2. Bundle them into a batch transaction in the Safe
-3. Submit for approval as usual
-
-## Revoking a Measurement
-
-If a measurement is found to be compromised or no longer needed:
+To compute the hash yourself, hash the raw PCR bytes, not the hex text:
 
 ```bash
-cast send <DstackKms_ADDRESS> \
-  "removeOsImageHash(bytes32)" \
-  0xCOMPROMISED_MEASUREMENT_HASH \
-  --rpc-url $RPC_URL
+printf '%s' "${PCR0}${PCR1}${PCR2}" | xxd -r -p | sha256sum | cut -d' ' -f1
 ```
 
-Follow the same governance flow (multisig → timelock → execute).
+## Check the result
 
-## Common Issues
+Both commands should print `true`:
 
-| Issue | Solution |
-|-------|----------|
-| KMS refuses to dispatch keys | Verify the measurement is registered: `cast call ... isAuthorized(...)`. Check that the measurement matches exactly (case-sensitive hex). |
-| Governance transaction stuck | Verify the timelock has expired. Check that the Safe has sufficient gas. |
-| Wrong measurement registered | You must revoke the wrong measurement and register the correct one through separate governance transactions. |
-| Measurement changes on every deploy | The `compose-hash` / `OS_IMAGE_HASH` is derived from your Docker images and configuration. Use pinned image tags (SHA256 digests) for reproducible builds. |
+```bash
+cast call $KMS_CONTRACT_ADDR "allowedOsImagesAtEpoch(uint256,bytes32)(bool)" 0 0x<hash> --rpc-url $RPC_URL
+cast call $APP_CONTRACT_ADDR "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" 0 0x<hash> --rpc-url $RPC_URL
+```
 
-## Next Steps
+The KMS reads finalized blocks by default, so it may still refuse until the transaction is finalized.
 
-- **[Manage Governance](/dstack-cloud/manage-governance)** — Other governance operations
-- **[Concept: Attestation Integration](/dstack-cloud/attestation-integration)** — How measurements are generated
-- **[Concept: KMS and Key Delivery](/dstack-cloud/kms-and-key-delivery)** — How KMS uses measurements
+## Remove a hash
+
+Remove a hash from **every** epoch. An app may ask for keys from an older epoch, and that epoch's list still applies. Set the last epoch to the current one, or to the latest registered root epoch:
+
+```bash
+APP_CONTRACT_ADDR=0x<app-id> COMPOSE_HASH=0x<hash> FROM_APP_EPOCH=0 TO_APP_EPOCH=<current> \
+  forge script script/Manage.s.sol:RemoveComposeHash --broadcast --rpc-url $RPC_URL
+
+OS_IMAGE_HASH=0x<hash> FROM_ROOT_EPOCH=0 TO_ROOT_EPOCH=<latest> \
+  forge script script/Manage.s.sol:RemoveOsImage --broadcast --rpc-url $RPC_URL
+```
+
+<Warning>
+Removing a hash only stops future key requests. A workload that already has its keys keeps them. If keys may have leaked, follow [App key compromise recovery](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/security/app-key-compromise-recovery.md).
+</Warning>
+
+## Next steps
+
+- [Governance operations](/dstack-cloud/manage-governance)
+- [Fix a rejected key request](/dstack-cloud/runbook#the-kms-refuses-to-release-keys)

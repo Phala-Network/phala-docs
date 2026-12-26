@@ -1,214 +1,81 @@
 ---
 title: Upgrade Procedures
-description: Upgrade procedures for KMS images, CVM applications, and smart contracts.
+description: Upgrade dstack-cloud apps, dstack-kms, Nitro Enclaves and contracts without losing keys or data.
 ---
 
-# Upgrade Procedures
+An upgrade changes what is measured, so the KMS refuses keys to the new version until you authorize it. Always authorize first, then deploy.
 
-Upgrading in a TEE environment is different from normal cloud upgrades: changing your Docker image or OS version changes the measurements, which means you need to go through governance before KMS will deliver keys to the new version. This page covers the upgrade procedures for KMS, CVMs/Enclaves, and smart contracts.
+<Warning>
+`dstack-cloud deploy --delete` deletes the VM **and its data disk**. The CLI has no command that moves a data disk to a new VM. Back up data outside the VM before you replace it. Never use `--delete` on the only KMS that holds your root keys.
+</Warning>
 
-## Pre-upgrade Checklist
+Coming from dstack 0.5.x? Read [Upgrading to 0.6](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/upgrading-to-0.6.md) first.
 
-Before any upgrade:
+## App on GCP or AWS EC2
 
-- [ ] Review the changelog for the new version
-- [ ] Test the upgrade in a non-production environment first
-- [ ] Ensure you have access to all required signers (for governance changes)
-- [ ] Back up current configuration (`app.json`, `docker-compose.yaml`, `.env`)
-- [ ] Verify monitoring and alerting is operational
-- [ ] Notify stakeholders of planned downtime (if applicable)
-- [ ] Prepare a rollback plan
+These steps run the new version next to the old one, so you can test it and move data before you switch.
 
-## KMS Image Upgrade
+1. Download the OS image if it changed: `dstack-cloud pull dstack-0.6.8`.
+2. Create a second project with the **same app ID**, so it gets the same app keys from the KMS:
 
-### When to Upgrade
+```bash
+dstack-cloud new my-app-v2 --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
+```
 
-- New dstack-cloud version available with security fixes
-- New KMS features needed
-- KMS vulnerability disclosed
+3. Copy your compose file, scripts, `.env` and `app.json` settings. Keep the new instance name.
+4. [Register the new compose hash](/dstack-cloud/register-enclave-measurement#gcp-and-aws-ec2), and the OS image hash if it changed.
+5. Run `dstack-cloud deploy`, then check the logs and [verify the attestation](/dstack-cloud/attestation-integration#verify-an-attestation).
+6. Move your data and traffic, then run `dstack-cloud remove` in the old project.
+7. [Remove the old compose hash](/dstack-cloud/register-enclave-measurement#remove-a-hash), so the old version can't get keys again.
 
-### Procedure (GCP)
+If the app keeps no data on its disk, you can instead edit the existing project, register the new hash and run `dstack-cloud deploy --delete`.
 
-1. **Pull the new OS image:**
-   ```bash
-   dstack-cloud pull --os-image dstack-cloud-0.7.0
-   ```
+To roll back, switch traffic to the old VM. Don't remove its hash until you no longer need it.
 
-2. **Stop the current KMS CVM:**
-   ```bash
-   cd kms-prod
-   dstack-cloud stop
-   ```
+With `key_provider` set to `tpm`, the new VM gets different keys. Export the data from the old VM before you remove it.
 
-3. **Update the OS image reference in `app.json`:**
-   ```json
-   {
-     "os_image": "dstack-cloud-0.7.0"
-   }
-   ```
+## KMS
 
-4. **Redeploy:**
-   ```bash
-   dstack-cloud deploy
-   ```
+You can't upgrade a KMS in place. Its disk key is sealed to its own measurements, so a KMS with a new image or configuration can't open the old disk.
 
-5. **Re-bootstrap if the KMS image changed:**
-   - If the new KMS image produces different measurements, you must register them on-chain before KMS will work
-   - Follow the bootstrap procedure in [Run a dstack-kms CVM on GCP](/dstack-cloud/run-kms-on-gcp)
+1. Keep the old KMS running.
+2. Deploy the new KMS as a second one, with its own project, instance name and domain. Follow [Add a second KMS](/dstack-cloud/run-kms-on-gcp#add-a-second-kms) to copy the root keys. Don't run `Onboard.Bootstrap` on it: that creates different root keys.
+3. Check that `k256_pubkey` from `GetMeta` is the same on both.
+4. Set the new KMS in `services.kms_urls`, then redeploy a test app and check that it gets the same keys.
+5. Move every app. A Nitro Enclave has the KMS URL in its image, so rebuild and register it.
+6. Remove the old KMS only when nothing uses it and at least one other KMS holds the root keys. Then remove its measurement and device from the contract.
 
-6. **Verify:**
-   ```bash
-   dstack-cloud status
-   dstack-cloud logs --follow
-   ```
+To roll back, point the apps at the old KMS.
 
-### Procedure (Nitro)
+## Nitro Enclave
 
-The process is similar, but note:
+1. Rebuild with [`./scripts/build-eif.sh`](/dstack-cloud/run-on-nitro#step-4-build-the-enclave-image).
+2. [Register the new hash](/dstack-cloud/register-enclave-measurement#nitro-enclaves) in both contracts.
+3. Replace the enclave:
 
-- The Enclave is stateless — after stopping and restarting, key material must be re-derived
-- Ensure the VSOCK proxy is running before deploying the new Enclave
-- New measurements may require on-chain registration
+```bash
+nitro-cli describe-enclaves
+nitro-cli terminate-enclave --enclave-id ENCLAVE_ID
+nitro-cli run-enclave --eif-path enclave.eif --cpu-count 2 --memory 2048
+```
 
-### Rollback
+4. Remove the old hash once the new enclave works.
 
-1. Stop the new KMS CVM: `dstack-cloud stop`
-2. Revert `app.json` to the previous OS image version
-3. Redeploy: `dstack-cloud deploy`
-4. If measurements changed during upgrade, the old measurements should still be registered on-chain
+## Contracts
 
-## CVM / Enclave Application Upgrade
+`DstackKms` and `DstackApp` are upgradeable proxies, so their address stays the same. Test the upgrade on a testnet first.
 
-### When Upgrading Requires Governance
+If your own key is the owner, use `script/Upgrade.s.sol` as described in the [script guide](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/script/README.md).
 
-If your application upgrade changes the measurements (different Docker images, different `docker-compose.yaml`, different dstack OS version), you must go through governance:
+If a timelock is the owner, deploy the new implementation, then [schedule](/dstack-cloud/manage-governance#make-a-change) `upgradeToAndCall(address,bytes)` on the proxy. An upgrade can replace all policy checks, so signers must review the new code as well as the address.
 
-1. **Build and deploy the updated CVM/Enclave** (in a test environment first)
-2. **Extract the new measurements:**
-   ```bash
-   dstack-cloud status
-   # Note the RTMR3 / OS_IMAGE_HASH
-   ```
+Check the result:
 
-3. **Register new measurements on-chain:**
-   - See [Register Workload Measurements](/dstack-cloud/register-enclave-measurement)
+```bash
+cast implementation $KMS_CONTRACT_ADDR --rpc-url $RPC_URL
+```
 
-4. **Wait for governance approval and timelock**
+## Next steps
 
-5. **Deploy to production:**
-   ```bash
-   dstack-cloud deploy
-   ```
-
-### When Upgrading Does NOT Require Governance
-
-If the upgrade only changes application logic without changing the Docker images or configuration (e.g., updating application code via a mounted volume, which is not possible in TEE), no governance is needed. In practice, most upgrades in a TEE environment require governance because the code is measured at build time.
-
-### Procedure (GCP)
-
-1. Update `docker-compose.yaml` with new image versions:
-   ```yaml
-   services:
-     web:
-       image: my-app:v2.0.0@sha256:abcd1234...
-   ```
-
-2. Redeploy:
-   ```bash
-   dstack-cloud deploy
-   ```
-
-3. Verify:
-   ```bash
-   dstack-cloud logs --follow
-   ```
-
-### Procedure (Nitro)
-
-1. Update `docker-compose.yaml`
-2. Redeploy:
-   ```bash
-   dstack-cloud deploy
-   ```
-3. The Enclave is rebuilt from the new image
-4. Verify via VSOCK proxy
-
-## Smart Contract Upgrade
-
-### When to Upgrade
-
-- Security vulnerability in contract code
-- New governance feature needed
-- Bug fix in contract logic
-
-### Procedure (Using Proxy Pattern)
-
-If contracts use an upgradeable proxy pattern:
-
-1. **Deploy the new implementation contract:**
-   ```bash
-   npx hardhat run scripts/deploy-kms-v2.ts --network <network>
-   ```
-
-2. **Draft a governance transaction** to call `proxy.upgradeTo(newImplementation)`:
-   - Use the Safe web interface
-   - The transaction must go through multisig + timelock
-
-3. **Test the upgrade on testnet first:**
-   - Deploy new implementation on testnet
-   - Run through governance on testnet
-   - Verify the upgraded contract works as expected
-
-4. **Execute governance on mainnet:**
-   - Collect signatures
-   - Wait for timelock
-   - Execute
-
-5. **Verify:**
-   ```bash
-   # Check the implementation address
-   cast call <PROXY_ADDRESS> "implementation()(address)" --rpc-url $RPC_URL
-   ```
-
-### Rollback
-
-To rollback, follow the same procedure with the previous implementation address.
-
-### Important Notes
-
-- The proxy admin must be the governance Safe — never an EOA
-- Upgrades cannot be rushed — the timelock delay applies
-- Plan upgrades during low-traffic windows
-- Have a tested rollback procedure ready before upgrading
-
-## Coordinated Upgrade: Application + Measurements + Contracts
-
-A full-stack upgrade requires careful coordination because each step may depend on the previous one completing. The general order is:
-
-1. Test new application + new KMS + new contracts in staging
-2. Deploy new contracts to mainnet (through governance)
-3. Register new measurements on-chain (through governance)
-4. Wait for all governance actions to complete
-5. Deploy new KMS image to production
-6. Deploy new application CVMs to production
-7. Verify end-to-end key delivery
-8. Optionally revoke old measurements after verification
-
-## Downtime Considerations
-
-| Component | Downtime During Upgrade |
-|-----------|------------------------|
-| KMS (GCP) | 1-2 minutes (stop + redeploy) |
-| CVM (GCP) | 2-3 minutes |
-| CVM (Nitro) | 30 seconds to 1 minute |
-| Smart contracts | No downtime (upgrade is a transaction) |
-
-To minimize downtime:
-- Deploy new CVMs first, then switch traffic
-- Keep old CVMs running until new ones are verified
-- For KMS, consider running multiple instances for high availability
-
-## Next Steps
-
-- **[Monitoring and Alerting](/dstack-cloud/monitoring-alerting)** — Monitor upgrade impact
-- **[Runbook](/dstack-cloud/runbook)** — Troubleshoot upgrade issues
+- [Fix a failed upgrade](/dstack-cloud/runbook)
+- [dstack releases](https://github.com/Dstack-TEE/dstack/releases)

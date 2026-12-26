@@ -1,267 +1,224 @@
 ---
-title: Run a dstack-kms CVM on GCP
-description: Deploy a dstack-kms (Key Management Service) instance on GCP as a Confidential VM with on-chain governance.
+title: Run dstack-kms on GCP
+description: Deploy dstack-kms in a GCP Confidential VM, authorize it on-chain, and verify its root keys before it serves apps.
 ---
 
-# Run a dstack-kms CVM on GCP
+Run your own KMS to control which apps can get keys. You'll deploy the released KMS image in a CVM, authorize that CVM on-chain, and create the root keys inside it.
 
-Run your own dstack-kms instance on GCP so you have full control over key policy. This page covers the production deployment workflow: bootstrap the KMS, register its attestation on-chain, and verify it's serving keys correctly.
-
-> **Reference:** This guide is based on the [official deployment guide](https://github.com/Phala-Network/dstack-cloud-deployment-guide/blob/main/guide_EN.md).
-
-> **Platform Requirement:** `dstack-cloud deploy` must be run on **Linux**. macOS is not supported because the FAT32 shared disk image created by macOS `dosfstools` fails GCP image validation.
-
----
+<Warning>
+The root keys exist only on the KMS data disk. `dstack-cloud deploy --delete` and `dstack-cloud remove` destroy that disk. If no other KMS holds the keys, every app key is lost for good. Add a [second KMS](#add-a-second-kms) before you store real data.
+</Warning>
 
 ## Prerequisites
 
-- A GCP project with Confidential VM (TDX) quota
-- `gcloud` CLI installed and authenticated (`gcloud auth login`)
-- `gsutil` available in PATH (required by `dstack-cloud deploy` for GCS upload)
-- `docker` / `docker compose`
-- `node` + `npm` (for smart contract deployment)
-- `jq`
-- `mtools` (provides `mcopy`)
-- `dosfstools` (provides `mkfs.fat`)
-- **`dstack-cloud` CLI** installed:
-  ```bash
-  curl -fsSL -o ~/.local/bin/dstack-cloud \
-    https://raw.githubusercontent.com/Phala-Network/meta-dstack-cloud/main/scripts/bin/dstack-cloud
-  chmod +x ~/.local/bin/dstack-cloud
-  ```
-- **For on-chain governance mode:**
-  - A blockchain RPC endpoint (e.g., `https://sepolia.base.org`)
-  - A wallet with sufficient balance
-  - Deployed smart contracts (DstackKms, DstackApp) — see [Deploy On-chain KMS Smart Contracts](/dstack-cloud/deploy-onchain-kms)
-  - You’ll need `KMS_CONTRACT_ADDR` and `APP_CONTRACT_ADDR` before KMS bootstrap/finish
+- The [quick start](/dstack-cloud/get-started) Steps 1 to 3
+- [KMS contracts](/dstack-cloud/deploy-onchain-kms) deployed, with `KMS_CONTRACT_ADDR`, `RPC_URL` and `PRIVATE_KEY` set
+- A domain name for the KMS. Clients check it in the TLS certificate, so don't use an IP address.
+- `jq`, `cast` and Docker
 
-> **Note:** This guide uses pre-built KMS Docker images. If you need to build KMS from source or customize configuration, see the [official KMS build guide](https://github.com/Phala-Network/dstack-cloud/blob/master/docs/tutorials/kms-build-configuration.md).
-
----
-
-## Step 1: Configure dstack-cloud
-
-Follow the same steps as [Run a Workload on GCP](/dstack-cloud/run-on-gcp#step-1-configure-dstack-cloud) to set up your global config and GCS bucket.
-
----
-
-## Step 2: Pull the OS Images
-
-Follow the same steps as [Run a Workload on GCP](/dstack-cloud/run-on-gcp#step-2-pull-the-os-image) to download the `dstack-cloud-0.6.0` images.
-
-> If `disk.raw` is missing, deployment may create a VM that cannot boot (UEFI loop: `Failed to load image`).
-
----
-
-## Step 3: Create a KMS Project
+## Step 1: Create the project
 
 ```bash
-mkdir -p workshop-run
-dstack-cloud new workshop-run/kms-prod \
-  --os-image dstack-cloud-0.6.0 \
-  --key-provider tpm \
-  --instance-name dstack-kms
-
-cd workshop-run/kms-prod
+dstack-cloud new kms-prod --os-image dstack-0.6.8 --key-provider tpm --instance-name dstack-kms
+cd kms-prod
 ```
 
-Generated files include:
+A KMS can't get its own disk key from a KMS, so it uses `tpm`. That ties the disk to this VM and its exact software. You can't upgrade a KMS in place: see [Upgrade the KMS](/dstack-cloud/upgrade#kms).
 
-- `app.json`
-- `docker-compose.yaml`
-- `prelaunch.sh`
+## Step 2: Configure the KMS
 
----
-
-## Step 4: Build or Select KMS Docker Image
-
-Use pre-built image or build your own:
+Create an admin token. Keep the token secret; only its hash goes in the public compose file:
 
 ```bash
-# Option 1: Pre-built
-# KMS_IMAGE=cr.kvin.wang/dstack-kms:latest
-
-# Option 2: Build from source (from deployment-guide workshop repo)
-cd workshop/kms/builder
-./build-image.sh dstack-kms:latest
-docker push dstack-kms:latest
+(umask 077 && openssl rand -hex 32 > ~/kms-admin-token)
+tr -d '\n' < ~/kms-admin-token | sha256sum | cut -d' ' -f1
 ```
 
----
+Replace `docker-compose.yaml` with this file. Set `ETH_RPC_URL`, `KMS_CONTRACT_ADDR`, `ETH_CHAIN_ID` and `auth_token_hash`:
 
-## Step 5: Configure KMS Runtime
+```yaml
+services:
+  auth-api:
+    image: ghcr.io/dstack-tee/dstack-kms-auth-eth:0.6.8@sha256:9e6531a50be468ad58bdfbf3effdf0e6b9af7762b3a0f326c54f2ea30cfa05bb
+    environment:
+      ETH_RPC_URL: "https://sepolia.base.org"
+      KMS_CONTRACT_ADDR: "0xYOUR_KMS_CONTRACT"
+      ETH_CHAIN_ID: "84532"
+    restart: unless-stopped
 
-Replace generated compose/prelaunch with KMS config.
+  kms:
+    image: ghcr.io/dstack-tee/dstack-kms:0.6.8@sha256:a113a5e6063764b3fbf1fdb4aba2019355df7810d5387ada0cf67b758b909d8f
+    depends_on:
+      - auth-api
+    ports:
+      - "12001:8000"
+      - "12002:8001"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - kms-data:/var/lib/kms
+    configs:
+      - source: kms_config
+        target: /etc/kms/kms.toml
+    restart: unless-stopped
 
-> The compose templates below come from:  
-> `Phala-Network/dstack-cloud-deployment-guide`  
-> Clone that repo first if you only cloned this docs repo.
+volumes:
+  kms-data:
 
-### Option A: Direct RPC
+configs:
+  kms_config:
+    content: |
+      [listeners.default.tls]
+      key = "/var/lib/kms/certs/rpc.key"
+      certs = "/var/lib/kms/certs/rpc.crt"
 
-```bash
-cp /path/to/dstack-cloud-deployment-guide/workshop/kms/docker-compose.direct.yaml docker-compose.yaml
+      [listeners.guest]
+      address = "0.0.0.0"
+      port = 8000
+
+      [listeners.onboard]
+      address = "0.0.0.0"
+      port = 8000
+
+      [listeners.admin]
+      enabled = true
+      address = "0.0.0.0"
+      port = 8001
+      auth_token_hash = "YOUR_ADMIN_TOKEN_HASH"
+
+      [core]
+      cert_dir = "/var/lib/kms/certs"
+      keyring_dir = "/var/lib/kms/keyring"
+
+      [core.auth_api]
+      type = "webhook"
+
+      [core.auth_api.webhook]
+      url = "http://auth-api:8000"
+
+      [core.onboard]
+      enabled = true
+      auto_bootstrap_domain = ""
 ```
 
-Create `prelaunch.sh`:
+Port `12001` serves apps. Port `12002` is the admin port, which hands the root keys to another KMS. Keep `12002` closed in the firewall until you [add a second KMS](#add-a-second-kms).
+
+The settings below decide whether the KMS fails closed:
+
+- **`type = "webhook"`** makes every key request go through your contract. Never use `type = "dev"` in production.
+- **`auto_bootstrap_domain = ""`** makes the KMS wait until you have checked and authorized it.
+- **`ETH_CHAIN_ID`** rejects answers from the wrong chain. `auth-api` reads finalized blocks by default. Keep that: with `latest` or `safe`, a chain reorganization can undo a revocation.
+- **RPC provider:** a single dishonest provider can lie about your policy. To compare several, see the [auth-eth settings](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/README.md).
+
+If enclaves, AWS EC2 or AMD SEV-SNP workloads will use this KMS, turn on their [key release settings](/dstack-cloud/configuration#kms-settings) now. Changing them later needs another KMS.
+
+## Step 3: Deploy
 
 ```bash
-cat > prelaunch.sh <<'EOF'
-#!/bin/sh
-cat > .env <<'ENVEOF'
-KMS_HTTPS_PORT=12001
-AUTH_HTTP_PORT=18000
-KMS_IMAGE=cr.kvin.wang/dstack-kms:latest
-ETH_RPC_URL=https://sepolia.base.org
-KMS_CONTRACT_ADDR=<YOUR_KMS_CONTRACT_ADDR>
-APP_CONTRACT_ADDR=<YOUR_APP_CONTRACT_ADDR>
-DSTACK_REPO=https://github.com/Phala-Network/dstack-cloud.git
-DSTACK_REF=14963a2ccb0ec7bef8a496c1ac5ac40f5593145d
-ENVEOF
-EOF
-chmod +x prelaunch.sh
-```
-
-### Option B: Light Client (Helios)
-
-```bash
-cp /path/to/dstack-cloud-deployment-guide/workshop/kms/docker-compose.light.yaml docker-compose.yaml
-```
-
-`prelaunch.sh` can stay the same unless your template requires different vars.
-
----
-
-## Step 6: Deploy KMS CVM
-
-```bash
-dstack-cloud deploy --delete
-```
-
-If bucket does not exist, create explicitly first:
-
-```bash
-gcloud storage buckets create gs://<YOUR_BUCKET_NAME> \
-  --project <YOUR_PROJECT_ID> \
-  --location us-central1
-```
-
----
-
-## Step 7: Open Firewall
-
-```bash
-dstack-cloud fw allow 12001
-dstack-cloud fw allow 18000
-```
-
-For light-client mode:
-
-```bash
-dstack-cloud fw allow 18545
-```
-
-Port notes:
-
-- `12001/tcp`: KMS API (**required**)
-- `18000/tcp`: auth-api debug endpoint (**optional**)
-- `18545/tcp`: helios RPC (light mode only)
-
----
-
-## Step 8: Bootstrap (First-time)
-
-### 8.1 Check KMS endpoint
-
-```bash
+dstack-cloud deploy
+dstack-cloud fw allow 12001 --source YOUR_IP/32
 dstack-cloud status
 ```
 
-### 8.2 Get attestation info
+Point your domain at the external IP. Keep the port limited to your address until setup is done, because the setup page has no login.
+
+## Step 4: Check and authorize the KMS
+
+Read the KMS identity:
 
 ```bash
-KMS_URL="http://<KMS_DOMAIN>:12001"
-curl -s "$KMS_URL/prpc/Onboard.GetAttestationInfo?json" | jq .
+KMS_DOMAIN=kms.example.com
+curl -s "http://$KMS_DOMAIN:12001/prpc/Onboard.GetAttestationInfo?json" | jq .
 ```
 
-Capture:
-- `device_id`
-- `mr_aggregated`
-- `os_image_hash`
-
-### 8.3 Register measurements on-chain (required for on-chain mode)
+Check that `os_image_hash` matches the hash on the [OS release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.8). Then authorize all three values. The contract denies anything that isn't listed. Run these in `dstack/dstack/kms/auth-eth`:
 
 ```bash
-npx hardhat kms:add-image 0x<os_image_hash> --network custom
-npx hardhat kms:add 0x<mr_aggregated> --network custom
-npx hardhat kms:add-device 0x<device_id> --network custom
+OS_IMAGE_HASH=0x<os_image_hash> ROOT_EPOCH=0 \
+  forge script script/Manage.s.sol:AddOsImage --broadcast --rpc-url $RPC_URL
+
+MR_AGGREGATED=0x<mr_aggregated> ROOT_EPOCH=0 \
+  forge script script/Manage.s.sol:AddKmsAggregatedMr --broadcast --rpc-url $RPC_URL
+
+DEVICE_ID=0x<device_id> ROOT_EPOCH=0 \
+  forge script script/Manage.s.sol:AddKmsDevice --broadcast --rpc-url $RPC_URL
 ```
 
-> `device_id` must come from `Onboard.GetAttestationInfo` (not dummy serial-console value).
+Wait until the transactions are finalized. The KMS doesn't see them before that.
 
-### 8.4 Run bootstrap
+## Step 5: Create the root keys
 
 ```bash
-curl -s "$KMS_URL/prpc/Onboard.Bootstrap?json" \
-  -d '{"domain":"<KMS_DOMAIN>"}' | tee bootstrap-info.json | jq .
+curl -s "http://$KMS_DOMAIN:12001/prpc/Onboard.Bootstrap?json" \
+  -d "{\"domain\":\"$KMS_DOMAIN\"}" | tee bootstrap-info.json | jq .
 ```
 
-### 8.5 Finish
+The response has `ca_pubkey`, `k256_pubkey` and `attestation`. Keep `bootstrap-info.json`.
+
+## Step 6: Verify the root keys
+
+This connection is plain HTTP, so check that the attested KMS really made these keys. Start the verifier on your machine:
 
 ```bash
-curl "$KMS_URL/finish"
-sleep 5
+docker run --rm -d --name dstack-verifier -p 127.0.0.1:8080:8080 \
+  ghcr.io/dstack-tee/dstack-verifier:0.6.8@sha256:881420e85c4a53450492d68367301686e6bac867319c8b7dbf100dd48bda1d6d
+
+jq '{attestation}' bootstrap-info.json \
+  | curl -s -d @- http://127.0.0.1:8080/verify | tee verify.json | jq .
+
+CA=$(jq -r .ca_pubkey bootstrap-info.json)
+K256=$(jq -r .k256_pubkey bootstrap-info.json)
+cast keccak "dstack-kms-genereted-keys-v1:${CA};${K256};"
+docker stop dstack-verifier
 ```
 
----
+Type `genereted` exactly as shown; the spelling is part of the format. Continue only if all of these are true:
 
-## Step 9: Verify
+- `is_valid` is `true` and `details.tcb_status` is `UpToDate`. `is_valid` alone does not check the TCB status.
+- `details.report_data` starts with the `cast keccak` output, without `0x`, and the rest is zeros.
+- `os_image_hash`, `mr_aggregated` and `device_id` in `details.app_info` match the values you authorized.
+
+## Step 7: Register the root keys
+
+Publish the attestation at a public URL so others can check it, then register the keys:
 
 ```bash
-# Onboard mode check (before finish)
-curl -s "http://<KMS_DOMAIN>:12001/prpc/Onboard.GetAttestationInfo?json" | jq .
-
-# Normal mode check (after finish)
-curl -sk "https://<KMS_DOMAIN>:12001/prpc/GetMeta?json" -d '{}' | jq .
+CA_PUBKEY=0x$CA K256_PUBKEY=0x$K256 EVIDENCE_URL=https://example.com/kms-attestation.json \
+  forge script script/Manage.s.sol:RegisterRootEpoch --broadcast --rpc-url $RPC_URL
 ```
 
----
+This creates root epoch 0, which is active at once. Until it is registered and finalized, the KMS rejects key requests with `Root epoch not registered`.
 
-## Common Issues
-
-| Issue | Solution |
-|---|---|
-| macOS image/shared-disk errors | Use Linux host for deploy |
-| `Boot image ... not found` | Ensure image search path is correct and `disk.raw` exists under `<path>/dstack-cloud-0.6.0/` |
-| VM `RUNNING` but 12001/18000 unreachable + serial shows `UEFI: Failed to load image` | Wrong boot image format/content. Ensure `disk.raw` comes from `dstack-cloud-0.6.0-uki.tar.gz` (do **not** rename `rootfs.img.parted.verity` as `disk.raw`) |
-| `gsutil` missing | Install Google Cloud SDK/gsutil and ensure in PATH |
-| `mcopy` missing | Install `mtools` |
-| `mkfs.fat` missing | Install `dosfstools` |
-| `missing field 'status'` from KMS flow | Usually indicates auth-eth / on-chain config mismatch (RPC/contract addresses/registrations). Verify `ETH_RPC_URL`, `KMS_CONTRACT_ADDR`, `APP_CONTRACT_ADDR`, and on-chain image/MR/device registration |
-| KMS port responds but APIs return 404 | Shared disk config stale/wrong; `dstack-cloud deploy --delete` |
-
----
-
-## Cleanup
+## Step 8: Finish and test
 
 ```bash
-dstack-cloud stop
-dstack-cloud remove
+curl "http://$KMS_DOMAIN:12001/finish"
 ```
 
-Or manually:
+The KMS switches to HTTPS on the same port. Check it, then open the port to your apps:
 
 ```bash
-gcloud compute instances delete dstack-kms --zone=us-central1-a
-gcloud compute images delete dstack-kms-boot
-gcloud compute images delete dstack-kms-shared
+curl -sk "https://$KMS_DOMAIN:12001/prpc/GetMeta?json" | jq '{k256_pubkey, kms_contract_address, chain_id}'
+dstack-cloud fw remove 12001
+dstack-cloud fw allow 12001
 ```
 
----
+`k256_pubkey` must match `bootstrap-info.json`, and the contract address and chain ID must be yours.
 
-## Next Steps
+## Add a second KMS
 
-- [Register Workload Measurements](/dstack-cloud/register-enclave-measurement)
-- [KMS and Key Delivery](/dstack-cloud/kms-and-key-delivery)
-- [Attestation Integration](/dstack-cloud/attestation-integration)
-- [Deploy On-chain KMS Smart Contracts](/dstack-cloud/deploy-onchain-kms)
+A second KMS copies the root keys from the first one, so you can lose or replace either.
+
+1. Deploy it with the same steps, up to and including Step 4. Use another project, instance name and domain. Each KMS must be authorized on the contract, because they check each other.
+2. In the first KMS's project, open its admin port to the second KMS only: `dstack-cloud fw allow 12002 --source SECOND_KMS_IP/32`. Close it with `dstack-cloud fw remove 12002` when you finish.
+3. Instead of `Onboard.Bootstrap`, call `Onboard.Onboard` on the second KMS, then `/finish`. Follow [Adding KMS replicas](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/deployment.md#adding-kms-replicas-onboarding).
+4. Check that `GetMeta` returns the same `k256_pubkey` on both.
+
+<Warning>
+The onboarding request carries the first KMS's admin token over plain HTTP. Send it only over a private network or an SSH tunnel.
+</Warning>
+
+## Next steps
+
+- [Authorize a workload](/dstack-cloud/register-enclave-measurement)
+- [Hand contract ownership to a multisig](/dstack-cloud/deploy-onchain-kms#step-3-hand-over-ownership)
+- [Monitor the KMS](/dstack-cloud/runbook#monitoring)
