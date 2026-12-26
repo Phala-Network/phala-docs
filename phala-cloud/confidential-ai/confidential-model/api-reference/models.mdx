@@ -74,33 +74,23 @@ curl https://inference.phala.com/v1/models
 | `pricing.audio_transcription` | Price in USD per second of input audio for transcription models, billed per started second |
 | `providers` | Provider identifiers for active deployments that can serve the model; confidentiality is described by `is_tee`, not by this field alone. |
 | `input_modalities` | Supported input types, such as `text` or `image` |
-| `output_modalities` | Supported output types, such as `text`, `embeddings`, or `decisions` |
+| `output_modalities` | Supported output types, such as `text`, `image`, `transcription`, `embeddings`, or `decisions` |
+| `supported_endpoints` | API paths that serve the model |
 | `supported_parameters` | Request parameters accepted by the model |
 | `supported_features` | Higher-level capabilities declared by the model, such as `tools`, `reasoning`, or `structured_outputs` |
+| `uncensored` | `true` on models the service marks as uncensored; omitted otherwise |
+| `hugging_face_id` | Hugging Face repository of the model, when published |
+| `alias_target` | On a `-latest` ID only: the model it points to now |
 | `reasoning` | Optional reasoning controls: `mandatory`, `default_enabled`, `supported_efforts`, `default_effort`, and `supports_max_tokens` |
+
+## Latest aliases
+
+IDs ending in `-latest`, such as `z-ai/glm-flash-latest`, are aliases. An alias can move to a newer model, so use an exact model ID when you need a fixed one. `alias_target.slug` names the current model.
 
 ## Decision models
 
 Models with `"decisions"` in `output_modalities`, such as `jaredpalmer/kev-4b`, answer typed questions through [`POST /v1/systemone`](/phala-cloud/confidential-ai/confidential-model/api-reference/systemone). They do not serve chat completions and do not stream.
 
-## Find Verifiable TEE Models
+## Catalog flags and proof
 
-Filter for models that can be served confidentially:
-
-```bash
-curl "https://inference.phala.com/v1/models?tee=true" | \
-  jq -r '.data[].id'
-```
-
-`is_tee: true` means the model can be served confidentially. To require attestation for a specific request rather than reading the catalog flag, use [Attested Routing](/phala-cloud/confidential-ai/confidential-model/attested-routing). The receipt remains the per-response proof: read the `x-receipt-id` header, then verify it with [Attestation Report](/phala-cloud/confidential-ai/confidential-model/api-reference/attestation) and [Get Receipt](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts).
-
-## Find Zero-Data-Retention Models
-
-`is_tee` and `zdr` describe different properties. `is_tee` says a model can run inside a verified TEE, which constrains who can read memory during execution. Zero data retention says the upstream serving route does not keep prompt or completion content after serving the request. Filter for it with the query parameter rather than inferring it from `is_tee`:
-
-```bash
-curl -s "https://inference.phala.com/v1/models?zdr=true" | \
-  jq -r '.data[].id'
-```
-
-To route a request under the same constraint, send `provider: {"zdr": true}` in the request body. See [Zero Data Retention](/phala-cloud/confidential-ai/confidential-model/zero-data-retention).
+`is_tee: true` means the model can be served confidentially. It does not say anything about [data retention](/phala-cloud/confidential-ai/confidential-model/zero-data-retention). The proof for one response is its receipt: read the `x-receipt-id` header, then [verify the response](/phala-cloud/confidential-ai/verify/verify-signature).
