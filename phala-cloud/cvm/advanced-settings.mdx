@@ -47,30 +47,14 @@ With `requirements.ephemeral_data_disk` set to `true`, the CVM starts every boot
 
 ## Annotations
 
-Annotations sit behind a feature flag and are available on request. Without it, every annotations request, and a create request that carries annotations, fails with `403` and `ERR-03-049`.
-
-Annotations are key/value labels for tools on the host, for example a wrapper that reads the VM's settings to place its memory or pin its vCPUs. The node keeps them with the VM.
+Annotations are key/value labels for tools on the host, for example a wrapper that places the VM's memory. They are available on request. Without the feature flag, the request fails with `403` and `ERR-03-049`.
 
 They are host configuration, not part of your app. They never reach the CVM, are not measured and are not part of the compose hash, so attestation does not cover them. Do not rely on them for security.
 
-### How do I set annotations?
-
-- At create: add an `annotations` map to the create request.
-- On an existing CVM: `PUT /cvms/{cvm_id}/annotations` with `{"annotations": {"memory_tier": "fast"}}`. This replaces all annotations. To clear them, send `{"annotations": {}}`.
-- To read them: `GET /cvms/{cvm_id}/annotations`.
-- From the CLI: [`phala annotations`](/phala-cloud/phala-cloud-cli/annotations) shows them, and `phala annotations <cvm-id> memory_tier=fast` sets a key and keeps the others.
-
-Keys must not be empty. The node must run dstack VMM 0.6.1 or newer, or the request fails with `ERR-03-050`.
-
-Setting annotations does not restart the CVM. Some host tools read them only when the VM starts. For those, restart the CVM after you change them.
-
-### Do annotations follow the CVM?
-
-Phala Cloud does not keep annotations as part of the CVM's state and never restores them. The node holds them. The audit record of a create request may include the annotations it carried.
-
+- Set them with an `annotations` map in the create request, or with `PUT /cvms/{cvm_id}/annotations`, which replaces all annotations. Read them with `GET /cvms/{cvm_id}/annotations`. From the CLI, use [`phala annotations`](/phala-cloud/phala-cloud-cli/annotations).
+- The node must run dstack VMM 0.6.1 or newer, or the request fails with `ERR-03-050`.
+- Setting annotations does not restart the CVM. Restart it if your host tool reads them only when the VM starts.
 - A replica starts without annotations. Set them again on the replica.
-- A CVM moved to another node keeps whatever its VM settings on the node carry.
-- Other updates to the CVM never change them.
 
 ## Other runners
 

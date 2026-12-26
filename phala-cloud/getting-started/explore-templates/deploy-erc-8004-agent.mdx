@@ -1,40 +1,13 @@
 ---
-title: "Deploy ERC-8004 Agent in 5 Minutes"
+title: "Deploy ERC-8004 Agent"
 description: "Deploy a verifiable ERC-8004 Trustless Agent using Phala Cloud's VibeVM with TEE attestation"
 ---
 
-## TL;DR
+[ERC-8004](https://eips.ethereum.org/EIPS/eip-8004) defines onchain registries where agents can be found and identified. A signature alone only proves that an agent holds a key. Run the agent in a Confidential VM (CVM), and its attestation also proves where the code ran.
 
-- **ERC-8004** gives us onchain primitives to register and discover *trustless agents*.
-- To make those registrations meaningful, you want verifiable runtime evidence, not just a signature.
-- **Confidential VMs (CVMs)** running **dstack** to deliver **deterministic key derivation** + **remote attestation** so your agent can prove *where* it executed.
-- **Phala Cloud** wraps this in a bow: VibeVM templates, an onchain KMS/registry workflow, and (optionally) Confidential Inference support.
-- This post walks the whole flow: deploy a CVM → produce attestation → register identity on Sepolia → verify via **TEERegistry**.
+In this guide you deploy a CVM, produce an attestation, register the agent on Sepolia, and verify it through **TEERegistry**.
 
 <iframe width="100%" height="400" src="https://www.youtube.com/embed/OP99InL0cU8" title="Deploy ERC-8004 Agent Overview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-
----
-
-## Why Trustless Agents Matter
-
-Distributed systems increasingly outsource work to off-chain agents—indexers, oracles, model inference, payment relays. When an agent signs a statement or moves value, a bare signature only proves **key possession**, not execution context. The missing link is provenance: *did this response come from the runtime I expect?*
-
-**ERC-8004** gives us a compact onchain model for agent identity and discovery. Pair it with TEE-backed CVMs and you get the runtime receipts you've been wishing for: **attested execution**. Explore more [confidential AI agent use cases](https://phala.com/solutions/ai-agents) and implementations.
-
----
-
-## What's broken today (and how we fix it)
-
-- Agents are usually deployed ad hoc; signed responses alone don't say anything about *where* the code ran.
-- Keys can be copied; logs can be forged; environments can be jailbroken.
-- What agents actually need:
-    1. **Deterministic key material** derived inside the runtime.
-    2. **Remote attestation** that binds keys + code measurements to a platform identity.
-    3. **Onchain discovery** so other contracts/clients can programmatically verify them.
-
-ERC-8004 covers the onchain identity/registry. **TEEs + CVMs** supply runtime evidence. **Phala Cloud** ties it all together with templates, SDKs, and an onchain governance/KMS model.
-
----
 
 ## Deploy Your ERC-8004 Agent in TEE
 
@@ -52,31 +25,23 @@ ERC-8004 covers the onchain identity/registry. **TEEs + CVMs** supply runtime ev
 
 ### 2) Configure the CVM
 
-- **OS:** `dstack-dev-0.5.x` or newer
-- **Instance:** Large TDX, **4 vCPU**, **8 GB RAM**, **>40 GB storage**
-- **Set Encrypted Secrets (remember to change the password):**
+- **Operating system:** a `dstack-dev-0.5.x` image
+- **Instance type:** `tdx.large`, with a disk larger than 40 GB
+- **Secrets** (use a strong password of your own):
 
     ```bash
     VIBEVM_AUTH_ENABLED=true
     VIBEVM_USERNAME=vibe
-    VIBEVM_PASSWORD=vibevm4454
+    VIBEVM_PASSWORD=<your-password>
     GITHUB_REPO=https://github.com/Phala-Network/erc-8004-tee-agent
     # optional if the repo is private
     GH_TOKEN=<token>
     ```
 
-![CVM Configuration](./images/erc-8004-agent/config.jpg)
-
-<Note>
-**Tip:** GH_TOKEN only needed for private repos.
-</Note>
-
 ### 3) Deploy & open VibeVM
 
 - Click **Deploy** and let provisioning finish.
-- Open **View details → Networks** and click the URL with port **8080** to open the frontend.
-
-![Network Details](./images/erc-8004-agent/network-details.jpg)
+- Open your app, go to **Networking**, and click the URL with port **8080** to open the frontend.
 
 ### 4) Sign into the VibeVM frontend
 
@@ -155,10 +120,6 @@ flowchart LR
   AttestationService --> TEERegistry
   IdentityRegistry --> TEERegistry
 ```
-
-## Conclusion
-
-ERC-8004 + TEE on **Phala Cloud** give you a practical path to trustless agents: deterministic keys, remote attestations, and onchain identity—wrapped in a dev flow that feels like spinning up a regular VM, just with superpowers.
 
 ## Resources
 

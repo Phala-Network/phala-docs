@@ -3,28 +3,21 @@ description: Deploy your first TEE application on Phala Cloud using the web UI.
 title: CVM Deployment
 ---
 
-<Note type="warning">
-Make sure you have [created your Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account) before continuing.
-</Note>
+In this tutorial, you deploy a Jupyter Notebook inside a Confidential VM (CVM) and verify its TEE proof. At the end, you have a running app with a public HTTPS endpoint.
 
-In this tutorial, you deploy a Jupyter Notebook inside a Confidential VM (CVM) on Phala Cloud and verify its TEE proof. By the end, you'll have a running application with a public HTTPS endpoint secured by hardware-level encryption.
+You need a [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account) with a card or Balance.
 
-## Prerequisites
+## Step 1: Open the deploy form
 
-- A [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account)
-- Basic familiarity with Docker Compose
+Open **Compute** in your workspace and click **Deploy**. The form has five steps: **Workload**, **Compute**, **Secrets**, **Network** and **Review**.
 
-## Step 1 — Open the Deploy Page
+## Step 2: Set the workload
 
-Navigate to your workspace and click the **Deploy** button in the top-right corner of the CVMs page.
+In the **Workload** step:
 
-## Step 2 — Configure Your CVM
-
-On the Deploy page, fill in the following:
-
-1. **Name**: Enter a name for your CVM (e.g., `my-first-cvm`).
-
-2. **docker-compose.yml**: Replace the default content with the Jupyter Notebook configuration below:
+1. Enter a **Name**, for example `my-first-cvm`.
+2. Keep **Phala** as the **Key provider**. It needs no wallet.
+3. Choose **Bring your own compose** and replace the content with this:
 
     ```yaml
     services:
@@ -40,75 +33,47 @@ On the Deploy page, fill in the following:
         command: "start-notebook.sh --NotebookApp.token=${TOKEN}"
     ```
 
-<Frame caption="Deploy page with CVM name and docker-compose.yml editor">
-    <img src="/images/getting-started/deploy-top.png" alt="Deploy page showing name field set to my-first-cvm and docker-compose.yml editor with Jupyter Notebook configuration" />
-</Frame>
+## Step 3: Choose the machine
 
-3. **Key provider**: Select **Phala** (no wallet setup needed for testing).
+In the **Compute** step, keep **CPU TEE** and the `tdx.small` instance type. Leave **Region** on **Auto**, or pick one close to you. See [pricing](https://phala.com/pricing) for all sizes.
 
-4. **Region**: Choose a region closest to you (e.g., **US West**).
+## Step 4: Set the login token
 
-5. **Instance Type**: Keep the default **CPU TEE** with **Small TDX Instance** (1 vCPU, 2GB RAM).
-
-## Step 3 — Set Encrypted Secrets
-
-Scroll down and expand the **Encrypted Secrets** section. Add the following key-value pair:
+In the **Secrets** step, add this variable in the **Secrets** card. Use a token of your own, because anyone who has it can run code in your notebook.
 
 | Key | Value |
 |-----|-------|
-| `TOKEN` | `phala` |
+| `TOKEN` | `<your-token>` |
 
-This sets the Jupyter Notebook login token. The `TOKEN` variable is referenced in the `command` field of the compose file as `${TOKEN}`. Encrypted Secrets are end-to-end encrypted between you and your CVM.
+The compose file reads it as `${TOKEN}`. Secrets are encrypted in your browser, and only your CVM can decrypt them.
 
-<Frame caption="Encrypted Secrets with TOKEN variable">
-    <img src="/images/getting-started/deploy-secrets.png" alt="Encrypted Secrets section expanded showing TOKEN key set to phala value" />
-</Frame>
+## Step 5: Deploy
 
-## Step 4 — Deploy
+Keep the defaults in the **Network** step. In the **Review** step, check the settings and click **Deploy**. Wait until the status of the new instance is **running**.
 
-Click the **Deploy** button. You'll be redirected to the CVMs page where your CVM will show a **starting** status. This typically takes 1–2 minutes. Once ready, the status changes to **running**.
+## Step 6: Open your app
 
-<Frame caption="CVM running on the CVMs page">
-    <img src="/images/getting-started/cvm-running.png" alt="CVMs page showing my-first-cvm with running status, tdx.small instance on prod5" />
-</Frame>
+Open your app and go to **Networking** in the sidebar to find its public URL. It looks like this:
 
-## Step 5 — Access Your Application
-
-Click **Overview** on the CVM card, then click **Home** in the sidebar. Expand the **INGRESS** section to find your application's public endpoint URL.
-
-<Frame caption="Endpoint URL in the INGRESS section">
-    <img src="/images/getting-started/cvm-endpoint.png" alt="CVM Home page showing INGRESS section expanded with HTTPS endpoint URL" />
-</Frame>
-
-The endpoint URL follows this pattern:
-
-```
+```text
 https://<app-id>-<port>.dstack-pha-<node>.phala.network
 ```
 
-- **App ID**: Your CVM's unique identifier
-- **Port**: The external port mapped in your compose file (`8080` in this example)
-- **Node**: The infrastructure node running your CVM
+The port is the external port in your compose file, `8080` here. Open the URL and log in with your token. If the page does not load yet, the container may still be starting. Check its [logs](/phala-cloud/monitoring/public-logs).
 
-Open the endpoint URL in your browser. You'll see the Jupyter Notebook login page. Enter the token `phala` (the value you set in Encrypted Secrets) to access the notebook.
+## Step 7: Verify the TEE proof
 
-## Step 6 — Verify TEE Proof
+1. In your app, go to **Attestations** > **Verify** and open the **Instances running now** tab.
+2. Select the **Quote** row, then **Open in proof.t16z.com**.
 
-Navigate to **Attestations** in the sidebar to view the Remote Attestation report for your CVM. This report proves your application is running inside a genuine TEE.
+The TEE Attestation Explorer checks the quote and gives you a page you can share. If the report is not there yet, try again later. See [Get and Verify Attestation](/phala-cloud/getting-started/attestation) for more.
 
-Click **Check Attestation** to open the [TEE Attestation Explorer](https://proof.t16z.com/), where you can verify the attestation quote. You can share this proof with anyone to demonstrate that your application runs in a secure, confidential environment.
+## Clean up
 
-For more details on attestation, see [Get Attestation and Verify](/phala-cloud/getting-started/attestation).
-
-<Note type="info">
-Attestation reports may take a few minutes to become available after deployment.
-</Note>
+A running CVM is billed until you stop it, and its disk until you delete it. To stop all charges, open the instance's three-dot menu and choose **Destroy**.
 
 ## Next Steps
 
-Now that you've deployed your first CVM, explore further:
-
-- [Create CVMs with Docker Compose](/phala-cloud/cvm/create-with-docker-compose) — advanced configuration options
-- [Deploy from CLI](/phala-cloud/phala-cloud-cli/start-from-cloud-cli) — deploy and manage CVMs from your terminal
-- [Explore Templates](/phala-cloud/getting-started/explore-templates/overview) — pre-built setups for common frameworks
-- [Security Architecture](/phala-cloud/security-and-privacy/security-architecture) — understand how Phala Cloud protects your data
+- [Create CVMs with Docker Compose](/phala-cloud/cvm/create-with-docker-compose)
+- [Deploy from the CLI](/phala-cloud/phala-cloud-cli/start-from-cloud-cli)
+- [Explore Templates](/phala-cloud/getting-started/explore-templates/overview)

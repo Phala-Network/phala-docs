@@ -34,9 +34,9 @@ No, it's encrypted on the client side and sent to the CVM using X25519 encryptio
 
 ### Can Docker logs be accessed by any other part, including the host OS?
 
-Docker logs are not end-to-end encrypted. When **Public Logs** is enabled, anyone with a container's log URL can view its output without signing in to Phala Cloud. To get the URL, open the CVM detail page, click **Logs**, select the container under **Docker Containers**, then choose **Open in New Window** and copy the URL from the browser address bar.
+Docker logs are not end-to-end encrypted. When **Public Logs** is enabled, workspace members can get a signed URL for each container's log. Anyone who holds that URL can open it for 5 minutes without signing in.
 
-For an existing CVM, manage this setting under **Settings → Worker Attestation Visibility Settings → Public Logs**. When **Public Logs** is disabled, Phala Cloud does not provide Docker log URLs. Use a [private log viewer](/phala-cloud/monitoring/private-log-viewer) or forward logs to a private external service instead. Changing the setting restarts the CVM.
+To keep logs private, turn **Public Logs** off under **Settings → Visibility & Telemetry**. This restarts the CVM. See [Public Logs](/phala-cloud/monitoring/public-logs) and [Private Log Viewer](/phala-cloud/monitoring/private-log-viewer).
 
 ### Is application data persistent on the disk?
 
@@ -88,18 +88,15 @@ The docker volume is persisted in the TEE encrypted volume. By default it's not 
 
 Yes, Phala Cloud supports sending encrypted values (e.g., Twitter API keys/secrets) through the API. You must encrypt the variables locally before sending them. The encrypted values can then be included in your deployment request.
 
-You can also send them through the feature of Encrypted Environment Variable. If you use CLI, you can set it like [here](https://github.com/Phala-Network/phala-cloud-cli?tab=readme-ov-file#environment-variables-management), or if you on the Cloud UI, use the "Encrypted Environment Variables" feature during VM creation.
+You can also send them through the feature of Encrypted Environment Variable. With the CLI, pass them with [`phala deploy -e`](/phala-cloud/cvm/set-secure-environment-variables#set-secrets-via-cli). In the dashboard, use the **Secrets** step when you create the CVM.
 
 ### How long does it take to deploy a Docker image in Phala Cloud?
 
-Deployment time depends on the Docker image size and decompression requirements:
-
-* A small Python-based image (e.g., kennethreitz/httpbin) typically takes about 1-2 minutes.
-* A larger image like ElizaOS/Eliza (1.4GB) takes 20-25 minutes, with most time spent decompressing after a fast pull.
+It depends mostly on the size of your Docker image. The CVM has to download and decompress the image before your app starts, and decompression can take longer than the download. Use a small image to start faster.
 
 ### How fast can a simple program (e.g., multiplying two numbers) execute in a TEE?
 
-Execution speed for a simple operation like multiplying two numbers within a TEE depends on the setup. If the TEE environment (e.g., a Docker container) is already running, execution is near-instantaneous (milliseconds), similar to non-TEE environments. However, if deployment or cold start is required, the total time includes the container pull and decompression (1-2 minutes, as above). For a function-as-a-service (FaaS) experience with seconds-scale execution, the TEE server must be pre-deployed and running, not started on-demand.
+Execution speed for a simple operation like multiplying two numbers within a TEE depends on the setup. If the TEE environment (e.g., a Docker container) is already running, execution is near-instantaneous (milliseconds), similar to non-TEE environments. However, if deployment or cold start is required, the total time includes the container pull and decompression. For a function-as-a-service (FaaS) experience with seconds-scale execution, the TEE server must be pre-deployed and running, not started on-demand.
 
 ### Can I update specific environment variables for a deployed Docker image without changing the entire set?
 
@@ -121,11 +118,11 @@ This reduces overhead (e.g., from multiple OS instances) and can lower costs. Ph
 
 ### What endpoint do I use to view logs for a specific instance?
 
-To access logs for a specific instance, if you use Cloud UI, you can check the log on the container page. If you use the Cloud API, you can use the endpoint GET /api/v1/cvms/app\_\<app\_id>/composition. This returns details about all containers within the Compute VM (CVM), including the log endpoint for each. Replace \<app\_id> with your instance’s unique identifier. Find the full API specification at /phala-cloud/phala-cloud-api/overview. Ensure you authenticate with your API key in the x-api-key header.
+In the dashboard, click **Logs** on the instance page. See [Public Logs](/phala-cloud/monitoring/public-logs). From a script, see [Fetch Logs over HTTP](/phala-cloud/monitoring/log-api).
 
 ### Can I set my own TLS certificate for my CVM network access?
 
-Yes. After configuring your certificates, expose port `8080:443` in your Docker Compose file. To access the service over your TLS certificate, use the public endpoint from the Network section and append `s` to the port number — for example, `<id>-8080s.<base_domain>`.
+Yes. After configuring your certificates, expose port `8080:443` in your Docker Compose file. To access the service over your TLS certificate, use the public endpoint from **Networking** in your app and append `s` to the port number — for example, `<id>-8080s.<base_domain>`.
 
 ### How does Phala Cloud ensure that the data in a CVM isn’t accessed by other programs running in the same machine?
 
@@ -139,7 +136,7 @@ Once the application is running, you can prove this by providing the RA Report, 
 
 You can verify the Attestation Report with [Automata's onchain DCAP verifier](https://github.com/automata-network/automata-dcap-attestation) written in Solidity and deployed on multiple blockchains.
 
-To verify the report, user can get the report hex data from Phala Cloud dashboard “Attestation” tab, and call the smart contract method verifyAndAttestOnChain, check the example [here](https://github.com/Leechael/ra-quote-explorer/blob/37a86a96f0f5059359b33fdb61b1f507fd1ca291/src/components/onchain_attestation.tsx#L152).
+To verify the report, user can get the report hex data from **Attestations** > **Verify** in the Phala Cloud dashboard, and call the smart contract method verifyAndAttestOnChain, check the example [here](https://github.com/Leechael/ra-quote-explorer/blob/37a86a96f0f5059359b33fdb61b1f507fd1ca291/src/components/onchain_attestation.tsx#L152).
 
 ## Pricing and Resources
 
@@ -154,37 +151,26 @@ See the [pricing page](https://cloud.phala.com/about/pricing) for current rates 
 
 ### How do I pay for CVMs, GPU instances, and Confidential Inference? {#how-do-i-pay-for-cvms-gpu-instances-and-private-ai}
 
-Your workspace has one Balance. It pays for CVMs, GPU instances, and Confidential Inference. You top it up in the dashboard, or turn on auto-topup to charge your card when Balance drops below an amount you choose. Auto-topup checks every hour.
+Your workspace has one Balance. It pays for CVMs, GPU instances, and pay-as-you-go Confidential Inference. You top it up in the dashboard, or turn on auto-topup to charge your card when Balance drops below an amount you choose. Auto-topup checks every hour.
 
 - **Gifted credits** (for example from a promotion code) pay for CVMs and GPU instances first, then your Balance pays. Gifted credits never pay for Confidential Inference. A welcome credit goes into your Balance.
-- **Confidential Inference** (shown as **Private AI** in the dashboard) only uses Balance. We move money from your Balance to Confidential Inference every 5 minutes as you use it. There is no separate Confidential Inference top-up and no minimum.
+- **Confidential Inference** (shown as **Private AI** in the dashboard) has no separate top-up. We move money from your Balance as you use it. Monthly Private AI plans are paid by card, not from Balance.
 - **With a card** (post-paid, the default when you add one), your CVMs keep running when Balance runs out. We charge your card for the rest.
 - **Without a card**, top up first. Your CVMs stop when Balance reaches $0.
 
-When you add a card, we charge $1 to check it and refund it right after.
+When you add a card, we run a [card check](/phala-cloud/getting-started/sign-up-for-cloud-account). For all billing rules, see the [billing page](https://cloud.phala.com/about/billing).
 
 ### Can I get a refund, and do top-ups expire?
 
 You can get a refund for a top-up within 24 hours of paying it, for the part you have not used. Each top-up expires one year after you paid it. Gifted credits also expire one year after we give them. See the [billing page](https://cloud.phala.com/about/billing) for details.
 
-### What kind of user levels do we have on Phala Cloud?
-
-* **Pro**: Paid users with self-service capabilities
-* **Enterprise**: Customized pricing, available through Business Development only
-
 ### What are the account tier limits?
 
-| Tier | Max CVMs | Max vCPUs | Max Memory | Max Total Disk |
-|------|----------|-----------|------------|----------------|
-| **Tier 1** | 8 | 16 | 32GB | 160GB |
-| **Tier 2** | 16 | 32 | 64GB | 1TB |
-| **Enterprise** | Unlimited | Unlimited | Unlimited | Unlimited |
+Your tier limits how many CVMs, vCPUs, memory and disk you can use. See the [pricing page](https://cloud.phala.com/about/pricing) for the current limits. Stopped CVMs do not count, and the limits do not apply to GPU rentals.
 
-New accounts start at Tier 1. Contact cloud@phala.network to upgrade.
+New accounts start at Tier 1 and move to Tier 2 automatically, based on how much you have spent. For Enterprise, contact cloud@phala.network.
 
-<Note>
-Check your tier limits before you deploy several CVMs. If you go over your limits, you get a "No available nodes found" error.
-</Note>
+If you go over a limit, the dashboard shows **Resource Limit Reached**.
 
 ### What is the billing granularity for Phala Cloud? Is it by hour or minute?
 
@@ -196,21 +182,22 @@ Check your tier limits before you deploy several CVMs. If you go over your limit
 
 For On-Demand Confidential GPU (e.g., H200):
 - **Minimum charge**: Each instance has a minimum rental period, charged upfront when you order. For example, H200 and B300 instances have a 24-hour minimum. Check the [pricing page](https://cloud.phala.com/about/pricing) for current hourly rates.
-- **When billing starts**: Only when the instance is actually launched
-- Topping up your Balance or configuring Docker settings does not incur charges
-- GPU instances use Gifted credits first, then your Balance
-- Usage beyond the minimum period is billed by the minute at the hourly rate
-- If you stop and restart later, the minimum charge applies again
+- **When billing starts**: Only when the instance is launched. Topping up or editing settings costs nothing.
+- **After the minimum period**: You pay by the minute at the hourly rate. Gifted credits are used first, then your Balance.
+- **To stop the cost**: End the rental. This deletes the machine and its disk. You cannot stop or delete the machine while the rental is active.
 
-For commitment plans (30 or 180 days), you get lower hourly rates.
+For commitment plans (30 or 180 days), you pay for the full term when you order and get a lower hourly rate. The plan renews by itself unless you turn auto-renew off.
+
+Once the machine starts, neither the on-demand minimum nor a commitment term is refunded. See the [billing page](https://cloud.phala.com/about/billing) for details.
 
 ### What happens if my Balance reaches zero?
 
 It depends on whether your workspace has a card.
 
 * **With a card** (post-paid, the default when you add one): your CVMs keep running, and we charge your card for the usage beyond your Balance.
-* **Without a card**: your CVMs stop. We keep the data of stopped CVMs for 30 days. After that, we may delete it. Top up within those 30 days to get everything back.
-* **Confidential Inference** stops when your Balance is too low to fund it. Your API keys stay on, and calls work again within about 5 minutes after you top up.
+* **Without a card**: your CVMs stop and your workspace is suspended. We keep the data of stopped CPU CVMs for at least 30 days, and we email you before we delete anything. After you top up and pay what you owe, start your CVMs again yourself.
+* **On-demand GPU rentals**: when Balance runs out after the minimum period, the rental ends and its data is deleted.
+* **Confidential Inference** stops when your Balance is too low to fund it. Your API keys stay on, and calls work again soon after you top up.
 
 To avoid running out, turn on auto-topup on the Billing page. Enterprise customers can contact cloud@phala.network for custom terms.
 
@@ -218,7 +205,7 @@ To avoid running out, turn on auto-topup on the Billing page. Enterprise custome
 
 Yes, Phala implements several measures:
 
-* Adding a card runs a $1 card check (refunded right after) to prevent automated registrations
+* Adding a card runs a card check to prevent automated registrations
 * Gifted credits do not pay for Confidential Inference; it is paid from your Balance
 * Free VMs may be offered when they don't impact paying users
 * Certain Docker base images may be blocked if they've been used for abuse

@@ -6,27 +6,9 @@ title: 2FA for FHE/MPC Systems
 
 ## Introduction
 
-Fully Homomorphic Encryption (FHE) and Multi-Party Computation (MPC) are foundational technologies for privacy-preserving computation, enabling operations on encrypted data without decryption. However, their adoption in real-world systems, particularly blockchain and decentralized networks, faces challenges such as computational overhead, key management risks, and trust assumptions. This chapter explores how Phala Network's TEE can act as a 2FA mechanism to enhance the security and practicality of FHE/MPC workflows.
+Fully Homomorphic Encryption (FHE) and Multi-Party Computation (MPC) compute on encrypted data without decrypting it. Real systems still have to protect their keys and trust that participants do not collude. A TEE adds a second factor: hardware isolation and attestation for the parts that hold keys or see plaintext.
 
 Check out earlier thoughts on **[SGX as 2FA for FHE/MPC](https://ethresear.ch/t/sgx-as-2fa-for-fhe-mpc/19780)** and **[Drawbacks in FHE Blockchain and how TEE can help](https://collective.flashbots.net/t/drawbacks-in-fhe-blockchain-and-how-tee-can-help-it/3642)**
-
-## Challenges in FHE/MPC Systems
-
-**Key Management Risks**
-- Secure key generation, storage, and usage are critical vulnerabilities
-- Key compromise threatens data confidentiality and computation integrity
-- Software-based solutions remain susceptible to memory attacks and insider threats
-
-**Performance Limitations**
-- FHE introduces significant computational overhead, impractical for time-sensitive applications
-- MPC reduces individual computation but increases network communication and coordination costs
-- Both technologies face scalability challenges in high-throughput environments
-
-**Trust Vulnerabilities**
-- Systems rely on honest-majority assumptions that weaken with participant count
-- Collusion attacks become feasible when economic incentives align for malicious actors
-- Lack of accountability mechanisms when malicious behavior occurs
-- Threshold schemes vulnerable to withholding attacks that prevent result finalization
 
 ## TEE as a 2FA Mechanism: Architectural Overview
 TEEs provide hardware-enforced isolation for sensitive operations, combining the benefits of TEE with cryptographic protocols. When integrated with FHE/MPC, TEEs act as a secondary trust layer, ensuring:
@@ -41,11 +23,11 @@ TEEs provide hardware-enforced isolation for sensitive operations, combining the
 
 - MPC nodes build a docker image and deploy it to [Phala Cloud](https://cloud.phala.com/register?invite=PHALAWIKI), see the [tutorial](/phala-cloud/cvm/create-with-docker-compose).
 
-1. A master key is generated inside an TEE and never exposed externally.
+1. A master key is generated inside a TEE and never exposed externally.
 
 2. The MPC node signs a public verification key, which is shared with the network.
 
-3. The MPC node generate a attestation proof that prove the key generation and storage are done in a genuine TEE.
+3. The MPC node generates an attestation that proves the key generation and storage are done in a genuine TEE.
 
 For FHE Computation:
 

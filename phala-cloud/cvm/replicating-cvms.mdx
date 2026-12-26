@@ -51,7 +51,7 @@ Before replicating:
 
 For Onchain KMS workflows only:
 
-- **Gas** in your signing wallet on the chain the DstackApp lives on, typically Base. 0.001 ETH is enough for the first few transactions.
+- **Gas** in your signing wallet on the chain the DstackApp lives on, typically Base.
 - **An RPC URL** for that chain. The CLI uses a default public endpoint, or you can pass `--rpc-url` / set `ETH_RPC_URL`.
 - **Either a private key** (to allow and replicate in one step) **or a multisig wallet** (for manual approval).
 
@@ -64,7 +64,7 @@ The dashboard wraps replication in a single "Scale" action on the app detail pag
 1. Open the app detail page for the application you want to scale.
 2. Click **Scale** to open the Scale dialog. The dialog shows the current list of replicas and lets you add or remove instances.
 3. **Pick a source configuration.** If your app has multiple live configurations (different compose hashes), choose the one you want to replicate. If there is only one, the dashboard selects it automatically.
-4. **Choose a target node.** Leave it on **Auto** to let the platform schedule the replica, or pick a specific node from the list. The list is filtered to nodes your workspace can deploy to.
+4. **Choose a target node.** Leave it on **Same as source (default)**, or pick a specific node from the list. The list is filtered to nodes your workspace can deploy to.
 5. **Set the number of replicas to add.** Use the `+` / `−` controls, then click the add button.
 6. The dashboard creates replicas one by one and shows their status as they provision.
 
@@ -108,21 +108,7 @@ phala cvms replicate <cvm-id>
 
 `<cvm-id>` can be a CVM UUID, an `app_id`, or a unique CVM name. Prefer UUIDs in scripts. Names can collide, and `app_id` is ambiguous when an app has more than one live configuration (see [Multi-instance apps](#multi-instance-apps) below).
 
-On success the CLI prints the new replica's UUID, node, and dashboard URL:
-
-```text
-Source CVM ID:   app_abc123
-Team:            my-workspace
-CVM UUID:        550e8400-e29b-41d4-a716-446655440000
-App ID:          0x1234567890abcdef1234567890abcdef12345678
-Name:            my-app-replica-1
-Status:          provisioning
-Node:            prod6 (ID: 5)
-vCPUs:           2
-Memory:          4096 MB
-Disk Size:       40 GB
-App URL:         https://cloud.phala.com/my-workspace/apps/0x1234567890abcdef1234567890abcdef12345678/instances/550e8400-e29b-41d4-a716-446655440000
-```
+On success the CLI prints the new replica's UUID, node, and dashboard URL.
 
 ### Replicating with new environment variables
 

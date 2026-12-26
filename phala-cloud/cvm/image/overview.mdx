@@ -23,7 +23,7 @@ As the architecture shown below, multiple docker containers can run inside one s
 
 The container uses dstack API to communicate with the underlying `dstack-guest-agent`. `dstack-guest-agent` is the component that is responsible to setup the CVM environment, do remote attestation, and manage the whole lifecycle of docker containers, running inside CVM.
 
-`dstack-guest-agent` communicates with a decentralized Key Management Service (KMS), that derives deterministic encryption keys for the application. The keys will be utilized to encrypt storage specific to the application and to protect the its data integrity. With KMS operating independently from any specific TEE instance, your applications avoid vendor lock-in and can be securely migrated between different hardware environments without any data loss.
+`dstack-guest-agent` communicates with a decentralized Key Management Service (KMS), that derives deterministic encryption keys for the application. The keys will be utilized to encrypt storage specific to the application and to protect its data integrity. With KMS operating independently from any specific TEE instance, your applications avoid vendor lock-in and can be securely migrated between different hardware environments without any data loss.
 
 <Frame>
     <img src="/images/dstack-cvm-arch.png" alt="dstack CVM architecture diagram showing dstack API, dstack-guest-agent components, and decentralized KMS integration" />
@@ -37,4 +37,4 @@ When the application launched successfully, the RA Report can be exported with s
 
 Now that there is an introduction to the dstack, we can begin the fun part of building on the SDK. There are a few ways to get started depending on your starting point. Let's take a look at the options in [Getting Started](/phala-cloud/getting-started/overview).
 
-Or if you are interested in building on Phala Cloud without runing dstack at your own hardware, you can check out the [Phala Cloud](/) page.
+Or if you are interested in building on Phala Cloud without running dstack on your own hardware, you can check out the [Phala Cloud](/) page.
