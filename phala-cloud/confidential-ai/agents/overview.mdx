@@ -10,7 +10,7 @@ description: Connect coding agents to Confidential Inference through Private AI 
 
 <Steps>
   <Step title="Install Private AI Proxy and Sign In">
-    [Install the desktop app or CLI](/phala-cloud/confidential-ai/agents/private-ai-proxy#install). Add a profile and choose **Phala**. Sign in with a Phala account or paste a key from **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+    [Install the desktop app or CLI](/phala-cloud/confidential-ai/agents/private-ai-proxy#install). Add a profile and choose **Phala**. Sign in with a Phala account or paste a key from **Confidential Inference → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
   </Step>
   <Step title="Turn On Protected">
     The app verifies the gateway's attestation and pins the channel before sending model traffic. Signed response receipts are audited after delivery.
@@ -59,7 +59,7 @@ On servers, in CI, or in frameworks, point the client at Phala directly. Every m
 | Codex CLI and other Responses clients | Responses | `https://inference.phala.com/v1` |
 | Claude Code and Anthropic clients | Messages | `https://inference.phala.com` (the client appends `/v1/messages`) |
 
-For direct connections, create a key under **Private AI → API Keys** and export it in the client's shell:
+For direct connections, create a key under **Confidential Inference → API Keys** and export it in the client's shell:
 
 ```bash
 export PHALA_AI_API_KEY="YOUR_PHALA_API_KEY"
