@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 367298c1510c1febc9d56958366e75585c370eab. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at a67af0e840e1160efac9a169ad0ebdaecd1b6378. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -1177,16 +1177,16 @@ paths:
                 request_id: req_e6188560b678cd37b243aff50d1964c7
         '402':
           description: >-
-            The account quota or the key's spending limit is used up, or the subscription is not
-            active. See [Billing](/get-started/billing).
+            The account quota is used up, or the subscription is not active. See
+            [Billing](/get-started/billing).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessagesErrorResponse'
         '403':
           description: >-
-            The key may not use this model or provider, for example a model outside the plan of a
-            [subscription key](/get-started/subscriptions).
+            The key has spent its own spending limit, or may not use this model or provider, for
+            example a model outside the plan of a [subscription key](/get-started/subscriptions).
           content:
             application/json:
               schema:
@@ -2362,7 +2362,7 @@ paths:
                           provider: dstack-kms
                           keys: []
                     service_capabilities:
-                      supported_e2ee_versions: ["2"]
+                      supported_e2ee_versions: ["2", "2.1", "3"]
                       supported_multipart_constraint_endpoints: [/v1/audio/transcriptions, /v1/images/edits]
                       serving: aggregator
         '400':
@@ -2721,16 +2721,16 @@ components:
               param: null
     PaymentRequired:
       description: >-
-        The account quota or the key's spending limit is used up (`insufficient_quota`), or the
-        subscription is not active. See [Billing](/get-started/billing).
+        The account quota is used up (`insufficient_quota`), or the subscription is not active. See
+        [Billing](/get-started/billing).
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
       description: >-
-        The key may not use this model or provider, for example a model outside the plan of a
-        [subscription key](/get-started/subscriptions).
+        The key has spent its own spending limit, or may not use this model or provider, for
+        example a model outside the plan of a [subscription key](/get-started/subscriptions).
       content:
         application/json:
           schema:
@@ -4762,7 +4762,7 @@ components:
             supported_e2ee_versions:
               type: array
               items: { type: string }
-              example: ["2"]
+              example: ["2", "2.1", "3"]
             supported_multipart_constraint_endpoints:
               type: array
               description: Multipart endpoints that accept routing constraints in the `X-ACI-Provider` header.
