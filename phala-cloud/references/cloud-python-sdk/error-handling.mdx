@@ -15,12 +15,16 @@ All SDK exceptions inherit from `PhalaCloudError`:
 PhalaCloudError (base)
 ├── RequestError          — Network/transport failures (httpx errors)
 ├── ValidationError       — Response validation failures (Pydantic)
+├── CvmFinalityWaitError  — wait_for_cvm_finality ended without success
+│   ├── CvmFinalityOperationError — the operation failed or was cancelled
+│   └── CvmFinalityTimeoutError   — the local wait timed out
 └── ApiError              — HTTP errors from the API
     ├── AuthError         — 401/403 authentication errors
     ├── ServerError       — 500+ server errors
     └── BusinessError     — 400/409 business logic errors
         ├── ConflictError — 409 conflicts (transient, may be retryable)
         └── ResourceError — Structured errors with ERR-xxxx codes
+            └── CvmFinalityReplacementRequiredError — 412, another update is waiting
 ```
 
 ## Catching Errors
@@ -80,6 +84,8 @@ Base class for all HTTP error responses from the API.
 | `status_code` | `int` | HTTP status code |
 | `code` | `str \| None` | Error code string from response |
 | `detail` | `Any` | Raw error detail from API response |
+| `request_id` | `str \| None` | Request ID to give to support |
+| `retry_after` | `float \| None` | Seconds from the `Retry-After` header |
 
 ### AuthError
 
@@ -103,6 +109,14 @@ Subclass of `BusinessError`. Raised when the API returns a structured error with
 | `structured_details` | `list[dict] \| None` | Field-level error details |
 | `suggestions` | `list[str] \| None` | Suggested fixes |
 | `links` | `list[dict] \| None` | Links to documentation |
+
+### CvmFinalityReplacementRequiredError
+
+Subclass of `ResourceError`. Raised on HTTP 412 with `ERR-03-067` when an update would replace one that still waits for on-chain finality. `correlation_id` names the waiting update and `stage` is where it stands. Wait for it with `wait_for_cvm_finality`, or pass `correlation_id` as `confirm_finality_replacement` to replace it.
+
+### CvmFinalityWaitError
+
+Raised when `wait_for_cvm_finality` ends without the operation completing. `CvmFinalityOperationError` means the operation failed or was cancelled. `CvmFinalityTimeoutError` means your wait timed out; the operation may still be in progress.
 
 ### ServerError
 
@@ -188,16 +202,7 @@ except ResourceError as e:
         raise
 ```
 
-### Available Error Code Modules
-
-| Module | Prefix | Category |
-|--------|--------|----------|
-| 01 | `ERR-01-xxx` | CVM preflight and compose hash |
-| 02 | `ERR-02-xxx` | Inventory and resource allocation |
-| 03 | `ERR-03-xxx` | CVM operations |
-| 04 | `ERR-04-xxx` | Workspace and billing |
-| 05 | `ERR-05-xxx` | Credentials and tokens |
-| 06 | `ERR-06-xxx` | Authentication — returned as OAuth redirect responses, not JSON API errors |
+For the meaning of each code, see the [Error Codes Reference](/phala-cloud/references/error-codes).
 
 ## Practical Patterns
 

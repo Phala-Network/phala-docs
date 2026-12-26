@@ -259,7 +259,7 @@ client.update_cvm_visibility({
 
 `PATCH /cvms/{cvmId}/os-image`
 
-Changes the OS image for a CVM.
+Changes the OS image for a CVM. List the images a CVM can move to with [`get_available_os_images`](#get_available_os_images).
 
 **Parameters:**
 
@@ -268,14 +268,14 @@ Changes the OS image for a CVM.
 | `id` | `str` | Yes | CVM identifier |
 | `os_image_name` | `str` | Yes | Name of the target OS image |
 
-**Returns:** `None`
+**Returns:** `InProgressResponse` with `status`, `message`, and `correlation_id`.
 
 **Example:**
 
 ```python
 client.update_os_image({
     "id": "my-app",
-    "os_image_name": "ubuntu-24.04-tee",
+    "os_image_name": "dstack-0.6.7",
 })
 ```
 
@@ -317,8 +317,8 @@ A batch update method that can modify multiple CVM fields in a single request. T
 | `public_sysinfo` | `bool` | No | Whether system info is public |
 | `public_tcbinfo` | `bool` | No | Whether TCB info is public |
 | `compose` | `ComposePatch` | No | Other compose settings as a merge patch, for example `{"swap_size": "2G", "requirements": {"health_check": True}}` |
-| `init_scripts` | `list[str]` | No | Platform init scripts the CVM runs (`"docker_cleanup"`), replacing the current set. `[]` removes them all. |
-| `confirm_data_wipe` | `bool` | No | Confirms turning on `docker_cleanup` or `requirements.ephemeral_data_disk`, which erase data on every boot |
+| `init_scripts` | `list[str]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs, replacing the current set. `[]` removes them all. |
+| `confirm_data_wipe` | `bool` | No | Confirms turning on the `docker_cleanup` or `runtime_tmpfs` init script or `requirements.ephemeral_data_disk`, which erase data on every boot |
 | `encrypted_env` | `str` | No | Encrypted environment variables |
 | `user_config` | `str` | No | User configuration string |
 | `gpus` | `dict` | No | GPU assignment: `{"gpus": [{"slot": ..., "product_id": ...}], "attach_mode": ...}`. `attach_mode: "all"` attaches every GPU on the node. Other shapes fail validation. |
@@ -329,6 +329,9 @@ A batch update method that can modify multiple CVM fields in a single request. T
 | `image` | `str` | No | OS image name |
 | `shutdown_timeout` | `int` | No | Seconds to wait for a clean shutdown (10 to 1200) |
 | `allow_force_stop` | `bool` | No | Skip the clean shutdown and stop the CVM at once |
+| `guest_agent_gateway_access` | `"closed"` | No | Blocks gateway access to port 8090 (the guest agent) |
+| `expected_compose_hash` | `str` | No | Reject the change if this is no longer the CVM's stored compose hash |
+| `confirm_finality_replacement` | `str` | No | What to do when another update still waits for on-chain finality. Omit it to replace that update, pass `"none"` to fail with `ERR-03-067`, or pass the waiting update's correlation ID to confirm the replacement. |
 | `prepare_only` | `bool` | No | Sent as the `X-Prepare-Only: true` header, not in the body. Also accepted as `prepareOnly`. |
 
 **Returns:** A dict with `requires_on_chain_hash` (bool). When it is `False`, the dict has `correlation_id`, which is empty when the API answers `no_change`. When it is `True`, it has `compose_hash`, `app_id`, `device_id` and `kms_info`, plus `commit_token`, `commit_url`, `api_commit_url` and `onchain_status` for a `prepare_only` call.
