@@ -34,13 +34,7 @@ A passing audit proves the exchange used the attested gateway and cited upstream
 
 ## Canonical and legacy endpoints
 
-| Purpose | Canonical endpoint | Legacy alias |
-| --- | --- | --- |
-| Gateway attestation | `GET /v1/aci/attestation?nonce=` | `GET /v1/attestation/report` |
-| Per-response proof | `GET /v1/aci/receipts/{id}` | `GET /v1/signature/{id}` |
-| Upstream security context | `GET /v1/aci/sessions/{session_id}` | None |
-
-Use the canonical `/v1/aci/*` endpoints for new integrations.
+Use the canonical `/v1/aci/*` endpoints for new integrations. The [API overview](/phala-cloud/confidential-ai/confidential-model/api-reference/overview#verification) lists them and the legacy endpoints they replace.
 
 <CardGroup cols={2}>
   <Card title="Attestation" icon="shield-check" href="/phala-cloud/confidential-ai/verify/verify-attestation" />

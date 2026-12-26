@@ -1,5 +1,5 @@
 ---
-description: Quick guide for how to tool calling (or function calling) of Confidential Inference API.
+description: Quick guide to tool calling (or function calling) with the Confidential Inference API.
 title: Tool Calling
 ---
 
@@ -48,22 +48,15 @@ curl -s -X POST  'https://inference.phala.com/v1/chat/completions' \
 ```
 
 <Accordion title="Example response of tool calling request">
+The response contains more fields. These are the ones you need:
+
 ```json
 {
-  "id": "chatcmpl-28f745c2b7ee44f2ba36a8b4b409c74a",
-  "object": "chat.completion",
-  "created": 1754381277,
-  "model": "z-ai/glm-5.3",
   "choices": [
     {
-      "index": 0,
       "message": {
         "role": "assistant",
         "content": null,
-        "refusal": null,
-        "annotations": null,
-        "audio": null,
-        "function_call": null,
         "tool_calls": [
           {
             "id": "chatcmpl-tool-471f2c795ab64a27ab671a9e302c94db",
@@ -73,34 +66,20 @@ curl -s -X POST  'https://inference.phala.com/v1/chat/completions' \
               "arguments": "{\"city\": \"New York\", \"metric\": \"celsius\"}"
             }
           }
-        ],
-        "reasoning_content": null
+        ]
       },
-      "logprobs": null,
-      "finish_reason": "tool_calls",
-      "stop_reason": null
+      "finish_reason": "tool_calls"
     }
-  ],
-  "service_tier": null,
-  "system_fingerprint": null,
-  "usage": {
-    "prompt_tokens": 319,
-    "total_tokens": 353,
-    "completion_tokens": 34,
-    "prompt_tokens_details": null
-  },
-  "prompt_logprobs": null,
-  "kv_transfer_params": null
+  ]
 }
 ```
 </Accordion>
-
 
 Extract the tool id from the response, and in this example it would be `chatcmpl-tool-471f2c795ab64a27ab671a9e302c94db`.
 
 ## Invoke the Tool
 
-Use the tool id extracted from previouse request to call the tool.
+Use the tool id extracted from the previous request to call the tool.
 
 ```bash
 curl -s -X POST  'https://inference.phala.com/v1/chat/completions' \
@@ -152,45 +131,7 @@ curl -s -X POST  'https://inference.phala.com/v1/chat/completions' \
   }'
 ```
 
-<Accordion title="Example response of invoke the tool">
-
-```json
-{
-  "id": "chatcmpl-a46eff3d335c42c39bbe4ea69fc97462",
-  "object": "chat.completion",
-  "created": 1754381325,
-  "model": "z-ai/glm-5.3",
-  "choices": [
-    {
-      "index": 0,
-      "message": {
-        "role": "assistant",
-        "content": "The current weather in New York is clear sky with a temperature of 15°C.",
-        "refusal": null,
-        "annotations": null,
-        "audio": null,
-        "function_call": null,
-        "tool_calls": [],
-        "reasoning_content": null
-      },
-      "logprobs": null,
-      "finish_reason": "stop",
-      "stop_reason": null
-    }
-  ],
-  "service_tier": null,
-  "system_fingerprint": null,
-  "usage": {
-    "prompt_tokens": 394,
-    "total_tokens": 413,
-    "completion_tokens": 19,
-    "prompt_tokens_details": null
-  },
-  "prompt_logprobs": null,
-  "kv_transfer_params": null
-}
-```
-</Accordion>
+The model answers in `choices[0].message.content`, for example `The current weather in New York is clear sky with a temperature of 15°C.`
 
 ## Find Compatible Models
 

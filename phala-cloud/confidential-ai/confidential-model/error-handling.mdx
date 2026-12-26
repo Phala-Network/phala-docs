@@ -10,7 +10,7 @@ import { site } from "/snippets/site.jsx";
 
 The Phala host is TEE-only: unknown or non-TEE models return `404`. No request option relaxes the endpoint policy.
 
-Account quota or API key budget exhaustion returns `402 insufficient_quota`. Check the Phala dashboard for workspace Balance and key limits.
+For `402`, check your workspace Balance or subscription in the Phala dashboard. For a `403` caused by the key's own spending limit, raise that limit under **Private AI** → **API Keys**. Adding Balance does not lift it.
 
 ## SDK Handling
 

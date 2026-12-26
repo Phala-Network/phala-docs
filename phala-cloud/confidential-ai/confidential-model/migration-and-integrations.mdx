@@ -27,58 +27,11 @@ phala_client = OpenAI(
 )
 ```
 
-Everything else stays familiar: chat completions, streaming, tool calling, vision, structured output, and embeddings use OpenAI-compatible request shapes.
+Everything else stays familiar: chat completions, streaming, tool calling, vision, structured output, and embeddings use OpenAI-compatible request shapes. See [OpenAI SDK](/phala-cloud/confidential-ai/confidential-model/integrations/openai-sdk) for complete examples.
 
 ## Migrate from OpenRouter
 
-```python
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://inference.phala.com/v1",
-    api_key=os.environ["PHALA_AI_API_KEY"],
-)
-```
-
-Model ids use the provider/model format returned by `/v1/models`. Verify the actual response receipt when you need evidence for an exchange.
-
-## OpenAI SDK
-
-<CodeGroup>
-
-```python Python
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    api_key=os.environ["PHALA_AI_API_KEY"],
-    base_url="https://inference.phala.com/v1",
-)
-
-response = client.chat.completions.create(
-    model="z-ai/glm-5.3",
-    messages=[{"role": "user", "content": "Explain TEE privacy."}],
-)
-
-print(response.choices[0].message.content)
-```
-
-```typescript TypeScript
-import OpenAI from "openai";
-
-const client = new OpenAI({
-  apiKey: process.env.PHALA_AI_API_KEY,
-  baseURL: "https://inference.phala.com/v1",
-});
-
-const response = await client.chat.completions.create({
-  model: "z-ai/glm-5.3",
-  messages: [{ role: "user", content: "Explain TEE privacy." }],
-});
-```
-
-</CodeGroup>
+Use the same two settings as in the OpenAI example above. Model ids use the provider/model format returned by `/v1/models`. Verify the actual response receipt when you need evidence for an exchange.
 
 ## LangChain
 
@@ -95,44 +48,6 @@ chat = ChatOpenAI(
 response = chat.invoke("Explain confidential inference in one paragraph.")
 print(response.content)
 ```
-
-## Vercel AI SDK
-
-```typescript
-import { generateText } from "ai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-
-const phala = createOpenAICompatible({
-  name: "phala",
-  apiKey: process.env.PHALA_AI_API_KEY,
-  baseURL: "https://inference.phala.com/v1",
-});
-
-const { text } = await generateText({
-  model: phala.chatModel("z-ai/glm-5.3"),
-  prompt: "Explain attestation.",
-});
-```
-
-## Langfuse
-
-```python
-import os
-from langfuse.openai import OpenAI
-
-os.environ["LANGFUSE_PUBLIC_KEY"] = "pk-lf-..."
-os.environ["LANGFUSE_SECRET_KEY"] = "sk-lf-..."
-os.environ["LANGFUSE_BASE_URL"] = "https://cloud.langfuse.com"
-
-client = OpenAI(
-    api_key=os.environ["PHALA_AI_API_KEY"],
-    base_url="https://inference.phala.com/v1",
-)
-```
-
-<Warning>
-Observability tools may store prompts, responses, metadata, or traces. For sensitive data, configure redaction or self-hosting before sending production traffic.
-</Warning>
 
 For custom Node.js or Bun applications, use the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk) to inject a pinned `fetch` and audit signed receipts in code.
 
