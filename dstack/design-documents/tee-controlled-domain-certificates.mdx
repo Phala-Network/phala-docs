@@ -1,6 +1,5 @@
 ---
-description: Technical design documents and architecture details for the dstack TEE
-  platform.
+description: How a TEE proves that it alone controls the TLS certificate of a domain, using CAA records and Certificate Transparency.
 title: TEE-Controlled Domain Certificates
 ---
 
@@ -25,7 +24,7 @@ Here we introduce two extra building blocks:
 Here we introduce the certificate managing module in the DeRoT serving as a reverse proxy for applications running in the network. It’s worth noting that as a part of DeRoT, it runs in TEE and is also governed by the smart contract.
 
 <Frame>
-    <img src="/images/tee-controlled-domain-certificates.png" />
+    <img src="/images/tee-controlled-domain-certificates.png" alt="The decentralized root of trust (DeRoT) holds the root key and TLS certificate and routes to apps in TEEs, while a CA, a DNS server with a CAA record and Certificate Transparency logs act as network services" />
 </Frame>
 
 ### DeRoT Certificate Registration <a href="#p-8526-derot-certificate-registration-4" id="p-8526-derot-certificate-registration-4"></a>
