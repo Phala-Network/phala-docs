@@ -37,6 +37,7 @@ if err != nil {
 | `Details` | `[]ErrorDetail` | Field-level validation errors |
 | `Suggestions` | `[]string` | Suggested fixes |
 | `Links` | `[]ErrorLink` | Documentation links |
+| `RequestID` | `string` | Request ID to give to support |
 
 ## Error Classification
 
@@ -78,7 +79,10 @@ if errors.As(err, &apiErr) {
 | `IsRetryable()` | 409, 429, 503 | Transient error worth retrying |
 | `IsConflict()` | 409 | Resource conflict |
 | `IsComposePrecondition()` | 465 | Compose hash precondition failure (requires on-chain confirmation) |
+| `IsFinalityReplacementRequired()` | 412 | Another update is still waiting for on-chain finality (`ERR-03-067`) |
 | `IsStructured()` | any | Has a structured `ErrorCode` |
+
+`ComposePrecondition()` returns the compose hash and contract details of a 465 error. `FinalityReplacementRequired()` returns the waiting update's `CorrelationID` and `Stage` for a 412 error.
 
 <Note>
 A 409 Conflict with a structured `ErrorCode` is treated as a deterministic business error and is **not** retryable. Only bare 409 responses (without an error code) are retried automatically.
@@ -105,7 +109,7 @@ if apiErr.IsStructured() {
 Check for a specific error code:
 
 ```go
-if apiErr.HasErrorCode("ERR-01-001") {
+if apiErr.HasErrorCode("ERR-02-001") {
 	// Handle specific error
 }
 ```
@@ -119,7 +123,7 @@ if apiErr.IsStructured() {
 	fmt.Println(apiErr.FormatError())
 }
 // Output:
-// [ERR-01-001] The requested instance type does not exist
+// [ERR-02-001] The requested instance type does not exist
 //
 // Details:
 //   - Instance type 'invalid' is not recognized (field: instance_type, value: invalid)
@@ -148,7 +152,7 @@ The method handles both numeric seconds and HTTP date formats. Returns `0` if th
 
 ## Automatic Retries
 
-The SDK automatically retries requests that fail with retryable status codes (409, 429, 503). Retries use exponential backoff starting at 1 second with a 20-second cap. Configure the maximum number of retries when creating the client.
+The SDK automatically retries requests that fail with retryable status codes (409, 429, 503). Retries wait for the time in the `Retry-After` header, up to 5 minutes. Without the header, they use exponential backoff starting at 1 second with a 20-second cap. Configure the maximum number of retries when creating the client.
 
 ```go
 client, err := phala.NewClient(
@@ -158,7 +162,7 @@ client, err := phala.NewClient(
 ```
 
 <Warning>
-Not all methods use automatic retries. Read-only `GET` requests and non-idempotent operations like `CommitCVMProvision` do not retry automatically. Lifecycle operations (`StartCVM`, `StopCVM`, `RestartCVM`, etc.) and configuration updates do retry.
+Not all methods use automatic retries. Non-idempotent operations like `CommitCVMProvision` do not retry. `GET` requests retry on 429 and 503 only. Lifecycle operations (`StartCVM`, `StopCVM`, `RestartCVM`, etc.) and configuration updates retry on all three.
 </Warning>
 
 ## Validation Error Details

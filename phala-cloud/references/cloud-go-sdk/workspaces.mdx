@@ -50,7 +50,7 @@ func (c *Client) GetWorkspace(ctx context.Context, slug string) (*Workspace, err
 | `Name` | `string` | Display name |
 | `Slug` | `*string` | URL-friendly slug |
 | `Tier` | `string` | Subscription tier |
-| `Avatar` | `*string` | Avatar URL |
+| `AvatarURL` | `*string` | Avatar URL |
 
 ```go
 ws, err := client.GetWorkspace(ctx, "my-team")

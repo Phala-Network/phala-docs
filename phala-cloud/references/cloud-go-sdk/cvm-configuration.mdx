@@ -214,10 +214,10 @@ result, err := client.UpdateCVMEnvs(ctx, "my-app", &phala.UpdateEnvsRequest{
 
 `PATCH /cvms/{cvmId}/os-image`
 
-Updates the OS image for a CVM. The CVM will need a restart to apply the new image.
+Updates the OS image for a CVM. A running CVM restarts with the new image. List the images a CVM can move to with `GetAvailableOSImages`.
 
 ```go
-func (c *Client) UpdateOSImage(ctx context.Context, cvmID string, req *UpdateOSImageRequest) error
+func (c *Client) UpdateOSImage(ctx context.Context, cvmID string, req *UpdateOSImageRequest) (*PatchCVMResponse, error)
 ```
 
 **UpdateOSImageRequest fields:**
@@ -226,12 +226,16 @@ func (c *Client) UpdateOSImage(ctx context.Context, cvmID string, req *UpdateOSI
 |-------|------|----------|-------------|
 | `OSImageName` | `string` | Yes | Name of the target OS image |
 
-**Returns:** `error`. The API answers with `{message, correlation_id, status}`, but `UpdateOSImage` discards it.
+**Returns:** `*PatchCVMResponse` with `CorrelationID` and `Status`.
 
 ```go
-err := client.UpdateOSImage(ctx, "my-app", &phala.UpdateOSImageRequest{
-    OSImageName: "dstack-v0.4.0",
+result, err := client.UpdateOSImage(ctx, "my-app", &phala.UpdateOSImageRequest{
+    OSImageName: "dstack-0.6.7",
 })
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(result.CorrelationID)
 ```
 
 ---
@@ -260,8 +264,8 @@ func (c *Client) PatchCVM(ctx context.Context, cvmID string, req *PatchCVMReques
 | `PublicLogs` | `*bool` | Make logs public |
 | `PublicTcbinfo` | `*bool` | Make TCB info public |
 | `Compose` | `*ComposePatch` | Other compose settings as a merge patch |
-| `InitScripts` | `[]InitScriptSlug` | Platform init scripts the CVM runs (`InitScriptDockerCleanup`, `InitScriptEnvMerge`), replacing the current set. `nil` keeps them; an empty non-nil slice removes them all. |
-| `ConfirmDataWipe` | `bool` | Confirms turning on `docker_cleanup` or `requirements.ephemeral_data_disk`, which erase data on every boot |
+| `InitScripts` | `[]InitScriptSlug` | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs (`InitScriptDockerCleanup`, `InitScriptRuntimeTmpfs`, `InitScriptEnvMerge`), replacing the current set. `nil` keeps them; an empty non-nil slice removes them all. |
+| `ConfirmDataWipe` | `bool` | Confirms turning on the `docker_cleanup` or `runtime_tmpfs` init script or `requirements.ephemeral_data_disk`, which erase data on every boot |
 | `UserConfig` | `*string` | User configuration string |
 | `GPUs` | `*GPUConfig` | GPU assignment: `GPUs []GPUSpec{Slot, ProductID}` and `AttachMode`. `AttachMode` `"all"` attaches every GPU on the node. |
 | `VCPU` | `*int` | Number of vCPUs |
@@ -270,8 +274,11 @@ func (c *Client) PatchCVM(ctx context.Context, cvmID string, req *PatchCVMReques
 | `InstanceType` | `*string` | Instance type |
 | `Image` | `*string` | OS image name or slug, as listed by `GetAvailableOSImages` |
 | `OSImageName` | `*string` | Deprecated. Sent as `image`; an error if it differs from `Image`. |
-| `ShutdownTimeout` | `*int` | Seconds to wait for a clean shutdown (10 to 1200) |
+| `ShutdownTimeout` | `Patch[int]` | Seconds to wait for a clean shutdown (10 to 1200) |
 | `AllowForceStop` | `*bool` | Skip the clean shutdown and stop the CVM at once |
+| `GuestAgentGatewayAccess` | `*string` | Send `"closed"` to block gateway access to port 8090 (the guest agent) |
+| `ExpectedComposeHash` | `*string` | Reject the change if this is no longer the CVM's stored compose hash |
+| `ConfirmFinalityReplacement` | `string` | What to do when another update still waits for on-chain finality. Leave it empty to replace that update, use `ConfirmFinalityReplacementNone` to get a 412 (`ERR-03-067`), or pass the waiting update's correlation ID to confirm the replacement. |
 | `PrepareOnly` | `bool` | Sent as the `X-Prepare-Only: true` header. When the API answers 465 (the new compose hash is not on the app contract yet), the response also carries a commit token for multisig approval. It is not a dry run: if no on-chain registration is needed, the update starts. |
 
 A nil `AllowedEnvs` slice omits the field; an explicitly empty slice sends `[]` to clear it.
@@ -369,7 +376,7 @@ These methods let you provision and commit compose file updates using the two-ph
 
 `POST /cvms/{cvmId}/compose_file/provision`
 
-Provisions a compose file update without applying it yet. Returns a compose hash for the commit step.
+Provisions a compose file update without applying it yet. Returns a compose hash for the commit step. The request carries the whole app compose, so read it with `GetCVMComposeFile`, change it, and send it back.
 
 ```go
 func (c *Client) ProvisionCVMComposeFileUpdate(ctx context.Context, cvmID string, req *ProvisionComposeUpdateRequest) (*ProvisionCVMResponse, error)
@@ -382,22 +389,30 @@ func (c *Client) ProvisionCVMComposeFileUpdate(ctx context.Context, cvmID string
 Commits a previously provisioned compose file update.
 
 ```go
-func (c *Client) CommitCVMComposeFileUpdate(ctx context.Context, cvmID string, req *CommitComposeUpdateRequest) error
+func (c *Client) CommitCVMComposeFileUpdate(ctx context.Context, cvmID string, req *CommitComposeUpdateRequest) (*PatchCVMResponse, error)
 ```
+
+For on-chain KMS, register the compose hash on-chain first and set `TransactionHash` in the request.
 
 **Example — two-phase compose update:**
 
 ```go
-// Step 1: Provision the update
+// Step 1: Read the current compose, change it, and provision the update
+compose, err := client.GetCVMComposeFile(ctx, "my-app")
+if err != nil {
+    log.Fatal(err)
+}
+compose.DockerComposeFile = newComposeYAML
+
 provision, err := client.ProvisionCVMComposeFileUpdate(ctx, "my-app", &phala.ProvisionComposeUpdateRequest{
-    DockerComposeFile: newComposeYAML,
+    ComposeFile: *compose,
 })
 if err != nil {
     log.Fatal(err)
 }
 
 // Step 2: Commit the update
-err = client.CommitCVMComposeFileUpdate(ctx, "my-app", &phala.CommitComposeUpdateRequest{
+_, err = client.CommitCVMComposeFileUpdate(ctx, "my-app", &phala.CommitComposeUpdateRequest{
     ComposeHash: provision.ComposeHash,
 })
 if err != nil {
