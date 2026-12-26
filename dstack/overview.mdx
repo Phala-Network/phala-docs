@@ -1,7 +1,7 @@
 ---
-description: Deploy confidential applications with dstack — a TEE-based infrastructure
-  platform.
-title: Overview
+description: What dstack is, how containers, the guest agent and the KMS fit together, and how apps prove they run in a TEE.
+title: dstack Overview
+sidebarTitle: Overview
 ---
 
 > [Phala Cloud](/) is the managed version of dstack deployment that enables developers to deploy programs to a Confidential VM (CVM), and to follow the security best practices by default.
@@ -16,18 +16,20 @@ The dstack SDK simplifies deploying programs to CVMs (Confidential VMs) with sec
 The following example shows how dstack works with a typical multi-container application configured with Docker Compose.
 
 <Frame>
-    <img src="/images/dstack-cvm (1).png" alt="" width="362" />
+    <img src="/images/dstack-cvm (1).png" alt="A user application made of three Docker containers, each running one service" width="362" />
 </Frame>
 
 As the architecture shown below, multiple docker containers can run inside one single CVM. The underlying infrastructure we provide is to make sure the application is secure and verifiable.
 
-Your containers use the `dstack` component to communicate with the underlying `tappd`. `dstack` sets up the CVM environment, handles remote attestation, and manages the lifecycle of all Docker containers running inside the CVM.
+dstack sets up the CVM environment and manages the lifecycle of all Docker containers running inside the CVM. Your containers use the dstack SDK to talk to `dstack-guest-agent`, which runs inside the CVM and listens on `/var/run/dstack.sock`. The guest agent handles remote attestation and gives your app its keys.
 
-`tappd` communicates with a decentralized Key Management Service (KMS) that derives deterministic encryption keys for the application. These keys encrypt application-specific storage and protect data integrity. Because the KMS operates independently from any specific TEE instance, your applications avoid vendor lock-in and can be securely migrated between different hardware environments without data loss.
+The keys come from a decentralized Key Management Service (KMS) that derives deterministic encryption keys for the application. These keys encrypt application-specific storage and protect data integrity. Because the KMS operates independently from any specific TEE instance, your applications avoid vendor lock-in and can be securely migrated between different hardware environments without data loss.
 
 <Frame>
-    <img src="/images/dstack-cvm-arch.png" alt="dstack CVM architecture diagram showing the relationship between docker containers, dstack, tappd, and decentralized KMS" />
+    <img src="/images/dstack-cvm-arch.png" alt="dstack CVM architecture: users reach services in Docker containers, each container uses dstack, and the guest agent (labelled dstackd) receives the app root key from the KMS" />
 </Frame>
+
+The diagram labels the guest agent `dstackd`.
 
 ## Verify If An Application is Running Inside a TEE
 
@@ -35,6 +37,4 @@ When the application launches, dstack exports a Remote Attestation (RA) Report t
 
 ## Conclusion
 
-Ready to build? See [Getting Started](/phala-cloud/getting-started/overview) for deployment options.
-
-For managed hosting without running dstack on your own hardware, use [Phala Cloud](/).
+Ready to build? To run dstack on your own hardware, see [Getting Started](/dstack/getting-started). For managed hosting, use [Phala Cloud](/phala-cloud/getting-started/overview).

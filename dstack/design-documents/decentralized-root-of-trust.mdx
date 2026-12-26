@@ -1,6 +1,5 @@
 ---
-description: Technical design documents and architecture details for the dstack TEE
-  platform.
+description: Why dstack replaces the hardware root of trust with a key management service governed by smart contracts.
 title: Decentralized Root-of-Trust
 ---
 
@@ -10,7 +9,7 @@ Root-of-Trust (RoT) is the cornerstone of the TEE chain-of-trust. The end user v
 ## Hardware Root-of-Trust <a href="#p-8175-hardware-root-of-trust-1" id="p-8175-hardware-root-of-trust-1"></a>
 
 <Frame>
-    <img src="/images/hardware-root-of-trust.png" />
+    <img src="/images/hardware-root-of-trust.png" alt="Hardware root of trust: Intel provisions keys into the CPU, the CPU measures a TDX VM or SGX enclave and derives its keys, and the user checks its remote attestation" />
 </Frame>
 
 However, hardware RoT has several drawbacks due to the limitations of physical hardware:
@@ -46,7 +45,7 @@ Implementing a software RoT offers several advantages but also introduces new ch
 ## Decentralized Root-of-Trust <a href="#p-8175-decentralized-root-of-trust-3" id="p-8175-decentralized-root-of-trust-3"></a>
 
 <Frame>
-    <img src="/images/decentralized-root-of-trust-architecture.png" />
+    <img src="/images/decentralized-root-of-trust-architecture.png" alt="Decentralized root of trust: an Ethereum governance contract controls a set of KMS nodes, which measure TEE apps and derive their keys, and the user checks the app's remote attestation" />
 </Frame>
 
 While a software-based RoT offers significant benefits, it introduces the risk of centralization, which compromises security. To address this, a decentralized RoT can eliminate such risks and offer a more secure, distributed alternative.

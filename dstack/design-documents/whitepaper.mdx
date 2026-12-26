@@ -1,18 +1,20 @@
 ---
-description: Technical design documents and architecture details for the dstack TEE
-  platform.
-title: Whitepaper
+description: The dstack design paper, covering portable confidential containers, on-chain code management and verifiable domains.
+title: dstack Whitepaper
+sidebarTitle: Whitepaper
 ---
 
 
-## dstack Whitepaper
+<Note>
+This paper describes the dstack design. In the released code, the contracts it calls `KmsAuth` and `AppAuth` are named [`DstackKms` and `DstackApp`](https://github.com/Dstack-TEE/dstack/tree/next/dstack/kms/auth-eth/contracts). MPC-based key generation is a design and is not in the released KMS.
+</Note>
 
 ## Call for Next Generation Zero Trust Platform
 
 The Web3 ecosystem represents a paradigm shift in digital trust models, fundamentally transforming the relationship between users and application developers. Unlike traditional systems, Web3 empowers users with unprecedented control over their data through the principle of “Code is Law” — once deployed, code operates autonomously beyond external control. This transformation demands robust execution platforms that maintain confidentiality and integrity without relying on centralized trust authorities.
 
 <Frame caption="The evolution of trust models from Web2 to Web3, highlighting the shift from centralized control to decentralized governance and execution.">
-    <img src="/images/dstack-wp1.png" alt="" />
+    <img src="/images/dstack-wp1.png" alt="Trust models of Web2 and Web3 applications" />
 
 </Frame>
 
@@ -56,7 +58,7 @@ a comprehensive framework for confidential containers that introduces three key 
 ## dstack Components
 
 <Frame caption="The architecture of dstack, including dstack-os, dstack-kms and dstack-gateway.">
-    <img src="/images/dstack-wp2.png" alt="" />
+    <img src="/images/dstack-wp2.png" alt="dstack architecture with dstack-os, dstack-kms and dstack-gateway" />
 
 </Frame>
 
@@ -100,7 +102,7 @@ dstack-kms are paramount. Unlike previous approaches that assume TEE infallibili
 model explicitly acknowledges that _**TEEs can be compromised**_. To address this reality, dstack-kms implements comprehensive key rotation capabilities that provide both backward and forward secrecy for application data. This ensures that even if a specific TEE hardware instance is compromised, applications can be migrated with minimal data exposure.
 
 <Frame caption="The key derivation hierarchy of Intel SGX illustrates how conventional TEE implementations bind encryption keys to hardware.">
-    <img src="/images/dstack-wp3.png" alt="" />
+    <img src="/images/dstack-wp3.png" alt="Key derivation hierarchy of Intel SGX" />
 
 </Frame>
 
@@ -114,7 +116,7 @@ Our dstack-kms addresses these limitations by delegating secret generation to an
 service that ensures encrypted data remains portable across TEE instances.
 
 <Frame caption="The architecture of dstack-kms combines on-chain governance through smart contracts with an off-chain P2P network of secret derivation service nodes. This design ensures both verifiability and resilience against compromise.">
-    <img src="/images/dstack-wp4.png" alt="" />
+    <img src="/images/dstack-wp4.png" alt="dstack-kms architecture with an on-chain governance contract and an off-chain peer-to-peer network" />
 
 </Frame>
 
@@ -176,7 +178,7 @@ dstack-os provides a comprehensive hardware abstraction layer with a minimized o
 VM-level TEE solutions typically require developers to provide complete system images encompassing bootloader, kernel, operating system, and application components. This requirement not only increases development complexity but also introduces potential security vulnerabilities through misconfigured system components. A secure and properly configured operating system environment fundamentally determines the security baseline for all TEE applications built upon it.
 
 <Frame caption="The architecture of dstack-os establishes a secure and verifiable startup chain from TEE hardware through to user applications.">
-    <img src="/images/dstack-wp5.png" alt="" />
+    <img src="/images/dstack-wp5.png" alt="dstack-os startup chain from TEE hardware to user containers" />
 
 </Frame>
 
@@ -221,7 +223,7 @@ A core principle of Zero Trust platforms is the enforcement of “Code is Law”
 Our decentralized code management framework bridges these two worlds by placing TEE application governance under smart contract control, creating a transparent and auditable system for application deployment and updates that aligns with Web3 principles.
 
 <Frame caption="The architecture of decentralized code management integrates on-chain governance contracts with off-chain TEE through dstack-kms.">
-    <img src="/images/dstack-wp6.png" alt="" />
+    <img src="/images/dstack-wp6.png" alt="On-chain governance contracts connected to off-chain TEEs through dstack-kms" />
 
 </Frame>
 
@@ -267,7 +269,7 @@ certificate (and therefore a domain) is exclusively controlled by a verified TEE
 creates a verification chain extending from the blockchain to standard HTTPS connections, enabling users to confirm application authenticity through familiar security indicators in their browsers.
 
 <Frame caption="The Zero Trust TLS architecture establishes a cryptographically verifiable connection between standard web browsers and TEE applications through blockchain-anchored certificate management.">
-    <img src="/images/dstack-wp7.png" alt="" />
+    <img src="/images/dstack-wp7.png" alt="Zero Trust TLS connection between a web browser and a TEE application" />
 
 </Frame>
 
