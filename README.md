@@ -13,7 +13,7 @@ Phala Cloud is a next-generation cloud solution built on **Dstack** that provide
 
 ### Key Features for AI Developers
 
-- **Confidential AI computing**: Run LLMs and AI models in GPU TEE with hardware-level security
+- **Confidential AI computing**: Run LLMs and AI models on Confidential GPU with hardware-level security
 - **Verifiable Results**: Cryptographic proof that your AI computations are genuine and unmodified  
 - **Privacy Protection**: Complete confidentiality for your models, data, and algorithms
 - **Easy Deployment**: Deploy existing Docker applications with zero code changes
@@ -31,8 +31,8 @@ New to Phala Cloud? You can start here:
   Explore the complete cloud platform features
 </Card>
 
-<Card title="Private AI" icon="shield" href="/phala-cloud/confidential-ai/overview">
-  Run LLMs in GPU TEE environments
+<Card title="Confidential Inference" icon="shield" href="/phala-cloud/confidential-ai/overview">
+  Call private LLMs through an OpenAI-compatible API
 </Card>
 
 ## Core Concepts
@@ -53,7 +53,7 @@ Understanding Phala Cloud's architecture:
   </Card>
 </CardGroup>
 
-## Shared Private AI documentation
+## Shared Confidential Inference documentation
 
 RedPill owns the shared ACI topics in
 [redpill-ai/redpill-docs](https://github.com/redpill-ai/redpill-docs/tree/main/snippets/aci).

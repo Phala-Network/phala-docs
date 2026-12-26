@@ -8,7 +8,7 @@ description: "Deploy a verifiable ERC-8004 Trustless Agent using Phala Cloud's V
 - **ERC-8004** gives us onchain primitives to register and discover *trustless agents*.
 - To make those registrations meaningful, you want verifiable runtime evidence, not just a signature.
 - **Confidential VMs (CVMs)** running **dstack** to deliver **deterministic key derivation** + **remote attestation** so your agent can prove *where* it executed.
-- **Phala Cloud** wraps this in a bow: VibeVM templates, an onchain KMS/registry workflow, and (optionally) confidential inference (GPU TEE) support.
+- **Phala Cloud** wraps this in a bow: VibeVM templates, an onchain KMS/registry workflow, and (optionally) Confidential Inference support.
 - This post walks the whole flow: deploy a CVM → produce attestation → register identity on Sepolia → verify via **TEERegistry**.
 
 <iframe width="100%" height="400" src="https://www.youtube.com/embed/OP99InL0cU8" title="Deploy ERC-8004 Agent Overview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
@@ -94,7 +94,7 @@ cd erc-8004-tee-agent
 cp .env.example .env
 # Edit .env:
 # AGENT_DOMAIN=<your-domain>
-# REDPILL_API_KEY=<your-key>  # a Private AI API key: dashboard → Private AI → API Keys
+# REDPILL_API_KEY=<your-key>  # a Confidential Inference API key: dashboard → Private AI → API Keys
 ```
 
 ![Environment Configuration](./images/erc-8004-agent/env-configuration.jpg)

@@ -35,7 +35,7 @@ You define your application, and `dstack-cloud deploy` handles the rest: buildin
 
 ### On GCP:
 
-1. `dstack-cloud deploy` creates a **Confidential Virtual Machine** running dstack OS with Intel TDX enabled.
+1. `dstack-cloud deploy` creates a **Confidential VM (CVM)** running dstack OS with Intel TDX enabled.
 2. A **Guest Agent** inside the CVM handles attestation, key retrieval from KMS, and automatic disk encryption.
 3. Your application communicates with the Guest Agent via a Unix socket (`/var/run/dstack.sock`).
 

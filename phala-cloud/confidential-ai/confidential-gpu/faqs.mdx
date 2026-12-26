@@ -1,10 +1,10 @@
 ---
-description: Frequently asked questions about GPU CVM workloads and the Private ML SDK.
-title: GPU CVM FAQs
+description: Frequently asked questions about Confidential GPU workloads and the Private ML SDK.
+title: Confidential GPU FAQs
 ---
 
 <Note>
-The [Private ML SDK](https://github.com/nearai/private-ml-sdk) and [vllm-proxy](https://github.com/nearai/vllm-proxy) projects are archived. The SDK answers below describe that legacy setup. For current dstack-based deployment, use [GPU CVM deploy and verify](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify).
+The [Private ML SDK](https://github.com/nearai/private-ml-sdk) and [vllm-proxy](https://github.com/nearai/vllm-proxy) projects are archived. The SDK answers below describe that legacy setup. For current dstack-based deployment, use [Deploy and Verify Confidential GPU](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify).
 </Note>
 
 <AccordionGroup>
@@ -21,8 +21,8 @@ The Private ML SDK leverages the TEE features provided by Intel and NVIDIA GPUs 
   the TEE guest, not on the host.
 </Accordion>
 
-<Accordion title="Is CUDA directly accessible in Phala GPU TEE?">
-  Yes, CUDA works in the GPU TEE environment. By default, you don't need to
+<Accordion title="Is CUDA directly accessible in Phala Confidential GPU?" id="is-cuda-directly-accessible-in-phala-gpu-tee">
+  Yes, CUDA works in the Confidential GPU environment. By default, you don't need to
   install it on the host environment when using private-ml-sdk to create a CVM.
   If you want to use CUDA in your CVM, you can install it manually inside the
   CVM. You can refer to our benchmark analysis with Succinct, where the SP1 VM
