@@ -16,7 +16,8 @@ The dstack SDK simplifies deploying programs to CVMs (Confidential VMs) with sec
 The following example shows how dstack works with a typical multi-container application configured with Docker Compose.
 
 <Frame>
-    <img src="/images/dstack-cvm (1).png" alt="A user application made of three Docker containers, each running one service" width="362" />
+    <img className="block dark:hidden" src="/images/diagrams/app-containers-light.png" alt="An application made of three Docker containers, each running one service" />
+    <img className="hidden dark:block" src="/images/diagrams/app-containers-dark.png" alt="An application made of three Docker containers, each running one service" />
 </Frame>
 
 As the architecture shown below, multiple docker containers can run inside one single CVM. The underlying infrastructure we provide is to make sure the application is secure and verifiable.
@@ -26,10 +27,9 @@ dstack sets up the CVM environment and manages the lifecycle of all Docker conta
 The keys come from a decentralized Key Management Service (KMS) that derives deterministic encryption keys for the application. These keys encrypt application-specific storage and protect data integrity. Because the KMS operates independently from any specific TEE instance, your applications avoid vendor lock-in and can be securely migrated between different hardware environments without data loss.
 
 <Frame>
-    <img src="/images/dstack-cvm-arch.png" alt="dstack CVM architecture: users reach services in Docker containers, each container uses dstack, and the guest agent (labelled dstackd) receives the app root key from the KMS" />
+    <img className="block dark:hidden" src="/images/diagrams/cvm-architecture-light.png" alt="Users reach services in containers inside a CVM. The containers use the dstack SDK to talk to the guest agent, which gets the app keys from the KMS" />
+    <img className="hidden dark:block" src="/images/diagrams/cvm-architecture-dark.png" alt="Users reach services in containers inside a CVM. The containers use the dstack SDK to talk to the guest agent, which gets the app keys from the KMS" />
 </Frame>
-
-The diagram labels the guest agent `dstackd`.
 
 ## Verify If An Application is Running Inside a TEE
 

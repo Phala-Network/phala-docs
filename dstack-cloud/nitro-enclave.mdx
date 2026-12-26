@@ -11,7 +11,10 @@ You trust AWS with a Nitro Enclave. The AWS hypervisor isolates it, but no hardw
 
 ## Architecture
 
-![An EC2 instance runs an enclave with dstack-util and the app. dstack-util reaches dstack-kms through a VSOCK proxy on the instance.](/images/dstack-cloud/nitro-enclave-architecture-v2.png)
+<Frame>
+  <img className="block dark:hidden" src="/images/diagrams/nitro-enclave-light.png" alt="An EC2 instance runs an enclave with dstack-util and the app. dstack-util gets an attestation document from the NSM and requests keys from dstack-kms through a VSOCK proxy on the host." />
+  <img className="hidden dark:block" src="/images/diagrams/nitro-enclave-dark.png" alt="An EC2 instance runs an enclave with dstack-util and the app. dstack-util gets an attestation document from the NSM and requests keys from dstack-kms through a VSOCK proxy on the host." />
+</Frame>
 
 1. `nitro-cli build-enclave` turns your Docker image into an Enclave Image File (EIF).
 2. `dstack-util`, packed into the image, asks the Nitro Secure Module (NSM) for an attestation document.
