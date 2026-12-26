@@ -1,191 +1,114 @@
 ---
-title: Run a Workload on AWS Nitro
-description: Step-by-step guide to deploy a Docker application as a Nitro Enclave on AWS.
+title: Run a Workload on AWS Nitro Enclaves
+description: Build a Nitro Enclave image with dstack-util, authorize its hash, and run it on EC2 with keys from dstack-kms.
 ---
 
-# Run a Workload on AWS Nitro
+You'll build an enclave image from a template, authorize its hash, and run it on EC2. The enclave then gets its keys from dstack-kms.
 
-Run a Docker application inside an AWS Nitro Enclave — one of the strongest isolation guarantees available in the public cloud. The host OS cannot read your enclave's memory, even with root access.
-
-> **Important:** On AWS Nitro, your workload runs inside an **AWS Enclave OS image** — not a dstack CVM. The Guest Agent is not available. `dstack-util` is packaged into the Enclave for attestation and key retrieval. You control how keys are used (for example disk/data decryption in your app).
+<Warning>
+- On Nitro Enclaves you trust the AWS hypervisor. No hardware memory encryption protects the enclave from AWS.
+- The template's `app/entrypoint.sh` sends the keys **out of the enclave** to the EC2 host on VSOCK port 9999. Use it only for a test. For production, replace those lines so your app uses the keys inside the enclave.
+</Warning>
 
 ## Prerequisites
 
-- AWS account permissions for EC2 + Nitro Enclaves
-- AWS CLI configured (`aws configure`)
-- Docker installed
-- Git + `gh` CLI (if using GitHub template/release flow)
-- The [dstack-nitro-enclave-app-template](https://github.com/Phala-Network/dstack-nitro-enclave-app-template) repository
+- A dstack-kms with [on-chain authorization](/dstack-cloud/deploy-onchain-kms), reachable by domain name
+- A Linux machine with Docker, `nitro-cli`, `jq`, Python 3, Rust and OpenSSL to build the image
+- An EC2 instance with Nitro Enclaves enabled. AWS lists the [supported instance types](https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave.html).
 
-## Overview
+## Step 1: Let the KMS release keys to enclaves
 
-Deployment flow:
+This is off by default. The KMS operator must set it in `kms.toml`:
 
-1. Create app from template
-2. Replace KMS root CA certificate (**required before build**)
-3. Build EIF and get measurements
-4. Register OS_IMAGE_HASH on-chain
-5. Deploy/run on Nitro host and retrieve keys
+```toml
+[core]
+nitro_enclave_key_release = true
+```
 
-### Key Delivery via KMS
+Attestation checks and the contract policy still apply. Changing `kms.toml` changes the KMS measurements, so use the [KMS upgrade steps](/dstack-cloud/upgrade#kms) on a running KMS.
 
-On Nitro, `dstack-util` inside Enclave reaches KMS through host-side VSOCK proxy. KMS verifies Nitro attestation and policy before returning keys.
-
-**KMS Options**
-
-| Option | Description | When to Use |
-|--------|-------------|-------------|
-| **Phala Official KMS** | Managed KMS by Phala | Quick start/testing |
-| **Self-hosted KMS** | Your own dstack-kms | Production/compliance/full control |
-
-Self-hosted KMS can run on:
-- GCP TDX CVM — see [Run a dstack-kms CVM on GCP](/dstack-cloud/run-kms-on-gcp)
-- Intel TDX bare metal
-
----
-
-## Step 1: Create Your App from Template
+## Step 2: Create your app from the template
 
 ```bash
 gh repo create my-enclave-app \
   --template Phala-Network/dstack-nitro-enclave-app-template \
-  --private
-
-git clone https://github.com/YOUR_USER/my-enclave-app.git
+  --private --clone
 cd my-enclave-app
 ```
 
----
+Add your code to `app/Dockerfile` and change `app/entrypoint.sh` to use the keys inside the enclave.
 
-## Step 2: Replace KMS Root CA Certificate
+## Step 3: Pin the KMS root certificate
 
-> ⚠️ Required. Template `app/root_ca.pem` is placeholder only.
-
-`root_ca.pem` is baked into image and affects measured hash.
+The template's `app/root_ca.pem` is a placeholder. Replace it with your KMS root certificate:
 
 ```bash
-# From your running KMS endpoint
-curl -sk https://<kms-domain>:12001/prpc/GetTempCaCert?json \
-  | jq -r .temp_ca_cert > app/root_ca.pem
+curl -sk "https://kms.example.com:12001/prpc/GetTempCaCert?json" \
+  | jq -r .ca_cert > app/root_ca.pem
 ```
 
-> Use a **domain name** in KMS URL when possible. Avoid raw IP in production.
-
-If KMS CA rotates, rebuild EIF and re-register new image hash.
-
----
-
-## Step 3: Configure and Build EIF
-
-### 3.1 Template Variables
-
-`app/entrypoint.sh` uses placeholders:
+`-k` skips TLS checks, so this download alone proves nothing. Compare its public key with the root key registered on-chain:
 
 ```bash
-KMS_URL="__KMS_URL__"
-APP_ID="__APP_ID__"
+openssl x509 -in app/root_ca.pem -pubkey -noout \
+  | openssl pkey -pubin -outform DER | xxd -p -c 256
+
+EPOCH=$(cast call $KMS_CONTRACT_ADDR "currentRootEpoch()(uint256,bytes32)" --rpc-url $RPC_URL | head -1)
+cast call $KMS_CONTRACT_ADDR "rootEpoch(uint256)(bytes,bytes,string,bytes32)" $EPOCH --rpc-url $RPC_URL
 ```
 
-Do not hardcode manually; pass via build inputs.
+The first command's output must equal the first value from the contract, without its `0x`. Stop if they differ.
 
-### 3.2 Local Build
+<Warning>
+Always pass `--root-ca` to `dstack-util get-keys`, as the template does. Without it, the first connection to the KMS is not verified.
+</Warning>
+
+## Step 4: Build the enclave image
+
+Build `dstack-util` from the dstack release:
 
 ```bash
-DSTACK_UTIL=/path/to/dstack-util \
-KMS_URL=https://your-kms-domain:12001 \
+git clone --branch v0.6.8 https://github.com/Dstack-TEE/dstack.git ../dstack
+rustup target add x86_64-unknown-linux-musl
+(cd ../dstack/dstack && cargo build --release -p dstack-util --target x86_64-unknown-linux-musl)
+```
+
+Create the app contract as in [Run a workload on GCP](/dstack-cloud/run-on-gcp#step-2-create-the-app-contract). Its address is your app ID.
+
+Before you build, fix the app ID check in `app/entrypoint.sh`. The build script also replaces the placeholder inside this check, so the template never passes your app ID to `dstack-util`:
+
+```bash
+sed -i 's/ && \[ "${APP_ID}" != "__APP_ID__" \]//' app/entrypoint.sh
+grep -n 'if \[ -n "${APP_ID}" \]; then' app/entrypoint.sh
+```
+
+`grep` must print one line. If it prints nothing, edit the condition by hand. Then build:
+
+```bash
+DSTACK_UTIL=../dstack/dstack/target/x86_64-unknown-linux-musl/release/dstack-util \
+KMS_URL=https://kms.example.com:12001 \
 APP_ID=0xYOUR_APP_ID \
   ./scripts/build-eif.sh
 ```
 
-or source build variant:
+Set `DSTACK_UTIL` every time. Without it, the script builds an old version from an archived repository.
+
+The script writes `output/enclave.eif` and `output/measurements.json`, and prints `CODE_HASH (OS_IMAGE_HASH)`. The KMS URL, app ID and root certificate are part of the image, so a change to any of them changes this hash.
+
+## Step 5: Authorize the image
+
+Register the printed hash in **both** contracts: as an OS image on DstackKms and as a compose hash on your DstackApp. Follow [Register workload measurements](/dstack-cloud/register-enclave-measurement#nitro-enclaves).
+
+## Step 6: Prepare the EC2 host
+
+On Amazon Linux 2023:
 
 ```bash
-KMS_URL=https://your-kms-domain:12001 \
-APP_ID=0xYOUR_APP_ID \
-DSTACK_COMMIT=14963a2ccb0ec7bef8a496c1ac5ac40f5593145d \
-  ./scripts/build-eif.sh
+sudo yum install -y aws-nitro-enclaves-cli socat
+sudo systemctl enable --now nitro-enclaves-allocator.service
 ```
 
-### 3.3 GitHub Actions Build
-
-```bash
-git add .
-git commit -m "configure enclave app"
-git push origin main
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-### 3.4 Output
-
-`./output/`:
-
-- `enclave.eif`
-- `measurements.json`
-- `measurements.sigstore.json` (CI)
-
-Output includes:
-
-- `PCR0`, `PCR1`, `PCR2`
-- `OS_IMAGE_HASH = sha256(PCR0 || PCR1 || PCR2)`
-
----
-
-## Step 4: Register OS_IMAGE_HASH On-chain
-
-Before key retrieval, register measured image hash.
-
-### Development
-
-```bash
-cd dstack/kms/auth-eth
-npx hardhat kms:add-image <OS_IMAGE_HASH> --network <network>
-```
-
-### Production
-
-Use governance/multisig/timelock flow. See [Register Workload Measurements](/dstack-cloud/register-enclave-measurement).
-
-### App policy check (important)
-
-For successful `GetAppKey`, app policy must also allow your runtime attestation:
-
-- compose hash/image hash allowed (`app:add-hash`)
-- device policy satisfied (either `allowAnyDevice=true` or device explicitly added)
-
-Useful commands:
-
-```bash
-npx hardhat app:add-hash --app-id <APP_ID> <OS_IMAGE_HASH> --network <network>
-# Choose one:
-npx hardhat app:set-allow-any-device --app-id <APP_ID> true --network <network>
-# or
-npx hardhat app:add-device --app-id <APP_ID> <DEVICE_ID> --network <network>
-```
-
----
-
-## Step 5: Deploy on EC2
-
-### 5.1 Launch Nitro-capable instance
-
-| Setting | Value |
-|---------|-------|
-| Instance type | `c5.xlarge` or larger (c5/m5/r5 families) |
-| AMI | Amazon Linux 2023 |
-| Nitro Enclaves | enabled |
-
-### 5.2 Install Nitro tooling
-
-```bash
-sudo yum install -y aws-nitro-enclaves-cli
-sudo systemctl enable nitro-enclaves-allocator.service
-sudo systemctl start nitro-enclaves-allocator.service
-```
-
-### 5.3 Allocator resources
-
-`/etc/nitro_enclaves/allocator.yaml`:
+Set the enclave's share of CPU and memory in `/etc/nitro_enclaves/allocator.yaml`:
 
 ```yaml
 memory_mib: 2048
@@ -196,52 +119,30 @@ cpu_count: 2
 sudo systemctl restart nitro-enclaves-allocator.service
 ```
 
-### 5.4 Run EIF
+The enclave has no network. The template reaches the KMS through an HTTP proxy on the host, so do both of these:
+
+1. Run a forward proxy such as Squid or tinyproxy on `127.0.0.1:3128`. Allow `CONNECT` to your KMS host and port.
+2. Bridge VSOCK port 3128 to that proxy, and keep it running:
 
 ```bash
-gh release download v0.1.0 -p 'enclave.eif'
+socat VSOCK-LISTEN:3128,fork,reuseaddr TCP:127.0.0.1:3128
+```
+
+## Step 7: Run the enclave
+
+```bash
 nitro-cli run-enclave --eif-path enclave.eif --cpu-count 2 --memory 2048
-```
-
-### 5.5 Verify
-
-```bash
 nitro-cli describe-enclaves
-nitro-cli console
 ```
 
----
+`describe-enclaves` should show the state `RUNNING`. The unchanged template exits after it sends the keys, so the enclave then stops.
 
-## Entrypoint Notes
+<Warning>
+Don't use `--debug-mode` in production. It sets the PCR values to zero, so the attestation no longer identifies your code. Never authorize the hash of a debug enclave.
+</Warning>
 
-The template uses `dstack-util get-keys` and a VSOCK proxy for key retrieval. Keys are returned to `/var/run/dstack/keys.json` inside the enclave, or captured on the host via VSOCK in helper scripts.
+## Next steps
 
-> **Important:** The KMS URL, APP_ID, and `root_ca.pem` are all baked into the enclave image and affect the measured hash. You must use the exact same inputs between `--show-mrs` preview and the real run — any difference produces a different `OS_IMAGE_HASH`.
-
----
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| `Boot denied: OS image is not allowed` | register the exact runtime OS_IMAGE_HASH; ensure runtime build inputs match show-mrs inputs |
-| Raw IP in KMS URL causes TLS/SAN issues | use DNS name (`kms.example.com`), not bare IP |
-| `get_keys.sh` completes but key file is empty | treat as failure; inspect enclave console and KMS policy response |
-| `DEBUG_ENCLAVE=1` run cannot pass policy | expected for production validation; debug mode alters attestation behavior and should be used only for diagnostics |
-| `Insufficient CPUs available in the pool` | terminate leftover enclaves and adjust allocator CPU count |
-
----
-
-## Differences from GCP
-
-Nitro and GCP take fundamentally different approaches. On GCP, the Guest Agent handles attestation, key management, and automatic disk encryption. On Nitro, `dstack-util` only retrieves the key — your application decides what to encrypt.
-
-For a full comparison, see the [overview](/dstack-cloud/overview) and [KMS and Key Delivery](/dstack-cloud/kms-and-key-delivery).
-
----
-
-## Next Steps
-
-- [Register Workload Measurements](/dstack-cloud/register-enclave-measurement)
-- [Run a dstack-kms on GCP](/dstack-cloud/run-kms-on-gcp)
-- [Nitro Enclave concept](/dstack-cloud/nitro-enclave)
+- [How Nitro Enclaves work with dstack](/dstack-cloud/nitro-enclave)
+- [Update an enclave](/dstack-cloud/upgrade#nitro-enclave)
+- [Fix enclave problems](/dstack-cloud/runbook#nitro-enclaves)

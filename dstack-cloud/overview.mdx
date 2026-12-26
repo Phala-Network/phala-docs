@@ -1,95 +1,39 @@
 ---
 title: dstack-cloud Overview
-description: dstack-cloud is an extension of the dstack framework that enables deploying confidential Docker applications on GCP Confidential VMs and AWS Nitro Enclaves.
+description: Run confidential Docker apps on GCP Confidential VMs, AWS EC2 with NitroTPM, and AWS Nitro Enclaves with dstack.
 ---
 
-# dstack-cloud Overview
+dstack-cloud runs your Docker app in a Trusted Execution Environment (TEE) on a public cloud, so you don't need your own bare-metal servers. It is part of the open-source [dstack](https://github.com/Dstack-TEE/dstack) project and uses the same guest OS, KMS and SDKs.
 
-dstack-cloud lets you run Docker applications inside hardware-encrypted Trusted Execution Environments (TEEs) on **GCP Confidential VMs** and **AWS Nitro Enclaves** — without owning specialized bare-metal servers.
+## Supported platforms
 
-Built on the open-source [dstack framework](https://github.com/Dstack-TEE/dstack), it brings TEE security to mainstream cloud platforms. Your code and data stay encrypted in memory, even from the cloud provider.
+| Platform | What runs your app | Attestation | Deploy with |
+|----------|--------------------|-------------|-------------|
+| GCP Confidential VMs | Confidential VM (CVM) with dstack OS | Intel TDX quote and vTPM quote | [`dstack-cloud` CLI](/dstack-cloud/get-started) |
+| AWS EC2 with NitroTPM | EC2 instance with dstack OS | NitroTPM attestation document | [`dstack-cloud` CLI](/dstack-cloud/get-started#deploy-on-aws-ec2-with-nitrotpm) |
+| AWS Nitro Enclaves | Enclave image built from a Dockerfile | Nitro Secure Module (NSM) document | [Enclave template and `nitro-cli`](/dstack-cloud/run-on-nitro) |
 
-## What is dstack
+These platforms don't give the same protection. Intel TDX encrypts CVM memory against the cloud host. On both AWS options you trust AWS and its hypervisor. Read the [security model](/dstack-cloud/security-model) before you choose.
 
-dstack is an open-source confidential computing framework originally designed to run on TDX BareMetal servers. It provides:
+For your own servers, see [Getting started with dstack](/dstack/getting-started) for Intel TDX and the [AMD SEV-SNP guide](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/amd-sev-snp.md).
 
-- Hardware-level memory encryption and isolation via TEE (Trusted Execution Environment)
-- A key management system (KMS) that delivers secrets exclusively to verified workloads
-- Remote attestation to prove that code is running in genuine TEE hardware
-- SDK libraries in Python, TypeScript, Rust, and Go for application integration (the **dstack-sdk**)
-
-## What is dstack-cloud
-
-dstack-cloud extends dstack to run on major cloud platforms. Instead of requiring bare-metal TDX hardware, it enables deployment on:
-
-- **GCP Confidential VMs** (Intel TDX)
-- **AWS Nitro Enclaves** (NSM)
-
-This means you can use the full dstack security model — hardware isolation, attested key delivery, encrypted storage — without owning specialized hardware.
-
-## How It Works
-
-![How It Works](/images/dstack-cloud/architecture-overview-v2.png)
-
-You define your application, and `dstack-cloud deploy` handles the rest: building a TEE environment, managing attestation, and delivering keys.
-
-### On GCP:
-
-1. `dstack-cloud deploy` creates a **Confidential VM (CVM)** running dstack OS with Intel TDX enabled.
-2. A **Guest Agent** inside the CVM handles attestation, key retrieval from KMS, and automatic disk encryption.
-3. Your application communicates with the Guest Agent via a Unix socket (`/var/run/dstack.sock`).
-
-### On AWS Nitro:
-
-1. AWS Nitro CLI converts your Dockerfile into an **Enclave Image File (EIF)** using Enclave OS (AWS-provided).
-2. The EIF runs as a Nitro Enclave — there is no dstack OS and no Guest Agent.
-3. **`dstack-util`** inside the Enclave handles attestation and key retrieval from KMS. Your application decides how to use the key.
-
-> The two platforms have different architectures. See [Nitro Enclave Integration](/dstack-cloud/nitro-enclave) for a detailed comparison.
-
-## Key Components
+## Components
 
 | Component | Role |
 |-----------|------|
-| **dstack-cloud CLI** | Build and deployment tool for both GCP and Nitro |
-| **dstack-kms** | Key Management Service running in its own TEE; verifies workloads and dispatches keys |
-| **Gateway** | Edge TLS termination, automatic ACME certificate provisioning, RA-TLS (Remote Attestation TLS) support |
-| **Guest Agent** (GCP only) | Process inside each CVM that handles attestation, key management, and automatic disk encryption |
-| **dstack-util** (Nitro only) | Lightweight tool packaged into the EIF; handles attestation and key retrieval from KMS |
-| **VSOCK Proxy** (Nitro only) | Runs on the EC2 host; forwards network traffic between the Enclave and external services |
+| **dstack-cloud CLI** | Creates and manages CVMs on GCP and AWS EC2. It does not deploy Nitro Enclaves. |
+| **dstack OS** | The measured guest OS inside each CVM. |
+| **Guest agent** | Runs in dstack OS. It gives your containers keys and attestations over `/var/run/dstack.sock`. |
+| **dstack-kms** | Runs in its own TEE. It verifies a workload and checks policy before it releases keys. |
+| **Gateway** | Routes HTTPS traffic to CVMs. |
+| **dstack-util** | Gets keys from the KMS inside a Nitro Enclave, which has no guest agent. |
 
-## Typical Use Cases
+## Releases
 
-### AI Inference with Model Protection
+See [GitHub releases](https://github.com/Dstack-TEE/dstack/releases) for versions, release notes and image digests. The commands in this section use dstack 0.6.8.
 
-Deploy AI models with model weights fully encrypted in memory. The cloud provider cannot access or copy your proprietary models.
+## Next steps
 
-### Sensitive Data Processing
-
-Process healthcare, financial, or personal data in a hardware-isolated environment. Memory encryption ensures that even system administrators cannot read your data.
-
-### DeFi and Web3 Applications
-
-Run smart contract backend services or trading bots with private keys that never leave the TEE. The on-chain governance model provides verifiable, auditable key management.
-
-## Supported Environments
-
-| Platform | TEE Technology | Attestation | Status |
-|----------|---------------|-------------|--------|
-| GCP Confidential VMs | Intel TDX + TPM | TDX Quote | Available |
-| AWS Nitro Enclaves | Nitro Secure Module | NSM Attestation Document | Available |
-
-## What You Need
-
-- An AWS or GCP account with appropriate permissions
-- `dstack-cloud` CLI installed
-- A `docker-compose.yaml` defining your application
-- (Optional) [dstack-sdk](https://github.com/Dstack-TEE/dstack/tree/master/sdk) integration for key retrieval from within your containers
-
-## Next Steps
-
-- **[Quick Start Tutorial](/dstack-cloud/get-started)** — Deploy your first dstack CVM in 30 minutes
-- **[Nitro Enclave](/dstack-cloud/nitro-enclave)** — How AWS Nitro Enclaves work in dstack-cloud
-- **[KMS and Key Delivery](/dstack-cloud/kms-and-key-delivery)** — Understand how keys are managed and delivered
-- **[Security Model](/dstack-cloud/security-model)** — Trust boundaries and security guarantees
-- **[Attestation Integration](/dstack-cloud/attestation-integration)** — How remote attestation works across platforms
+- [Deploy your first app](/dstack-cloud/get-started)
+- [Learn how the KMS delivers keys](/dstack-cloud/kms-and-key-delivery)
+- [Review the security model](/dstack-cloud/security-model)

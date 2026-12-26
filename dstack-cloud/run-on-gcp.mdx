@@ -1,243 +1,97 @@
 ---
 title: Run a Workload on GCP
-description: Step-by-step guide to deploy a Docker application as a dstack CVM on GCP with Intel TDX.
+description: Deploy a dstack app on GCP that gets its keys from a KMS, with on-chain authorization and encrypted secrets.
 ---
 
-# Run a Workload on GCP
+This guide deploys a GCP app that gets its keys from a KMS. Complete the [quick start](/dstack-cloud/get-started) first to install the CLI, set up GCP and download the OS image.
 
-Deploy a Docker application as a dstack CVM on GCP with Intel TDX. This page covers the full workflow — from configuration to verification — including how to choose between managed and self-hosted KMS endpoints.
+## Step 1: Choose a KMS
 
----
+The KMS operator controls which apps can get keys, so use one you trust.
 
-## Prerequisites
+| Option | When to use |
+|--------|-------------|
+| Endpoints in the CLI config template | Testing only |
+| [Your own KMS](/dstack-cloud/run-kms-on-gcp) | Production, or when you need to control key policy |
 
-- A GCP project with Confidential VM quota enabled
-  - Intel TDX Confidential VMs are available in select zones (for example `us-central1-a`)
-- `gcloud` CLI installed and authenticated
-  ```bash
-  gcloud auth login
-  gcloud config set project YOUR_PROJECT_ID
-  ```
-- Linux host for deployment (recommended)
-- Docker installed
-- `gsutil` available in PATH
-- `mtools` (`mcopy`) and `dosfstools` (`mkfs.fat`) installed
-- `dstack-cloud` CLI installed
-  ```bash
-  curl -fsSL -o ~/.local/bin/dstack-cloud \
-    https://raw.githubusercontent.com/Phala-Network/meta-dstack-cloud/main/scripts/bin/dstack-cloud
-  chmod +x ~/.local/bin/dstack-cloud
-  ```
-
-> Why Linux + mtools + dosfstools? `dstack-cloud deploy` builds a shared FAT image and needs these tools in local environment.
-
----
-
-## Step 1: Configure `dstack-cloud`
-
-Edit global config:
-
-```bash
-dstack-cloud config-edit
-```
-
-`dstack-cloud` uses **JSON** config (`~/.config/dstack-cloud/config.json`). Example:
+Set the endpoint with `dstack-cloud config-edit`:
 
 ```json
 {
   "services": {
-    "kms_urls": ["https://kms.tdxlab.dstack.org:12001"],
-    "gateway_urls": ["https://gateway.tdxlab.dstack.org:12002"],
-    "pccs_url": ""
-  },
-  "image_search_paths": ["/path/to/images"],
-  "gcp": {
-    "project": "YOUR_PROJECT_ID",
-    "zone": "us-central1-a",
-    "bucket": "gs://YOUR_BUCKET_NAME"
+    "kms_urls": ["https://kms.example.com:12001"],
+    "gateway_urls": ["https://gateway.example.com:12002"]
   }
 }
 ```
 
-Create bucket if needed:
+The gateway must belong to the same deployment as the KMS. If you don't run one, use the VM's public IP and set `gateway_enabled` to `false` in the next step.
+
+## Step 2: Create the app contract
+
+Skip this step if your KMS does not use on-chain authorization. Otherwise, run this in `dstack/dstack/kms/auth-eth` with the variables from [Deploy KMS contracts](/dstack-cloud/deploy-onchain-kms):
 
 ```bash
-gcloud storage buckets create gs://YOUR_BUCKET_NAME --project YOUR_PROJECT_ID --location us-central1
+ALLOW_ANY_DEVICE=true \
+  forge script script/Manage.s.sol:DeployApp --broadcast --rpc-url $RPC_URL
 ```
 
-### KMS Options
+The address it prints is your app ID. `ALLOW_ANY_DEVICE=true` lets the app run on any machine that passes the other checks. To limit it to known machines, set it to `false` and [add each device](/dstack-cloud/manage-governance#contract-functions).
 
-| Option | Description | When to Use |
-|---|---|---|
-| **Phala Official KMS** | Use managed KMS endpoints in `services.kms_urls` | Quick start, testing |
-| **Self-hosted KMS** | Use your own KMS endpoint in `services.kms_urls` | Production, compliance, full control |
+## Step 3: Create the project
 
-For Self-hosted KMS, point `services.kms_urls` to your deployed KMS URL (see [Run a dstack-kms CVM on GCP](/dstack-cloud/run-kms-on-gcp) for how to set one up).
-
-If you run with key provider `tpm`/`none` (no external KMS), remove `.env` in project and remove `env_file` from `app.json`.
-
----
-
-## Step 2: Pull the OS Image
-
-For `dstack-cloud-0.6.0`, download both archives:
+Pass the app ID as 40 hex characters, without `0x`:
 
 ```bash
-dstack-cloud pull https://github.com/Phala-Network/meta-dstack-cloud/releases/download/v0.6.0-test/dstack-cloud-0.6.0.tar.gz
-dstack-cloud pull https://github.com/Phala-Network/meta-dstack-cloud/releases/download/v0.6.0-test/dstack-cloud-0.6.0-uki.tar.gz
-```
-
-Verify boot image file exists:
-
-```bash
-ls -lh /path/to/images/dstack-cloud-0.6.0/disk.raw
-```
-
-> If `disk.raw` is missing, VM may boot-loop with UEFI `Failed to load image`.
-
----
-
-## Step 3: Create a Project
-
-```bash
-dstack-cloud new my-gcp-app --os-image dstack-cloud-0.6.0 --instance-name dstack-my-app
+dstack-cloud new my-gcp-app --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
 cd my-gcp-app
 ```
 
----
+Edit `docker-compose.yaml` with your services, and `app.json` if you need a different machine type, disk size or gateway setting. See the [configuration reference](/dstack-cloud/configuration).
 
-## Step 4: Configure Project (`app.json`)
+## Step 4: Add secrets
 
-Update key fields in `app.json`:
+Put secrets in `.env`, never in `docker-compose.yaml` or `prelaunch.sh`. Those two files are part of the app configuration, which is public by default.
 
-- `gcp_config.project`
-- `gcp_config.zone`
-- `gcp_config.bucket`
-- `gcp_config.instance_name`
-
-Choose key provider mode:
-
-- **External KMS mode (recommended):** `"key_provider": "kms"`
-- **No external KMS mode:** `"key_provider": "tpm"` (or `none`)
-
-Gateway options:
-
-- If you use dstack gateway URL routing, keep `gateway_enabled: true`
-- If you access service directly via VM public IP + opened port, set `gateway_enabled: false`
-
----
-
-## Step 5: Define Your Application
-
-Edit `docker-compose.yaml`:
-
-```yaml
-services:
-  web:
-    image: nginx:latest
-    ports:
-      - "8080:80"
-```
-
----
-
-## Step 6: (Optional) Add Environment Variables
-
-If your app needs secrets/config, create `.env`:
-
-```env
+```bash
 API_KEY=your-api-key
-DATABASE_URL=postgres://user:pass@host:5432/db
 ```
 
-In KMS mode, env values are encrypted client-side and only decrypted inside CVM after attestation.
+The CLI encrypts `.env` on your machine with the app's public key from the KMS. Only the attested app can decrypt it.
 
----
+<Warning>
+- The CLI asks before it uses a KMS signer it can't verify or doesn't trust. Don't accept an unknown signer. Add your KMS signer to `trusted_signers` in `~/.config/dstack-cloud/kms-whitelist.json`. An empty list accepts any valid signer.
+- Encryption hides the values, but the host can replace the whole encrypted file. If a changed value could harm your app, [authenticate it inside the app](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/security/security-best-practices.md#authenticated-envs-and-user_config).
+</Warning>
 
-## Step 7: Deploy
+## Step 5: Authorize the app
+
+Generate the final app configuration and its hash:
 
 ```bash
-dstack-cloud deploy --delete
+dstack-cloud prepare
+cp shared/app-compose.json app-compose.json
+sha256sum app-compose.json
 ```
 
-`dstack-cloud` will:
+Set `"app_compose_file": "app-compose.json"` in `app.json`, so `deploy` ships exactly this file. Without it, `deploy` generates the file again and can list your environment variables in another order, which changes the hash.
 
-1. Prepare shared config files
-2. Upload image artifacts to GCS
-3. Create a GCP TDX Confidential VM
-4. Start VM and run compose workload
+If you later change `docker-compose.yaml`, `prelaunch.sh`, other app settings or the variable names in `.env`, set `app_compose_file` back to `""` and repeat this step. Until then, those changes have no effect.
 
-First deployment usually takes several minutes.
+Then [register the compose hash](/dstack-cloud/register-enclave-measurement) on your app contract. The OS image hash must also be allowed on the KMS contract. The KMS refuses to release keys until both are in place.
 
----
-
-## Step 8: Open Firewall
-
-Open app port(s):
+## Step 6: Deploy
 
 ```bash
-dstack-cloud fw allow 8080
-```
-
-List firewall rules:
-
-```bash
-dstack-cloud fw list
-```
-
----
-
-## Step 9: Verify
-
-Check status:
-
-```bash
+dstack-cloud deploy
 dstack-cloud status
-```
-
-View logs:
-
-```bash
 dstack-cloud logs --follow
 ```
 
-Access app:
+If you don't use the gateway, open your port with `dstack-cloud fw allow 8080`. If you do, `dstack-cloud status` prints the gateway URLs.
 
-- Direct VM mode (`gateway_enabled=false`):
-  ```bash
-  curl http://<EXTERNAL_IP>:8080
-  ```
-- Gateway mode (`gateway_enabled=true`): use URL printed in `dstack-cloud status`.
+## Next steps
 
----
-
-## Managing Your Deployment
-
-```bash
-dstack-cloud logs
-dstack-cloud stop
-dstack-cloud start
-dstack-cloud remove
-```
-
----
-
-## Common Issues
-
-| Issue | Solution |
-|---|---|
-| `Boot image 'dstack-cloud-0.6.0' not found locally` | Ensure `disk.raw` exists under `<image_search_paths>/dstack-cloud-0.6.0/` |
-| VM RUNNING but serial log shows UEFI load failures | Wrong boot image source; use official `-uki.tar.gz` image containing `disk.raw` |
-| `gsutil` not found | Install Google Cloud SDK / ensure PATH |
-| `mcopy` not found | Install `mtools` |
-| `mkfs.fat` not found | Install `dosfstools` |
-| `.env found but KMS is not enabled` | Remove `.env` and remove `env_file` from `app.json`, or set key provider back to `kms` |
-| App not reachable immediately | Wait for compose startup to complete; check `dstack-cloud logs` |
-
----
-
-## Next Steps
-
-- [Run a dstack-kms CVM on GCP](/dstack-cloud/run-kms-on-gcp)
-- [Attestation Integration](/dstack-cloud/attestation-integration)
-- [Run a Workload on AWS Nitro](/dstack-cloud/run-on-nitro)
+- [Verify the attestation](/dstack-cloud/attestation-integration#verify-an-attestation)
+- [Upgrade the app](/dstack-cloud/upgrade#app-on-gcp-or-aws-ec2)
+- [Fix a failed deployment](/dstack-cloud/runbook)
