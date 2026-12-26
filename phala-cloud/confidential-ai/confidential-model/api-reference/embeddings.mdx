@@ -33,9 +33,7 @@ Generate vector embeddings for retrieval, semantic search, clustering, and simil
 </ParamField>
 
 <ParamField body="provider" type="object">
-  Routing constraints for this request. Embedding requests accept the same `provider` routing block as chat completions, including `zdr`, `aci_verified`, and `aci_session_ids`.
-
-  Set `provider: {"zdr": true}` to route only to serving routes that operate under zero data retention. If no route for the selected embedding model satisfies the constraint, the request fails before input text is sent. See [Zero Data Retention](/phala-cloud/confidential-ai/confidential-model/zero-data-retention) and [Attested Routing](/phala-cloud/confidential-ai/confidential-model/attested-routing).
+  Routing constraints for this request: `zdr`, `aci_verified`, and `aci_session_ids`. If no provider satisfies them, the request fails before input text is sent. See the [field reference](/phala-cloud/confidential-ai/confidential-model/api-reference/chat-completions#param-provider).
 </ParamField>
 
 ## Examples
@@ -116,27 +114,7 @@ GET https://inference.phala.com/v1/embeddings/models
 
 Returns models designed for vector embeddings. Use this endpoint when selecting embedding models for retrieval, RAG, clustering, or similarity search. No API key is required.
 
-### Query parameters
-
-<ParamField query="zdr" type="string">
-  Set to `true` to return only embedding models that can be served under zero data retention.
-
-  `true` is the only accepted value. Any other value returns `400`. Omit the parameter to list the full embedding catalog.
-</ParamField>
-
-```bash
-curl "https://inference.phala.com/v1/embeddings/models?zdr=true"
-```
-
-<ParamField query="tee" type="string">
-  This host always returns TEE-capable embedding models. `tee=false` and `tee=1` cannot relax the host policy and still return the TEE-only catalog. `zdr` remains a separate filter that accepts only `true`.
-</ParamField>
-
-```bash
-curl "https://inference.phala.com/v1/embeddings/models?tee=true"
-```
-
-Response entries have the same shape as the unfiltered catalog. There is no `zdr` field on a model object.
+The `zdr` and `tee` [query parameters](/phala-cloud/confidential-ai/confidential-model/api-reference/models#query-parameters) work as they do for the model catalog.
 
 ### Example
 
@@ -144,15 +122,4 @@ Response entries have the same shape as the unfiltered catalog. There is no `zdr
 curl https://inference.phala.com/v1/embeddings/models
 ```
 
-### Response fields
-
-| Field | Description |
-|-------|-------------|
-| `id` | Model identifier for `POST /v1/embeddings` |
-| `name` | Human-readable model name |
-| `input_modalities` | Input types accepted by the model |
-| `output_modalities` | Output types produced by the model |
-| `context_length` | Maximum input context length |
-| `max_output_length` | Embedding dimensions or max output size |
-| `pricing.prompt` | Input price per token |
-| `description` | Model description and use case |
+Entries use the same [model object fields](/phala-cloud/confidential-ai/confidential-model/api-reference/models#model-object-fields) as the model catalog.

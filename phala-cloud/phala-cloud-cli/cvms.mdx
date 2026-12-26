@@ -20,19 +20,7 @@ phala cvms <command> [options]
 
 Manage CVMs
 
-#### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `-v, --version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `-j, --json, --no-json` | Output in JSON format |
-| `--interactive` | Enable interactive mode for commands that support it |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
-| `--timeout SECONDS` | Request timeout in seconds (default 60) |
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 #### Examples
 
@@ -41,6 +29,7 @@ Manage CVMs
 ```bash
 phala cvms --help
 ```
+
 ### Subcommands
 
 | Command | Description |
@@ -49,7 +38,8 @@ phala cvms --help
 | `delete` | Delete a CVM |
 | `device-allowlist` | Show device allowlist status for a CVM's app |
 | `get` | Get details of a CVM |
-| `init-scripts` | Show or change the platform init scripts a CVM runs |
+| `gpu-status` | Get observed CVM GPU status |
+| `init-scripts` | Show or change the init scripts provided by Phala Cloud that a CVM runs |
 | `list` | List CVMs |
 | `list-nodes` | List worker nodes |
 | `replicate` | Create a replica of an existing CVM |
@@ -57,6 +47,7 @@ phala cvms --help
 | `restart` | Restart a CVM |
 | `start` | Start a stopped CVM |
 | `stop` | Stop a running CVM |
+| `draft` | Stage and apply CVM changes together |
 
 ### Deprecated Subcommands
 
@@ -65,4 +56,3 @@ phala cvms --help
 | `logs` | Fetch container logs from a CVM |
 | `serial-logs` | Fetch VM serial console logs from a CVM |
 | `upgrade` | Upgrade a CVM to a new version (use "phala deploy" instead) |
-

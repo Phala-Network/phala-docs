@@ -61,7 +61,7 @@ curl -s "https://inference.phala.com/v1/embeddings/models?zdr=true" \
   | jq -r '.data[].id'
 ```
 
-`true` is the only accepted value. Any other value, including `false`, returns `400`. Omit the parameter for the full catalog. Rejecting other values is deliberate: a typo cannot silently return an unfiltered list that looks filtered.
+`true` is the only accepted value. See [query parameters](/phala-cloud/confidential-ai/confidential-model/api-reference/models#query-parameters).
 
 A model object has no `zdr` field. The filter is how you read this property, so query the filtered catalog rather than inspecting individual model objects.
 
@@ -84,9 +84,7 @@ Zero data retention is a property of the upstream serving route, backed by its c
 
 ## Gateway retention
 
-The gateway does not store request or response bodies for ZDR or non-ZDR requests. Receipts hold hashes and verification facts, not content. See [Trust Boundary](/phala-cloud/confidential-ai/confidential-model/trust-boundary).
-
-Setting `zdr` changes which upstream route serves the request. It does not change gateway behavior.
+Setting `zdr` changes which upstream route serves the request. It does not change what the gateway itself keeps. See [Trust Boundary](/phala-cloud/confidential-ai/confidential-model/trust-boundary).
 
 ## Related
 

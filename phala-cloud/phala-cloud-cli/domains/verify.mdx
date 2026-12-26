@@ -1,0 +1,49 @@
+---
+title: "domains verify"
+description: "Re-check the DNS records of a domain you added"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains verify`
+
+### Syntax
+
+```
+phala domains verify [options] <domain>
+```
+
+### Description
+
+Re-check the DNS records of a domain you added
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | App the domain is bound to. Required when the domain is bound to more than one app. |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Verify a domain
+
+```bash
+phala domains verify app.example.com
+```
+
+* Verify a domain bound to several apps
+
+```bash
+phala domains verify app.example.com --app-id <app-id>
+```

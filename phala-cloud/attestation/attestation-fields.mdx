@@ -1,196 +1,119 @@
 ---
-description: Reference guide for Intel TDX attestation quote fields and their meanings.
+description: What each field in an Intel TDX quote means, and how dstack records your app in RTMR3.
 title: Attestation Fields Reference
 ---
 
-This reference explains each field in an Intel TDX attestation quote. Use this when you need to understand or verify specific measurements.
+An Intel TDX quote is a signed list of measurements. This page explains each field, what dstack puts in it, and how to check it.
 
-## Example Quote
+## Example quote
 
-Here's a typical attestation quote from Phala Cloud:
+These are the fields of a decoded quote from the [dstack test fixtures](https://github.com/Dstack-TEE/dstack/tree/v0.6.8/dstack/verifier/fixtures). Tools name some fields differently, for example `rtmr3` or `rt_mr3`.
 
 ```json
 {
-  "tee_tcb_svn": "06010300000000000000000000000000",
-  "mr_seam": "5b38e33a6487958b72c3c12a938eaa5e3fd4510c51aeeab58c7d5ecee41d7c436489d6c8e4f92f160b7cad34207b00c1",
+  "tee_tcb_svn": "0e010400000000000000000000000000",
+  "mr_seam": "346bc77a1846cac214dd2e8edeb9ee4349449d6c3f9ff2c52149a634c27b7fd1bd314c2ef6b973eeebd55742952531a1",
   "mr_signer_seam": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "seam_attributes": "0000000000000000",
   "td_attributes": "0000001000000000",
   "xfam": "e702060000000000",
-  "mr_td": "c68518a0ebb42136c12b2275164f8c72f25fa9a34392228687ed6e9caeb9c0f1dbd895e9cf475121c029dc47e70e91fd",
-  "mr_config_id": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "mr_td": "c757a8fb1e8322b4bfe59fdc4be74f131b00e23806297fbbfa84fd2d6f79a81fb3f9d741bab70f9a084cd7dfd2cdfa1d",
+  "mr_config_id": "0153226fcd7b6bc7ea979b0a550bf49cad993f28e2370169a9510e56c90b3029dc000000000000000000000000000000",
   "mr_owner": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "mr_owner_config": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-  "rt_mr0": "85e0855a6384fa1c8a6ab36d0dcbfaa11a5753e5a070c08218ae5fe872fcb86967fd2449c29e22e59dc9fec998cb6547",
-  "rt_mr1": "9b43f9f34a64bc7191352585be0da1774a1499e698ba77cbf6184547d53d1770d6524c1cfa00b86352f273fc272a8cfe",
-  "rt_mr2": "7cc2dadd5849bad220ab122c4fbf25a74dc91cc12702447d3b5cac0f49b2b139994f5cd936b293e5f0f14dea4262d668",
-  "rt_mr3": "2c482b5b34f6902293bc203696f407241bfa319d2410a04c604d1021888d6028bf4bd280ff859ee270a0429aac5f0d82",
-  "report_data": "afab9790acb13c4c651c1933a22b5f0663ef22927120dd08cc8291d7e0912d8b1c36eb75cf661a64735042f8e81bbe42cb9ab310ca95bf8d36c44cb8835c901f"
+  "rt_mr0": "f8438db36b96f85d8752ff7f24a89ec05c79ec9eda2ba732c897fb970ca429365b7471b1c054cb84f17b1c2b23ba6640",
+  "rt_mr1": "448ccad93d7ca89c9187f2d0322352f8ea7156845a2dc213f44a51dcce52090de2e31edec55561e244802c718be918e4",
+  "rt_mr2": "3452e5f7a96ac1089a848a3159902ec52af39d486380ab5b18565e31b222da4699000808f2ad3a0bc407c2a7baf33ba9",
+  "rt_mr3": "1a734a4eb4ec4cf573c38aa4e66fd5ef9c81131612fc6ef4b48fab230b86d737e36453a19f40949990999811e5fc206b",
+  "report_data": "42424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242"
 }
 ```
 
-## Hardware Fields
+## Hardware fields
 
-### tee_tcb_svn
-**Trusted Computing Base Security Version Number**
+| Field | What it is | What to check |
+| --- | --- | --- |
+| `tee_tcb_svn` | Security version of the TDX platform | Compare the TCB status your verifier returns. It should be `UpToDate` |
+| `mr_seam` | Hash of the TDX module | Your verifier compares it with Intel's published data |
+| `mr_signer_seam` | Signer of the TDX module | All zeros, which means the module is signed by Intel |
+| `seam_attributes` | Attributes of the TDX module | All zeros |
+| `td_attributes` | Settings of the CVM | The lowest bit of the first byte must be 0. If it is 1, debug mode is on and the host can read the CVM's memory |
+| `xfam` | CPU features the CVM may use | Part of the CVM's setup, no fixed value to compare |
 
-Security patch level for TEE hardware components. Verify this matches the latest version to ensure no known vulnerabilities.
+## Measurement registers
 
-### mr_seam (MRSEAM)
-**Measurement of TDX-Module**
+| Register | What it measures |
+| --- | --- |
+| MRTD (`mr_td`) | The virtual firmware (OVMF), the first code that runs in the CVM |
+| RTMR0 | The virtual hardware: CPU count, memory size and devices |
+| RTMR1 | The Linux kernel |
+| RTMR2 | The kernel command line, which includes the root filesystem hash, and the initrd |
+| RTMR3 | Your app: the boot events below, plus any events your containers add |
 
-Cryptographic hash of the SEAM (Secure Arbitration Mode) firmware. Confirms the TDX firmware hasn't been tampered with.
+MRTD and RTMR0-2 depend only on the OS image and the machine size, so you can compute them in advance. [dstack-verifier](/phala-cloud/attestation/verify-the-platform#using-dstack-verifier) does this for you. RTMR3 is different for each app and instance, so you check it by replaying its event log.
 
-### mr_td (MRTD)
-**Measurement Register for Trust Domain**
+## RTMR3 events
 
-Hash of the initial Trust Domain memory and configuration. Proves the TD was initialized with expected contents.
+While a CVM boots, dstack OS records these events in this order. Some appear only when they apply:
 
-### seam_attributes
-**SEAM Firmware Attributes**
+| Event | Payload |
+| --- | --- |
+| `system-preparing` | Empty. Marks the start |
+| `app-id` | App ID |
+| `compose-hash` | SHA-256 of your app compose, which holds your Compose file and settings |
+| `init-script-hash` | SHA-256 of an init script, one event for each script |
+| `gpu-policy-hash` | Hash of the GPU policy |
+| `instance-id` | ID of this CVM instance |
+| `boot-mr-done` | Empty. Marks the end of the measurements the KMS checks |
+| `gpu-attestation` | Result of the GPU check at boot, on GPU CVMs |
+| `key-provider` | JSON with the `name` and `id` of the key provider. For a KMS, `id` is its root CA public key |
+| `app-epoch` | Key epoch of the app, when the KMS gives one |
+| `storage-fs` | File system of the data disk |
+| `storage-encrypted` | Whether the data disk is encrypted |
+| `system-ready` | Empty. Marks the end of boot |
 
-Configuration flags for SEAM firmware. Always zeros for Intel TDX.
+Your containers can add their own events after `system-ready`. Take each value above from the first matching event before `system-ready`.
 
-### td_attributes
-**Trust Domain Attributes**
+### How is RTMR3 computed?
 
-Configuration flags for the TD. Verifies the TD has expected security settings.
+RTMR3 starts as 48 zero bytes. Each event extends it:
 
-### xfam
-**eXtended Feature Activation Mask**
-
-Controls which CPU extended features are accessible to the TD. Ensures proper security boundaries.
-
-## Runtime Measurement Registers (RTMRs)
-
-These registers contain hash chains of boot components.
-
-### RTMR0
-**Virtual Hardware Measurement**
-
-Measures the virtual hardware environment provided to the CVM.
-
-### RTMR1
-**Linux Kernel Measurement**
-
-Hash of the Linux kernel loaded during boot.
-
-### RTMR2
-**Kernel Parameters Measurement**
-
-Measurement of kernel command line and initrd.
-
-### RTMR3
-**Application Measurement**
-
-dstack-specific measurements including:
-- **app-id**: Relevant for KMS key derivation
-- **compose-hash**: Hash of your Docker Compose configuration
-- **instance-id**: Unique CVM instance identifier
-- **key-provider**: Who distributed the root filesystem encryption keys
-
-## RTMR3 Hash Chain
-
-RTMR3 uses a hash chain mechanism:
-
-```
-RTMR3_new = SHA384(RTMR3_old || SHA384(event))
+```text
+RTMR3 = SHA384(RTMR3 || digest)
 ```
 
-Each application component (compose-hash, instance-id, key-provider) is hashed individually, then chained together. Verify the final RTMR3 value using the [rtmr3-calculator](https://rtmr3-calculator.vercel.app/) tool.
+An event has a `version` field. If the field is missing, the version is 1. The version decides how to compute the digest:
 
-## Application-Specific Fields
+| Version | Digest |
+| --- | --- |
+| 1 | `SHA384(type \|\| ":" \|\| name \|\| ":" \|\| payload)`, where `type` is `0x08000001` as 4 little-endian bytes. Reject a name that contains `:` |
+| 2 | `SHA384` of the canonical JSON `{"name":"<name>","payload":"<payload in hex>","type":134217729}` |
+
+Reject any other version. Always compute the digest yourself, because the one stored in the log is not signed. For working code, see [Verify RTMR3 event log replay](/phala-cloud/attestation/verify-your-application#step-1-verify-rtmr3-event-log-replay).
+
+## Application-specific fields
 
 ### report_data (reportData)
-**User-Provided Data (64 bytes)**
 
-Custom data you attach to the quote. Common uses:
-- **Public keys**: Bind a public key to prove you control the private key
-- **Nonces**: Challenge-response protocols
-- **Application state**: Hash of configuration or state
+64 bytes that your app chooses when it asks for the attestation. Common uses are a nonce, which shows the attestation is fresh, and the hash of a public key, which ties the key to the CVM. Shorter data is padded with zeros at the end. See [How do I attach my own data?](/phala-cloud/attestation/get-cpu-attestation#how-do-i-attach-my-own-data-reportdata)
 
 ### mr_config_id, mr_owner, mr_owner_config
-**Configuration and Ownership**
 
-Usually all zeros for dstack deployments. Reserved for advanced attestation scenarios.
+dstack sets `mr_config_id` when it creates the CVM. The first byte gives the format:
 
-## Which Fields Should I Verify?
+- `01`: the compose hash follows, then zeros.
+- `02`: a Keccak-256 hash of the compose hash, app ID and key provider follows, then zeros.
+- `03`: a SHA-256 hash of a longer configuration document follows, then zeros.
 
-Different verification levels require checking different fields:
+It can be all zeros if the host was set up without it. The compose hash in RTMR3 is always there, so check that one.
 
-**Quick Verification:**
-- `report_data` - Your challenge or public key
-- Use Cloud API for hardware verification
+`mr_owner` and `mr_owner_config` are all zeros.
 
-See [Quickstart](/phala-cloud/attestation/quickstart) for step-by-step guide.
+## Which fields should I verify?
 
-**Application Verification:**
-- `rt_mr3` (RTMR3) - Your compose-hash
-- `report_data` - Custom data binding
-- Use Cloud API for hardware and OS
-
-See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for complete guide.
-
-**Complete Platform Verification:**
-- `mr_td` (MRTD) - OS initial state
-- `rt_mr0` through `rt_mr2` - OS boot chain
-- `rt_mr3` (RTMR3) - Application and KMS binding
-- `tee_tcb_svn` - Security patch level
-- `mr_seam` - TDX firmware measurement
-
-See [Verify the Platform](/phala-cloud/attestation/verify-the-platform) for complete guide.
-
-**Security Audit:**
-- All measurements above
-- On-chain governance verification
-- Reproducible OS builds
-- KMS attestation
-
-See [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust) for checklist.
+Use the script in [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide), which checks the fields that identify your app and the OS image. For an audit, follow the [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust) checklist.
 
 ## Resources
 
-- **[dstack Attestation Guide](https://github.com/Dstack-TEE/dstack/blob/next/docs/attestation-tdx.md)** - How dstack implements attestation
-- **[Intel TDX Specification](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-trust-domain-extensions.html)** - Official Intel documentation
-- **[RTMR3 Calculator](https://rtmr3-calculator.vercel.app/)** - Verify RTMR3 values
-- **[Verification Script](https://github.com/Dstack-TEE/dstack-examples/blob/main/attestation/rtmr3-based/verify.py)** - Example verification code
-
-## Next Steps
-
-<CardGroup cols={2}>
-  <Card
-    icon="rocket"
-    href="/phala-cloud/attestation/quickstart"
-    title="Quickstart"
-    arrow="true"
-  >
-    Verify your first quote
-  </Card>
-
-  <Card
-    icon="code"
-    href="/phala-cloud/attestation/verify-your-application"
-    title="Verify Your Application"
-    arrow="true"
-  >
-    Prove your exact code is running
-  </Card>
-
-  <Card
-    icon="server"
-    href="/phala-cloud/attestation/verify-the-platform"
-    title="Verify the Platform"
-    arrow="true"
-  >
-    Verify OS, KMS, and infrastructure
-  </Card>
-
-  <Card
-    icon="list-check"
-    href="/phala-cloud/attestation/chain-of-trust"
-    title="Complete Security Checklist"
-    arrow="true"
-  >
-    Complete verification with no trust assumptions
-  </Card>
-</CardGroup>
+- [dstack attestation guide](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/attestation-tdx.md)
+- [Intel TDX documentation](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-trust-domain-extensions.html)

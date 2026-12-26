@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Deploy a service with public HTTPS access in under 5 minutes
+description: Deploy a service with public HTTPS access
 ---
 
 This quickstart shows you how to deploy a web service with public HTTPS access.
@@ -18,20 +18,20 @@ services:
 ```
 
 Deploy through the [Phala Cloud Dashboard](https://cloud.phala.com):
-1. Click "Create CVM"
+1. Click "Deploy"
 2. Select "docker-compose.yml"
 3. Paste the file above
 4. Click "Deploy"
 
 ## Access Your Service
 
-After deployment completes (about 2 minutes), find your endpoint in the dashboard:
+After deployment completes, find your endpoint in the dashboard under **Networking** → **Domains**:
 
 ```text
 https://<app-id>-8000.<gateway-name>.phala.network
 ```
 
-The format is always `<app-id>-<port>.<cluster>.phala.network`. Your app ID is generated automatically.
+The format is always `<app-id>-<port>.<gateway-name>.phala.network`. Your app ID is generated automatically.
 
 Click the link to see the nginx welcome page. Your service is now publicly accessible via HTTPS.
 

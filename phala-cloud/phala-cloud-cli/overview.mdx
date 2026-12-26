@@ -30,7 +30,7 @@ The CLI sends an `X-Phala-Version` header with every request. This determines th
 | `2026-01-21` | Supported |
 | `2025-10-28` | Legacy |
 
-You can override the API version with the `--api-version` global flag *(added in v1.1.12)*:
+You can override the API version with the `--api-version` global flag:
 
 ```bash
 phala apps --api-version 2025-10-28
@@ -53,16 +53,22 @@ phala apps --api-version 2025-10-28
 |---------|-------------|
 | [`deploy`](/phala-cloud/phala-cloud-cli/deploy) | Deploy new CVM or update existing one |
 | [`instance-types`](/phala-cloud/phala-cloud-cli/instance-types) | List available instance types |
+| [`nodes`](/phala-cloud/phala-cloud-cli/nodes) | List TEE worker nodes |
+| [`os-images`](/phala-cloud/phala-cloud-cli/os-images) | List available OS images |
 
 ## App Management
 
 | Command | Description |
 |---------|-------------|
-| [`apps`](/phala-cloud/phala-cloud-cli/apps) | List deployed CVMs |
+| [`apps`](/phala-cloud/phala-cloud-cli/apps) | List dstack apps |
+| [`instances`](/phala-cloud/phala-cloud-cli/instances) | Manage app instances |
 | [`cvms`](/phala-cloud/phala-cloud-cli/cvms) | Manage CVMs (start, stop, restart, delete, resize, ...) |
 | [`link`](/phala-cloud/phala-cloud-cli/link) | Link a local directory to a CVM |
-| [`nodes`](/phala-cloud/phala-cloud-cli/nodes) | List TEE worker nodes |
-| [`ssh-keys`](/phala-cloud/phala-cloud-cli/ssh-keys) | Manage SSH keys (list, add, remove, import from GitHub) |
+| [`envs`](/phala-cloud/phala-cloud-cli/envs) | Encrypt and update sealed environment variables |
+| [`gpu-policy`](/phala-cloud/phala-cloud-cli/gpu-policy) | Show or change the GPU policy of a GPU CVM |
+| [`port-policy`](/phala-cloud/phala-cloud-cli/port-policy) | Read or change the gateway port policy of a CVM |
+| [`domains`](/phala-cloud/phala-cloud-cli/domains) | Manage custom domains of your apps |
+| [`ssh-keys`](/phala-cloud/phala-cloud-cli/ssh-keys) | Manage account SSH keys and per-CVM authorization |
 
 ## CVM Operations
 
@@ -73,6 +79,7 @@ phala apps --api-version 2025-10-28
 | [`ssh`](/phala-cloud/phala-cloud-cli/ssh) | Connect to a CVM via SSH |
 | [`cp`](/phala-cloud/phala-cloud-cli/cp) | Copy files to/from a CVM via SCP |
 | [`runtime-config`](/phala-cloud/phala-cloud-cli/runtime-config) | Show CVM runtime configuration |
+| [`annotations`](/phala-cloud/phala-cloud-cli/annotations) | Show or set CVM annotations for host-side tools |
 
 ## Advanced
 
@@ -84,11 +91,12 @@ phala apps --api-version 2025-10-28
 | [`kms`](/phala-cloud/phala-cloud-cli/kms) | List KMS contracts and inspect their nodes |
 | [`self`](/phala-cloud/phala-cloud-cli/self) | CLI self-management (update) |
 | [`simulator`](/phala-cloud/phala-cloud-cli/simulator) | Local TEE simulator for development |
-| [`completion`](/phala-cloud/phala-cloud-cli/completion) | Generate shell completion scripts |
+| [`docs`](/phala-cloud/phala-cloud-cli/docs) | Search and read the Phala documentation from the terminal |
+| [`help`](/phala-cloud/phala-cloud-cli/help) | Show help topics bundled with the CLI |
 
 ## Deprecated
 
-These commands remain available for compatibility but have newer replacements.
+`auth login`, `auth logout`, and `auth status` no longer work: they print an error and exit 1. The other commands still work but have newer replacements.
 
 | Command | Use instead |
 |---------|-------------|
@@ -98,27 +106,11 @@ These commands remain available for compatibility but have newer replacements.
 | `cvms logs` | [`logs`](/phala-cloud/phala-cloud-cli/logs) |
 | `cvms serial-logs` | [`logs --serial`](/phala-cloud/phala-cloud-cli/logs) |
 
-Deprecated `deploy` options:
-
-| Option | Use instead |
-|--------|-------------|
-| `--vcpu`, `--memory` | `--instance-type` |
-| `--env-file` | `-e` |
-| `--kms-id`, `--uuid` | `--custom-app-id` |
+For deprecated `deploy` options, see [`deploy`](/phala-cloud/phala-cloud-cli/deploy#deprecated-options).
 
 ## Profiles & Credentials
 
 The CLI supports multiple authentication profiles stored in `~/.phala-cloud/credentials.json`.
-
-Each profile stores:
-
-| Field | Description |
-|-------|-------------|
-| `token` | API key |
-| `api_prefix` | API base URL |
-| `workspace` | Linked workspace (name + slug) |
-| `user` | Linked user (username + email) |
-| `updated_at` | Last update timestamp |
 
 Use [`profiles`](/phala-cloud/phala-cloud-cli/profiles) to list profiles and [`switch`](/phala-cloud/phala-cloud-cli/switch) to change the active profile.
 
@@ -128,43 +120,35 @@ Use [`profiles`](/phala-cloud/phala-cloud-cli/profiles) to list profiles and [`s
 |----------|-------------|
 | `PHALA_CLOUD_API_KEY` | Override the stored API key |
 | `PHALA_CLOUD_API_PREFIX` | Override the API base URL |
-| `PHALA_CLOUD_DIR` | Override the credentials directory (default: `~/.phala-cloud`) |
+| `PHALA_CLOUD_PROFILE` | Auth profile to use instead of the current one. Same as `--profile` |
+| `PHALA_CLOUD_WORKSPACE` | Workspace slug, needed when a GitHub repository is trusted in several workspaces |
+| `PHALA_OIDC_TOKEN` | GitHub Actions OIDC token for deploys without an API key |
+| `PHALA_CLOUD_REQUESTS_PER_MINUTE` | Maximum API requests started per minute for each credential (default: 180) |
+| `PRIVATE_KEY` | Private key for signing on-chain transactions. Same as `--private-key` |
+| `ETH_RPC_URL` | RPC URL for on-chain KMS transactions. Same as `--rpc-url` |
+| `CLOUD_URL` | Dashboard URL used in printed links (default: `https://cloud.phala.com`) |
 | `PHALA_UPDATE_CHANNEL` | Release channel for `self update` (e.g., `latest`, `beta`) |
+| `PHALA_DISABLE_UPDATE_CHECK` | Set to any truthy value to turn off the update notice |
+
+Command-line flags take precedence over these variables. Run `phala help envs` for more detail, including debug logging.
 
 ## Configuration
 
-Credentials are stored in `~/.phala-cloud/credentials.json` (schema version 1, supports multiple profiles).
-
-Project-level configuration is in `phala.toml` in the working directory. Supported fields:
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` / `uuid` / `app_id` / `instance_id` / `name` | `string` | CVM identifier (any format) |
-| `profile` | `string` | Auth profile to use for this project |
-| `gateway_domain` | `string` | Custom gateway domain |
-| `gateway_port` | `number` | Custom gateway port |
-| `compose_file` | `string` | Path to Docker Compose file |
-| `env_file` | `string` | Path to `.env` file |
-| `public_logs` | `boolean` | Make container logs public |
-| `public_sysinfo` | `boolean` | Make system info public |
-| `listed` | `boolean` | List CVM in the public directory |
-
-Example `phala.toml`:
-
-```toml
-id = "cvm-abc123"
-profile = "production"
-compose_file = "docker-compose.yml"
-env_file = ".env"
-public_logs = true
-```
+Put project defaults, such as the CVM, the profile, and the compose file, in `phala.toml` in the working directory. Run [`phala link`](/phala-cloud/phala-cloud-cli/link) to create it. See [phala.toml Configuration](/phala-cloud/phala-cloud-cli/phala-toml) for every field.
 
 ## Global Flags
 
+Every command accepts these flags, except where its own page gives a flag another meaning. For example, `-v` on `phala cvms resize` is `--vcpu`, so use `--version` there.
+
 | Flag | Description |
 |------|-------------|
-| `--json` | Output in JSON format for programmatic use |
-| `--api-token <token>` | Override the stored API key for this command |
+| `-h, --help` | Show help information for the current command |
+| `-v, --version` | Show the CLI version |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
+| `--profile <name>` | Use a different auth profile for this command (or set `PHALA_CLOUD_PROFILE`). `phala api` does not accept it |
+| `--interactive` | Enable interactive mode for commands that support it |
+| `-j, --json`, `--no-json` | Turn JSON output for programmatic use on or off |
+| `--api-token <token>`, `--api-key <token>` | Override the stored API key for this command |
 | `--api-version <version>` | Override the API version, including `2026-06-23`, `2026-05-22`, `2026-01-21`, and `2025-10-28` |
 | `--timeout <seconds>` | Set the API request timeout in seconds; the default is 60 |
 

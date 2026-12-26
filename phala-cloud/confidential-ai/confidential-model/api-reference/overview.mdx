@@ -25,8 +25,8 @@ Authorization: Bearer $PHALA_AI_API_KEY
 
 Create keys in the [dashboard](https://cloud.phala.com/dashboard). Read the key from an environment
 variable or a secret manager, call the API from a backend rather than from browser or mobile code,
-and revoke a key in the dashboard if it is exposed. The model catalog and gateway attestation are
-public.
+and revoke a key in the dashboard if it is exposed. The model and provider lists and the gateway attestation
+are public.
 
 ## Endpoints
 
@@ -39,10 +39,15 @@ public.
 | [`/v1/messages`](/phala-cloud/confidential-ai/confidential-model/api-reference/messages) | POST | Create a message (Anthropic Messages format). |
 | [`/v1/embeddings`](/phala-cloud/confidential-ai/confidential-model/api-reference/embeddings) | POST | Create text embeddings. |
 | [`/v1/images/generations`](/phala-cloud/confidential-ai/confidential-model/api-reference/images) | POST | Generate images (buffered, base64). |
+| [`/v1/images/edits`](/phala-cloud/confidential-ai/confidential-model/api-reference/images#edit-images) | POST | Edit images (multipart upload). |
 | [`/v1/audio/transcriptions`](/phala-cloud/confidential-ai/confidential-model/api-reference/audio) | POST | Transcribe audio (multipart upload). |
 | [`/v1/systemone`](/phala-cloud/confidential-ai/confidential-model/api-reference/systemone) | POST | Answer typed questions with decision models. |
 | [`/v1/embeddings/models`](/phala-cloud/confidential-ai/confidential-model/api-reference/embeddings#list-embedding-models) | GET | List embedding models. |
 | [`/v1/models`](/phala-cloud/confidential-ai/confidential-model/api-reference/models) | GET | List models with providers, context windows, and pricing. |
+| `/v1/models/{author}/{slug}/endpoints` | GET | List the providers that serve one model, with specs, price, and measured performance. |
+| `/v1/providers` | GET | List providers, their published policies, and whether each operates under zero data retention. |
+| `/v1/endpoints/zdr` | GET | List every endpoint that operates under [zero data retention](/phala-cloud/confidential-ai/confidential-model/zero-data-retention). |
+| `/v1/usage` | GET | Get usage and remaining allowance for the calling key. Requires an API key. |
 
 Each model has an `is_tee` boolean: `is_tee: true` means it can be served confidentially. The
 receipt's `upstream.verified` event confirms a specific response was. See
@@ -57,9 +62,7 @@ receipt's `upstream.verified` event confirms a specific response was. See
 | [`/v1/aci/sessions/{id}`](/phala-cloud/confidential-ai/confidential-model/api-reference/sessions) | GET | Attested-session record referenced by a receipt. |
 | [`/v1/aci/sessions`](/phala-cloud/confidential-ai/confidential-model/api-reference/list-sessions) | GET | List current attested sessions (`?upstream_name=&model=`). |
 
-To verify a response: fetch the attestation report with a fresh `nonce`, read the `x-receipt-id`
-header on your response, fetch its signed receipt, then check the receipt signature under the attested
-keyset and compare the request and response hashes. See [Verify a response](/phala-cloud/confidential-ai/verify/typescript-sdk).
+See [Verification overview](/phala-cloud/confidential-ai/verify/overview) for how these fit together.
 
 ### Legacy
 
@@ -72,38 +75,9 @@ endpoints above.
 | [`/v1/signature/{id}`](/phala-cloud/confidential-ai/confidential-model/api-reference/legacy-signature) | GET | `/v1/aci/receipts/{id}` |
 | [`/v1/attestation/report`](/phala-cloud/confidential-ai/confidential-model/api-reference/legacy-attestation-report) | GET | `/v1/aci/attestation` |
 
-The Phala endpoint always requires verified upstream serving. See [Endpoint policy](/phala-cloud/confidential-ai/confidential-model/endpoint-policy).
-
 ## Request format
 
-Most POST requests use JSON. Audio transcriptions use `multipart/form-data`.
-
-```bash
-curl https://inference.phala.com/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $PHALA_AI_API_KEY" \
-  -d '{
-    "model": "z-ai/glm-5.3",
-    "messages": [{"role": "user", "content": "Hello"}]
-  }'
-```
-
-## Response format
-
-```json
-{
-  "id": "chatcmpl-123",
-  "object": "chat.completion",
-  "created": 1677652288,
-  "model": "z-ai/glm-5.3",
-  "choices": [{
-    "index": 0,
-    "message": { "role": "assistant", "content": "Hello! How can I help you?" },
-    "finish_reason": "stop"
-  }],
-  "usage": { "prompt_tokens": 9, "completion_tokens": 12, "total_tokens": 21 }
-}
-```
+Most POST requests use JSON. Audio transcriptions and image edits use `multipart/form-data`. See [Chat Completions](/phala-cloud/confidential-ai/confidential-model/api-reference/chat-completions#examples) for a sample request and response, and [OpenAI SDK](/phala-cloud/confidential-ai/confidential-model/integrations/openai-sdk) for client setup.
 
 ## Response headers
 
@@ -124,47 +98,5 @@ To select a model, set the `model` field in the request body. For end-to-end enc
 
 Errors return a JSON body with an appropriate HTTP status. `/v1/messages` uses the Anthropic error
 envelope, with top-level `type: "error"`, an `error` object, and a `request_id`. Other endpoints use
-the OpenAI-compatible shape shown here:
-
-```json
-{
-  "error": {
-    "message": "Invalid API key provided",
-    "type": "authentication_error",
-    "code": null,
-    "param": null
-  }
-}
-```
-
-| Code | Meaning |
-| --- | --- |
-| 200 | Success |
-| 400 | Bad request (invalid parameters) |
-| 401 | Unauthorized (invalid API key) |
-| 402 | Account quota or API key budget exhausted (`insufficient_quota`) |
-| 404 | Endpoint or model not found |
-| 412 | None of the pinned attested sessions could serve the request (`session_not_accepted`) |
-| 429 | Rate limit exceeded; see [Rate limits](/phala-cloud/confidential-ai/confidential-model/error-handling) |
-| 500 | Server error |
-| 503 | Service unavailable, including required upstream verification failure (`upstream_verification_failed`) |
-
-See [Error handling](/phala-cloud/confidential-ai/confidential-model/error-handling).
-
-## Using existing client libraries
-
-The API follows the OpenAI request and response format, so OpenAI client libraries work by pointing
-the base URL at the gateway and using your API key:
-
-```python
-import os
-from openai import OpenAI
-
-client = OpenAI(api_key=os.environ["PHALA_AI_API_KEY"], base_url="https://inference.phala.com/v1")
-resp = client.chat.completions.create(
-    model="z-ai/glm-5.3",
-    messages=[{"role": "user", "content": "Hello"}],
-)
-```
-
-See [OpenAI SDK](/phala-cloud/confidential-ai/confidential-model/integrations/openai-sdk) and the other SDK guides.
+the OpenAI-compatible shape. See [Error handling](/phala-cloud/confidential-ai/confidential-model/error-handling) for the
+format, error types, and status codes.

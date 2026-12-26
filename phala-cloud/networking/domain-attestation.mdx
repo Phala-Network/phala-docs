@@ -135,17 +135,37 @@ jq -e '
 
 With `set -euo pipefail`, any mismatch or TLS verification error stops the script immediately before writing output files. Passing `-verify_hostname` and `-verify_return_error` keeps normal WebPKI certificate verification in place alongside the public-key match. An empty `.quote` alone is expected on AMD SEV-SNP gateways when `.attestation` is populated.
 
-Next, cryptographically validate both `key-evidence.json` and `account-evidence.json` before trusting `report_data`:
+The files now hold evidence, but nothing has checked it yet. Send both to your own [dstack-verifier](/phala-cloud/attestation/verify-the-platform#using-dstack-verifier) and compare the `report_data` it returns:
 
-1. Submit each payload to a trusted verifier supporting the corresponding hardware platform (Intel DCAP / `dstack-verifier` for TDX or SEV-SNP).
-2. Validate vendor collateral, TCB status, debug policy, and the expected gateway application measurements against [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways) (see also [Phala Cloud Reference Values](https://cloud.phala.com/reference-values)).
-3. Verify the verifier-authenticated `report_data` equals:
-   - `SHA512("zt-cert:" + public_key_der)` for `key-evidence.json`, and
-   - `SHA512("acme-account:" + account_uri_bytes)` for `account-evidence.json`.
+```bash
+VERIFIER_URL=http://127.0.0.1:8080
 
-When using `dstack-verifier`, require `is_valid` to be `true` before accepting `details.report_data`. A response can contain `report_data` (and even `quote_verified: true`) when later OS image or event log verification fails. Also check the verified measurements against your expected gateway policy.
+verify_evidence() { # <evidence file> <expected report_data> <result file>
+  curl -fsS -H 'Content-Type: application/json' -d @"$1" "${VERIFIER_URL}/verify" -o "$3"
+  jq -e --arg expected "$2" '
+    .is_valid == true
+    and .details.tcb_status == "UpToDate"
+    and .details.report_data == $expected
+  ' "$3" > /dev/null || {
+    echo "Evidence check failed for $1. See $3." >&2
+    exit 1
+  }
+}
 
-A hash found in raw quote text is only a byte-presence check. Follow the [Attestation Verification tutorial](/phala-cloud/attestation/verification-guide) for cryptographic quote validation.
+KEY_REPORT_DATA=$( { printf 'zt-cert:'; printf '%s' "${SERVED_PUBKEY_HEX}" | xxd -r -p; } | sha512sum | cut -d' ' -f1)
+ACCOUNT_URI=$(jq -er '.account_uri' acme-info.json)
+ACCOUNT_REPORT_DATA=$(printf 'acme-account:%s' "${ACCOUNT_URI}" | sha512sum | cut -d' ' -f1)
+
+verify_evidence key-evidence.json "${KEY_REPORT_DATA}" key-result.json
+verify_evidence account-evidence.json "${ACCOUNT_REPORT_DATA}" account-result.json
+
+# The values to compare with the published gateway builds
+jq '.details.app_info | {app_id, compose_hash, os_image_hash}' key-result.json account-result.json
+```
+
+`is_valid` does not cover the TCB status, so the script checks `tcb_status` too. A response can contain `report_data` even when a later check failed, so never read it without checking `is_valid`.
+
+Compare the printed values with [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways). Without this step, you only know that some TEE holds the key, not that it runs the gateway.
 
 #### Step 3: Check Domain Protection and Certificate History
 
@@ -164,7 +184,9 @@ jq -r '.account_uri' acme-info.json
 dig +short CAA "${GATEWAY_BASE}"
 ```
 
-**Example output**:
+An empty `dig` answer means this name has no CAA record of its own. Check its parent domains too. If none has one, no CAA policy limits issuance, and Certificate Transparency is the check to rely on.
+
+**Example output** for a domain with a CAA record:
 ```
 # Certificate history
 2025-01-15T08:23:45 to 2025-04-15T08:23:44: C=US, O=Let's Encrypt, CN=E5
@@ -180,7 +202,7 @@ https://acme-v02.api.letsencrypt.org/acme/acct/2584877296
 Review the following:
 
 - Check all still-valid CT log entries for unexpected CAs or issuance outside expected renewals
-- Check that the effective CAA policy (including parent-domain inheritance and `issuewild`) matches the attested `account_uri`
+- If a CAA policy exists, check that the effective one (including parent-domain inheritance and `issuewild`) matches the attested `account_uri`
 - Remember that CAA reflects the current DNS policy (DNS administrators can alter records) and gateway historical key evidence is best-effort
 
 ### Gateway Evidence Endpoints Reference
@@ -208,10 +230,6 @@ The `acme-info` response structure:
 
 **"Multiple ACME accounts in history"**: Gateway upgrades or migrations may result in new ACME accounts. Check that the current CAA record matches the current `account_uri`, and verify old certificates have expired.
 
-### What You've Verified
-
-These checks establish that the served TLS public key and the published ACME account URI are bound to verified gateway measurements. Review the current CAA policy and Certificate Transparency history separately to detect unexpected certificate issuance.
-
 **Key difference from custom domains**: With gateway domains, the gateway handles certificate issuance and exposes `/.dstack/acme-info` on `gateway.<gateway-base-domain>`. With custom domains using `dstack-ingress`, the application deployer runs the ingress container and serves `/evidences/`.
 
 ## Custom Domains
@@ -231,7 +249,7 @@ Evidence binding alone does not prove private-key exclusivity. Complete the appl
 
 ### Prerequisites
 
-You need your domain name plus `curl`, `jq`, `openssl`, `sha256sum`, `xxd`, and `dig`. You also need a trusted DCAP verifier or `dstack-verifier` that returns the authenticated `report_data` field. See [Attestation Verification](/phala-cloud/attestation/verification-guide).
+You need your domain name plus `curl`, `jq`, `openssl`, `sha256sum`, `xxd`, and `dig`. You also need a trusted DCAP verifier or `dstack-verifier` that returns the authenticated `report_data` field. See [Using dstack-verifier](/phala-cloud/attestation/verify-the-platform#using-dstack-verifier).
 
 ### Verification
 
@@ -271,12 +289,34 @@ test -s attestation.json -o -s quote.json || {
 
 Keep `HOSTNAME` separate from `CERT_NAME`. For a wildcard certificate covering `api.example.com`, `HOSTNAME` is `api.example.com`, while `CERT_NAME` is `*.example.com` so `CERT_FILE` is `cert-*.example.com.pem` (not `cert-api.example.com.pem`).
 
-1. Cryptographically validate `attestation.json` (on dstack 0.6+) or `quote.json` (on TDX), including signature, collateral, TCB status, and debug policy, with a trusted DCAP verifier or `dstack-verifier`.
-2. When using `dstack-verifier`, require `is_valid` to be `true` before accepting `details.report_data`. A response can contain `report_data` (and even `quote_verified: true`) when later OS image or event log verification fails. Also check the verified measurements against your expected application policy.
-3. Compute `sha256sum sha256sum.txt`.
-4. Compare that 32-byte digest with the first 32 bytes of `report_data`; the remaining 32 bytes must be zero.
+Now send the evidence to your own [dstack-verifier](/phala-cloud/attestation/verify-the-platform#using-dstack-verifier). `report_data` must be the SHA-256 of the manifest followed by 32 zero bytes:
 
-Searching raw quote text for a hash is only a byte-presence check and is insufficient for trust. The manifest becomes trustworthy only after cryptographic quote or attestation and TCB validation.
+```bash
+VERIFIER_URL=http://127.0.0.1:8080
+
+if [ -s attestation.json ]; then
+  jq -e '{attestation: (.attestation // error("no attestation"))}' attestation.json > evidence.json
+else
+  jq -e '{quote: (.quote // error("no quote")), event_log, vm_config}' quote.json > evidence.json
+fi
+
+MANIFEST_HASH=$(sha256sum sha256sum.txt | cut -d' ' -f1)
+
+curl -fsS -H 'Content-Type: application/json' -d @evidence.json "${VERIFIER_URL}/verify" -o result.json
+jq -e --arg expected "${MANIFEST_HASH}$(printf '0%.0s' $(seq 64))" '
+  .is_valid == true
+  and .details.tcb_status == "UpToDate"
+  and .details.report_data == $expected
+' result.json > /dev/null || {
+  echo "The evidence is not valid. See result.json." >&2
+  exit 1
+}
+
+# The values to compare with the ones you expect
+jq '.details.app_info | {app_id, compose_hash, os_image_hash}' result.json
+```
+
+`is_valid` does not cover the TCB status, so the script checks `tcb_status` too. Compare the printed values with an [app compose you reviewed](/phala-cloud/attestation/verification-guide#which-values-do-i-compare-against). Without this step, you only know that some TEE published the manifest, not which code runs in it.
 
 #### Step 2: Download and check every manifest file
 
@@ -299,15 +339,21 @@ The checksum command must report `OK` for `acme-account.json` and every `cert-*.
 #### Step 3: Match the served certificate
 
 ```bash
-echo | openssl s_client \
+SERVED=$(echo | openssl s_client \
   -connect "${HOSTNAME}:443" \
-  -servername "${HOSTNAME}" 2>/dev/null | \
-  openssl x509 -fingerprint -sha256 -noout
+  -servername "${HOSTNAME}" \
+  -verify_hostname "${HOSTNAME}" \
+  -verify_return_error 2>/dev/null | \
+  openssl x509 -fingerprint -sha256 -noout)
+ATTESTED=$(openssl x509 -in "${CERT_FILE}" -fingerprint -sha256 -noout)
 
-openssl x509 -in "${CERT_FILE}" -fingerprint -sha256 -noout
+if [ -z "${SERVED}" ] || [ "${SERVED}" != "${ATTESTED}" ]; then
+  echo "The served certificate is not the attested one." >&2
+  exit 1
+fi
 ```
 
-The two SHA-256 fingerprints must match.
+Run all steps in the same shell script, so that `set -euo pipefail` from step 1 stops at the first failure.
 
 #### Step 4: Review issuance policy and history
 

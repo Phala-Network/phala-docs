@@ -1,0 +1,51 @@
+---
+title: "profiles refresh"
+description: "Re-authenticate a profile with a fresh API token"
+---
+
+## Command: `phala profiles refresh`
+
+### Syntax
+
+```
+phala profiles refresh [options] [<profile-name>]
+```
+
+### Description
+
+Re-authenticate a profile with a fresh API token
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<profile-name>?` | Profile name (defaults to the current profile) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--manual` | Enter API key manually (skip device flow) |
+| `--no-open` | Skip browser launch |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Refresh the current profile via device flow
+
+```bash
+phala profiles refresh
+```
+
+* Refresh a specific profile
+
+```bash
+phala profiles refresh my-profile
+```
+
+* Refresh a profile by pasting a new API key
+
+```bash
+phala profiles refresh my-profile --manual
+```

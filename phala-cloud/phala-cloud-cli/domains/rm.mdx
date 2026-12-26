@@ -1,0 +1,50 @@
+---
+title: "domains rm"
+description: "Remove a custom domain from an app"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains rm`
+
+### Syntax
+
+```
+phala domains rm [options] <domain>
+```
+
+### Description
+
+Remove a custom domain from an app
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | App the domain is bound to. Required when the domain is bound to more than one app. |
+| `-y, --yes` | Skip the confirmation prompt. Required when the CLI cannot prompt. |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Remove a domain after confirming
+
+```bash
+phala domains rm app.example.com
+```
+
+* Remove a domain without a prompt
+
+```bash
+phala domains rm app.example.com --yes
+```

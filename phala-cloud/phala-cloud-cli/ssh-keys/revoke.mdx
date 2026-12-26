@@ -1,0 +1,53 @@
+---
+title: "ssh-keys revoke"
+description: "Withdraw SSH keys from a CVM without deleting the account keys"
+---
+
+## Command: `phala ssh-keys revoke`
+
+### Syntax
+
+```
+phala ssh-keys revoke [options] [<cvm_id>] [<user_nickname>]
+```
+
+### Description
+
+Withdraw SSH keys from a CVM without deleting the account keys
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<cvm_id>?` | CVM identifier (UUID, app_id, instance_id, or name) |
+| `<user_nickname>?` | Workspace member username whose keys to withdraw |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--id <value>` | SSH key hashid to withdraw in addition to the nickname |
+| `--apply-now` | Restart the CVM so the change takes effect immediately |
+| `-i, --interactive` | Enable interactive mode |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Revoke every key a teammate holds on this CVM
+
+```bash
+phala ssh-keys revoke app_123 alice
+```
+
+* Revoke one key by id
+
+```bash
+phala ssh-keys revoke app_123 --id sshkey_abc
+```
+
+* Revoke and restart now
+
+```bash
+phala ssh-keys revoke app_123 alice --apply-now
+```

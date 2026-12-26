@@ -3,11 +3,12 @@ title: Create Crypto Wallets
 description: Generate blockchain wallets with deterministic keys in Phala Cloud
 ---
 
-Create blockchain wallets using deterministic keys derived from your application's root key. Each wallet address is unique to your application and consistently reproducible.
+Create a wallet from a key that only your app can get. The address stays the same across restarts and updates, and another app gets a different one.
 
 ## Prerequisites
 
-Your application must be running in the Phala Cloud TEE environment with access to the dstack socket. In your `docker-compose.yml`:
+- A CVM on dstack OS 0.6.0 or newer.
+- The dstack socket mounted into your container:
 
 ```yaml
 services:
@@ -17,16 +18,22 @@ services:
       - /var/run/dstack.sock:/var/run/dstack.sock
 ```
 
+<Warning>
+**Does your app already have a wallet?** Do not copy the code below into it. SDK 0.6 returns different keys than the older API, so you would get a **new, empty address** and lose sight of your funds. Stay on `DstackClientV0`, as shown in [How do I keep an existing wallet?](#how-do-i-keep-an-existing-wallet)
+</Warning>
+
 ## Ethereum Wallet
+
+Use the `secp256k1` algorithm:
 
 <CodeGroup dropdown>
 ```javascript ethereum.js
 import { DstackClient } from '@phala/dstack-sdk';
-import { toViemAccountSecure } from '@phala/dstack-sdk/viem';
+import { privateKeyToAccount } from 'viem/accounts';
 
 const client = new DstackClient();
-const keyResult = await client.getKey('wallet/ethereum/mainnet');
-const account = toViemAccountSecure(keyResult);
+const result = await client.getKey('wallet/ethereum/mainnet', 'secp256k1');
+const account = privateKeyToAccount(`0x${Buffer.from(result.key).toString('hex')}`);
 
 console.log('Address:', account.address);
 ```
@@ -36,8 +43,8 @@ from dstack_sdk import DstackClient
 from eth_account import Account
 
 client = DstackClient()
-result = client.get_key('wallet/ethereum/mainnet')
-account = Account.from_key(result.decode_key())
+result = client.get_key('wallet/ethereum/mainnet', 'secp256k1')
+account = Account.from_key(result.key)
 
 print(f'Address: {account.address}')
 ```
@@ -45,14 +52,16 @@ print(f'Address: {account.address}')
 
 ## Solana Wallet
 
+Use the `ed25519` algorithm:
+
 <CodeGroup dropdown>
 ```javascript solana.js
 import { DstackClient } from '@phala/dstack-sdk';
-import { toKeypairSecure } from '@phala/dstack-sdk/solana';
+import { Keypair } from '@solana/web3.js';
 
 const client = new DstackClient();
-const keyResult = await client.getKey('wallet/solana/mainnet');
-const keypair = toKeypairSecure(keyResult);
+const result = await client.getKey('wallet/solana/mainnet', 'ed25519');
+const keypair = Keypair.fromSeed(result.key);
 
 console.log('Address:', keypair.publicKey.toBase58());
 ```
@@ -62,48 +71,70 @@ from dstack_sdk import DstackClient
 from solders.keypair import Keypair
 
 client = DstackClient()
-result = client.get_key('wallet/solana/mainnet')
-keypair = Keypair.from_bytes(result.decode_key())
+result = client.get_key('wallet/solana/mainnet', 'ed25519')
+keypair = Keypair.from_seed(result.key)
 
 print(f'Address: {keypair.pubkey()}')
 ```
 </CodeGroup>
 
-## Important Security Notes
-
-- **Use secure functions**: Always use `toViemAccountSecure()` and `toKeypairSecure()` (not the legacy versions)
-- **Application-specific**: Wallet addresses are unique to your application ID
-- **Deterministic**: Same path always generates the same wallet
-- **Keep keys in TEE**: Never expose private keys outside the secure environment
-
 ## Multi-Wallet Support
 
-Generate multiple wallets by using different paths:
+Use a different domain for each wallet, for example `wallet/user/123/v1` for a user and `wallet/treasury/v1` for your treasury. Both the domain and the algorithm decide the address, so never change either one for a wallet that holds funds.
+
+## How do I keep an existing wallet?
+
+Keep the exact client, path, and helper your app already uses. A change to any of them can give another address.
+
+In SDK 0.6 the older client is called `DstackClientV0`. Earlier versions of our guides used these paths:
+
+- `wallet/ethereum/mainnet` and `wallet/solana/mainnet`
+- `ethereum/main` and `solana/main`
+
+Look up the path in your own code, and put it in place of the one below:
 
 <CodeGroup dropdown>
-```javascript multiWallet.js
-// User wallets
-const userWallet = await client.getKey('wallet/user/123/v1');
+```javascript ethereum.js
+import { DstackClientV0 } from '@phala/dstack-sdk';
+import { toViemAccountSecure } from '@phala/dstack-sdk/viem';
 
-// Treasury wallet
-const treasury = await client.getKey('wallet/treasury/v1');
+const client = new DstackClientV0();
+const account = toViemAccountSecure(await client.getKey('wallet/ethereum/mainnet'));
 
-// Hot wallet for operations
-const hotWallet = await client.getKey('wallet/hot/v1');
+console.log('Address:', account.address);
 ```
 
-```python multi_wallet.py
-# User wallets
-user_wallet = client.get_key('wallet/user/123/v1')
+```javascript solana.js
+import { DstackClientV0 } from '@phala/dstack-sdk';
+import { toKeypairSecure } from '@phala/dstack-sdk/solana';
 
-# Treasury wallet
-treasury = client.get_key('wallet/treasury/v1')
+const client = new DstackClientV0();
+const keypair = toKeypairSecure(await client.getKey('wallet/solana/mainnet'));
 
-# Hot wallet for operations
-hot_wallet = client.get_key('wallet/hot/v1')
+console.log('Address:', keypair.publicKey.toBase58());
+```
+
+```python ethereum.py
+from dstack_sdk import DstackClientV0
+from eth_account import Account
+
+client = DstackClientV0()
+account = Account.from_key(client.get_key('wallet/ethereum/mainnet').decode_key())
+
+print(f'Address: {account.address}')
+```
+
+```python solana.py
+from dstack_sdk import DstackClientV0
+from solders.keypair import Keypair
+
+client = DstackClientV0()
+keypair = Keypair.from_seed(client.get_key('wallet/solana/mainnet').decode_key())
+
+print(f'Address: {keypair.pubkey()}')
 ```
 </CodeGroup>
 
-## Migration from v0.3.x
+After any change to this code, check that the address is still the same before you send funds to it.
 
-If you're upgrading from dstack v0.3.x, **wallet addresses will change** when using secure functions. See the [Migration from dstack v0.3](/phala-cloud/references/migration-from-dstack-v03) guide for detailed upgrade instructions and wallet migration strategies.
+If your app comes from dstack v0.3.x, the older helpers gave yet another address. See [Migration from dstack v0.3](/phala-cloud/references/migration-from-dstack-v03).

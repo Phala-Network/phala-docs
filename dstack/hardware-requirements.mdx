@@ -3,30 +3,27 @@ description: Hardware requirements and specifications for running dstack TEE inf
 title: Hardware Requirements
 ---
 
+You can run dstack on a server you own, on a rented bare metal server, or skip the setup and use Phala Cloud.
 
-When running dstack from a hardware perspective, users have three primary options.&#x20;
+## Requirements
 
-* **Physical Server:** The first option is to utilize a physical server, also known as a bare metal server, by purchasing and configuring it themselves, which gives complete control over the hardware environment.&#x20;
-* **Rent Server from OVH:** Alternatively, users may choose to rent a server from OVH, a reputable hosting provider, and handle the necessary configurations to run dstack.&#x20;
-* **Host on Phala Cloud:** For a more streamlined approach that bypasses configuring the system entirely, getting a Phala Cloud account is a viable option, allowing users to leverage cloud infrastructure, pre-configured for dstack's operations without the need for initial server setup.
+Both an owned and a rented server need:
 
-Let's dive into the the options.
+- **CPU**: 4th or 5th Gen Intel Xeon with TDX, or AMD EPYC with SEV-SNP (Milan, Genoa or Turin). SEV-SNP needs dstack OS 0.6.6 or later.
+- **Memory and disk**: at least 16 GB RAM and 100 GB of free disk space. On Intel servers, fill 8 RAM slots.
+- **Firmware**: TDX or SEV-SNP enabled. Intel hosts also need SGX enabled for the local key provider.
+- **GPU (optional)**: NVIDIA H100, H200 or Blackwell for Confidential Computing.
 
-### Physical Server
+For firmware, kernel and QEMU setup, see the upstream [Hardware enablement](https://github.com/Dstack-TEE/dstack/blob/next/docs/hardware-enablement.md) guide. Then follow [Getting Started](/dstack/getting-started).
 
-Minimum requirement is to buy an Intel Xeon 5th/6th Generation CPU (TDX Support) and 8 RAM slots filled. The lowest starting cost for a server will be around $3763 USD. Here is a recommended server if you would like to buy your own and set up dstack.
+## Physical server
 
-* [https://store.supermicro.com/us\_en/iot-edge-superserver-sys-111e-fwtr.html](https://store.supermicro.com/us_en/iot-edge-superserver-sys-111e-fwtr.html)
+If you want to buy your own server, this is one option: [Supermicro SYS-111E-FWTR](https://store.supermicro.com/us_en/iot-edge-superserver-sys-111e-fwtr.html).
 
-### Rent Server from OVH
+## Rented server from OVH
 
-Renting bare metal from OVH has the same requirements as a Physical Server. Typical starting prices for renting a server will run about $854.50/mo. Here is a link to some OVH servers for rent.
+OVH rents bare metal servers for [confidential computing](https://www.ovhcloud.com/en/bare-metal/prices/?display=list&use_cases=confidential-computing&cpu_brand=Intel).
 
-* [https://www.ovhcloud.com/en/bare-metal/prices/?display=list\&use\_cases=confidential-computing\&cpu\_brand=Intel](https://www.ovhcloud.com/en/bare-metal/prices/?display=list\&use_cases=confidential-computing\&cpu_brand=Intel)
+## Phala Cloud
 
-### Host on Phala Cloud&#x20;
-
-For those that want to get straight to hosting and testing out dstack, [sign-up for your Phala Cloud](/phala-cloud/getting-started/sign-up-for-cloud-account) account and head over to the [getting started](/phala-cloud/getting-started/start-from-cloud-ui) section in Phala Cloud to deploy your first CVM in minutes.
-
-
-
+To deploy without setting up a server, [sign up for Phala Cloud](/phala-cloud/getting-started/sign-up-for-cloud-account) and [deploy your first CVM](/phala-cloud/getting-started/start-from-cloud-ui).

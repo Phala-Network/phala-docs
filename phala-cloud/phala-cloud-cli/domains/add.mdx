@@ -1,0 +1,56 @@
+---
+title: "domains add"
+description: "Add a custom domain to an app"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains add`
+
+### Syntax
+
+```
+phala domains add [options] <domain>
+```
+
+### Description
+
+Add a custom domain to an app
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | App ID (hex identifier). Defaults to app_id in phala.toml. |
+| `--port <value>` | External HTTPS port the domain is served on (default 443). |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Add a domain to an app
+
+```bash
+phala domains add app.example.com --app-id <app-id>
+```
+
+* Add a domain to the app of a CVM
+
+```bash
+phala domains add app.example.com --cvm-id <cvm-name-or-uuid>
+```
+
+* Output as JSON
+
+```bash
+phala domains add app.example.com --app-id <app-id> --json
+```

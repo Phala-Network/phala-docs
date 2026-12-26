@@ -1,6 +1,6 @@
 ---
 title: "cvms init-scripts"
-description: "Show or change the platform init scripts a CVM runs"
+description: "Show or change the init scripts provided by Phala Cloud that a CVM runs"
 ---
 
 <Note>
@@ -12,12 +12,12 @@ This command is marked as unstable and may change in future releases.
 ### Syntax
 
 ```
-phala cvms init-scripts [options] [<cvm_id>] [<slug>] [<state>]
+phala cvms init-scripts [options] [<cvm_id>] [<name>] [<state>]
 ```
 
 ### Description
 
-Show or change the platform init scripts a CVM runs. With only a CVM, it lists the scripts. With a script name and `on` or `off`, it turns that script on or off and keeps the others as they are.
+Show or change the init scripts provided by Phala Cloud that a CVM runs. With only a CVM, it lists the scripts. With a script name and `on` or `off`, it turns that script on or off and keeps the others as they are.
 
 Turning a script on or off changes the CVM's compose, so the CVM restarts. See [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts).
 
@@ -26,16 +26,18 @@ Turning a script on or off changes the CVM's compose, so the CVM restarts. See [
 | Argument | Description |
 | -------- | ----------- |
 | `<cvm_id>?` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `<slug>?` | Platform init script (`docker_cleanup`) |
+| `<name>?` | Init script provided by Phala Cloud. Leave out to list what is available. |
 | `<state>?` | `on` or `off` |
 
-Pass both `<slug>` and `<state>`, or neither.
+Pass both `<name>` and `<state>`, or neither.
 
 ### Options
 
 | Option | Description |
 | ------ | ----------- |
-| `--confirm-data-wipe` | Confirm turning on `docker_cleanup`, which erases container stores on every boot |
+| `-y, --yes` | Continue when the CVM also runs init scripts set by Phala Cloud support |
+| `--confirm-data-wipe` | Confirm turning on an init script that erases or stops using existing data on disk |
+| `-i, --interactive` | Enable interactive mode |
 
 ### Advanced Options
 
@@ -47,23 +49,11 @@ Pass both `<slug>` and `<state>`, or neither.
 | `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
 | `--rpc-url <value>` | RPC URL for on-chain KMS transactions (or set ETH_RPC_URL env var) |
 
-### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `-v, --version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `-j, --json, --no-json` | Output in JSON format |
-| `-i, --interactive` | Enable interactive mode |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
-| `--timeout SECONDS` | Request timeout in seconds (default 60) |
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 ### Output
 
-Without a script name, the command prints one row per script with the columns `SLUG`, `SELECTED`, `SELECTABLE`, and `REASON`. `SELECTED` says whether the CVM runs the script. `SELECTABLE` says whether you can turn it on for this CVM, and `REASON` says why not.
+Without a script name, the command prints one row per script with the columns `NAME`, `SELECTED`, `SELECTABLE`, and `REASON`. `SELECTED` says whether the CVM runs the script. `SELECTABLE` says whether you can turn it on for this CVM, and `REASON` says why not.
 
 If the script is already in the state you asked for, the command says so and changes nothing.
 
@@ -81,8 +71,14 @@ phala cvms init-scripts app_123
 phala cvms init-scripts app_123 docker_cleanup on --confirm-data-wipe
 ```
 
-* Turn docker_cleanup off
+* Turn runtime_tmpfs on
 
 ```bash
-phala cvms init-scripts app_123 docker_cleanup off
+phala cvms init-scripts app_123 runtime_tmpfs on --confirm-data-wipe
+```
+
+* Turn env_merge off
+
+```bash
+phala cvms init-scripts app_123 env_merge off
 ```

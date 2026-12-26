@@ -186,12 +186,7 @@ console.log(response.choices[0].message.content);
 
 Raw HTTP responses include verification headers. Use `x-receipt-id` with [Get Receipt](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts) when you need cryptographic proof for this specific response. The response `id` can also be used as a receipt lookup id.
 
-| Header | Meaning |
-| --- | --- |
-| `x-receipt-id` | Signed receipt id for this response. |
-| `x-aci-version` | ACI version, for example `aci/1`. |
-| `x-e2ee-applied`, `x-e2ee-version`, `x-e2ee-algo` | E2EE response hints; see [E2EE](/phala-cloud/confidential-ai/confidential-model/e2ee-encryption). |
-| `x-aci-keyset-digest` | Digest of the attested gateway keyset. |
+See [Response headers](/phala-cloud/confidential-ai/confidential-model/api-reference/overview#response-headers) for the full list.
 
 ## Feature Notes
 

@@ -99,50 +99,7 @@ embedding = response.data[0].embedding
 
 ## Verified Node and Bun transport
 
-Node 20.18.1+ and Bun 1.4.0+ can inject the same ACI runtime `fetch`:
-
-```bash
-npm install openai @phala/aci-verifier
-```
-
-```typescript
-import OpenAI from "openai";
-import { connectAci } from "@phala/aci-verifier/runtime";
-
-const apiKey = process.env.PHALA_AI_API_KEY;
-if (!apiKey) throw new Error("PHALA_AI_API_KEY is required");
-
-const aci = await connectAci({
-  baseURL: "https://inference.phala.com/v1",
-  serving: { requireVerified: true, requireReceipt: true },
-});
-
-try {
-  if (!aci.identity.transcript.verdict.verified) {
-    throw new Error(aci.identity.transcript.verdict.line);
-  }
-
-  const client = new OpenAI({ apiKey, baseURL: aci.baseURL, fetch: aci.fetch });
-  const response = await client.chat.completions.create({
-    model: "z-ai/glm-5.3",
-    messages: [{ role: "user", content: "Explain attestation briefly." }],
-  });
-
-  const audit = await aci.verifyReceipt();
-  if (!audit.transcript.verdict.verified) {
-    throw new Error(audit.transcript.verdict.line);
-  }
-  console.log(response.choices[0]?.message.content);
-} finally {
-  await aci.close();
-}
-```
-
-The connection verifies the TDX quote, measured compose, identity expiry, hostname, and attested TLS
-SPKI before model traffic. `verifyReceipt()` checks the latest retained exchange, signed receipt,
-wire hashes, and cited session.
-
-See [Release policy](/phala-cloud/confidential-ai/verify/verify-signature#release-policy) for compose allowlists and OS-image assurance.
+To verify the gateway and its receipts in code, pass the ACI verifier's `fetch` to the OpenAI client. [Verify a response](/phala-cloud/confidential-ai/verify/verify-signature#node-and-bun) has the install command and a complete example.
 
 ## Production checks
 

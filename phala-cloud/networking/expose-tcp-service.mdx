@@ -14,7 +14,7 @@ This guide shows you how to expose TCP services (databases, message queues, cust
 ## How It Works
 
 When you expose a TCP port, the gateway automatically wraps your traffic in TLS:
-1. Client connects via TLS to `<app-id>-<port>.<cluster>.phala.network`
+1. Client connects via TLS to `<app-id>-<port>.<gateway-name>.phala.network`
 2. Gateway terminates TLS and decrypts the traffic
 3. Gateway forwards plain TCP to your service inside the CVM
 4. Your service doesn't need to handle TLS - the gateway does it for you

@@ -37,10 +37,8 @@ GPUs always run with confidential computing on, or in protected PCIe mode on 8-G
 
 ### Which other keys can a policy have?
 
-These keys have no presets. Pass them as raw JSON through the API, `phala deploy --gpu-policy-file`, or `phala gpu-policy set --file` or `--stdin`.
+One key has no preset. Pass it as raw JSON through the API, `phala deploy --gpu-policy-file`, or `phala gpu-policy set --file` or `--stdin`.
 
-- `allow_debug` (boolean): Not recommended. It has no effect with the GPU attestation tool today.
-- `allow_insecure_boot` (boolean): Not recommended. It has no effect with the GPU attestation tool today.
 - `rego` (string): A Rego v0 policy in `package policy` that defines the boolean rule `data.policy.nv_match`. Its input is the array of GPU attestation claims. It also runs when `attest_gpu` is `false`, with an empty array as input. A rule that needs GPU claims then stops the CVM from booting. See the [dstack GPU security model](https://github.com/Dstack-TEE/dstack/blob/next/docs/security/security-model.md#gpu-security-for-ai-workloads).
 
 ## Which CVMs can have a GPU policy?
@@ -101,7 +99,7 @@ Boolean fields must be JSON booleans, not strings. Unknown keys and empty `rego`
 
 ## How do I change the policy of an existing CVM?
 
-An update restarts a running CVM. It stops the CVM, writes the new compose and starts it again. This takes a few minutes. A stopped CVM stays stopped and uses the new policy the next time it starts.
+An update restarts a running CVM. It stops the CVM, writes the new compose and starts it again. A stopped CVM stays stopped and uses the new policy the next time it starts.
 
 ### Dashboard
 
