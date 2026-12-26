@@ -241,9 +241,14 @@ li::marker {
   max-width: 64ch;
 }
 
-:is(#content, .mdx-content) :is(strong, th, summary) {
+:is(#content, .mdx-content) :is(th, summary) {
   color: var(--ink);
   font-weight: 500;
+}
+
+:is(#content, .mdx-content) strong {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 :is(#content, .mdx-content) :is(p, [data-as="p"], li, td) a {
