@@ -13,6 +13,7 @@
   --hover: oklch(0.9691 0.0037 146.57);
   --hairline: oklch(0.9258 0.0048 147.01);
   --hairline-strong: #d8d6cc;
+  --control: oklch(0.64 0.0063 150);
   --edge: color-mix(in oklab, var(--ink) 20%, transparent);
   --warning: #8a5a00;
   --warning-surface: #fbf0d4;
@@ -30,6 +31,7 @@
   --hover: #1c201c;
   --hairline: #262b26;
   --hairline-strong: #3a413b;
+  --control: #6b726c;
   --warning: #ffd27a;
   --warning-surface: #2b2616;
   --danger: oklch(0.704 0.191 22.216);
@@ -473,6 +475,7 @@ a.card:hover,
   background-color: var(--surface);
 }
 
+/* The API playground is a page of its own, with cards and code, so it keeps the page colour. */
 :is([role="menu"], [role="listbox"]:not([data-component-part]), [role="dialog"]:not(.fixed, [data-testid="api-playground-modal"])) {
   border-color: var(--edge);
   background-color: var(--floating);
@@ -482,8 +485,39 @@ a.card:hover,
   border-color: var(--edge);
 }
 
-[data-testid="api-playground-modal"] :is(input, textarea) {
+[data-testid="api-playground-modal"] :is(input, textarea, select) {
+  border-color: var(--control) !important;
   border-radius: 0;
+}
+
+[data-testid="api-playground-modal"] :is(input, textarea)::placeholder,
+.switch-option,
+[data-component-part="field-info-pill"] span,
+.font-mono > .text-gray-400 {
+  color: var(--ink-muted) !important;
+}
+
+/* File picker: Mintlify's colour here is a layered !important, which "color" cannot override. */
+[data-testid="api-playground-modal"] button.text-playground-input {
+  -webkit-text-fill-color: var(--ink-muted);
+}
+
+[data-testid="api-playground-modal"] code {
+  color: var(--ink);
+}
+
+/* Small labels Mintlify draws under 4.5:1. */
+html:not(.dark) [data-component-part="field-required-pill"] {
+  color: #b91c1c;
+}
+
+html:not(.dark) :is(.method-pill, .method-nav-pill > span).text-green-700,
+html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
+  color: #166534;
+}
+
+:is(.method-pill, .method-nav-pill > span)[class*="2AB673"] {
+  color: #292e29;
 }
 
 /* The "deprecated" label. */
