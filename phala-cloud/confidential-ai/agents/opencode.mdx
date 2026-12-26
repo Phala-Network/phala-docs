@@ -11,8 +11,9 @@ OpenCode speaks Chat Completions. Private AI Proxy configures it automatically.
 2. On the **Agents** screen, connect **OpenCode**.
 3. Restart OpenCode.
 
-The app writes the provider into `~/.config/opencode/opencode.json` with an agent-scoped token for its local API, and
-restores the file when you disconnect or stop Protected.
+The app writes the provider into `~/.config/opencode/opencode.json` with an agent-scoped token for its local API.
+When you disconnect or stop Protected, your earlier defaults come back and an inactive provider
+entry stays in the file.
 
 From the CLI, the same connection is:
 
