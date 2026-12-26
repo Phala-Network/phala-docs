@@ -53,12 +53,12 @@ Learn more about Private Proving from Succinct Labs' [Private Proving announceme
 
 | Feature | Traditional ZK | Private Proving (ZK in TEE) |
 |---------|---------------|----------------------------|
-| **Proof Correctness** | ✅ Cryptographic | ✅ Cryptographic |
-| **Witness Privacy** | ❌ Exposed to prover | ✅ Hardware encrypted |
-| **Verifiable Execution** | ❌ No guarantees | ✅ TEE attestation |
-| **Developer Experience** | Circuit development | ✅ No code changes (Rust/zkVM) |
+| **Proof Correctness** | Cryptographic | Cryptographic |
+| **Witness Privacy** | Exposed to prover | Hardware encrypted |
+| **Verifiable Execution** | No guarantees | TEE attestation |
+| **Developer Experience** | Circuit development | No code changes (Rust/zkVM) |
 | **Performance** | Fast | See the [SP1 benchmark](https://phala.com/posts/performance-benchmark-running-sp1-zkvm-in-tee-h200-with-low-overhead) |
-| **GPU Acceleration** | ✅ Yes | ✅ Yes |
+| **GPU Acceleration** | Yes | Yes |
 | **Trust Assumptions** | Cryptography only | Cryptography + hardware |
 
 ## Private Proving in Production
@@ -78,9 +78,6 @@ Phala Cloud provides production-ready infrastructure for private proving with Co
   <tbody>
     <tr>
       <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f680">
-          🚀
-        </span>{" "}
         Phala Network: Run zk-Rollup STF (state transition function) in TEE
       </td>
       <td>
@@ -96,9 +93,6 @@ Phala Cloud provides production-ready infrastructure for private proving with Co
     </tr>
     <tr>
       <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f512">
-          🔒
-        </span>{" "}
         Primus: Build Trustless zkTLS with TEE
       </td>
       <td>
@@ -112,9 +106,6 @@ Phala Cloud provides production-ready infrastructure for private proving with Co
     </tr>
     <tr>
       <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f4be">
-          💾
-        </span>{" "}
         Running SP1 zkVM in TEE H200 with Low Overhead
       </td>
       <td>

@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import { diagrams } from './diagrams.mjs'
 import { themes } from './kit.mjs'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
-const f = (n) => readFileSync(`/docs/${/Regular/.test(n) ? 'fonts/exa' : '.scripts/images/fonts'}/${n}`).toString('base64')
+const f = (n) => readFileSync(`/docs/fonts/exa/${n}`).toString('base64')
 const css = [['D', 400, 'ABCDiatype-Regular'], ['D', 500, 'ABCDiatype-Medium'], ['D', 700, 'ABCDiatype-Bold'], ['A', 400, 'ABCArizonaFlare-Regular']].map(([n, w, x]) => `@font-face{font-family:${n};font-weight:${w};src:url(data:font/woff2;base64,${f(x + '.woff2')})}`).join('')
 mkdirSync('out', { recursive: true })
 const b = await chromium.launch()

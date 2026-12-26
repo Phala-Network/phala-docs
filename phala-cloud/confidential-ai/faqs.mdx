@@ -45,7 +45,7 @@ description: "Common questions about the platform's attestation, receipts, confi
     with the checks in the [receipt reference](/phala-cloud/confidential-ai/confidential-model/api-reference/receipts#verifying-the-receipt).
   </Accordion>
 
-  <Accordion title="How do I verify a streaming response?" icon="arrow-right-arrow-left">
+  <Accordion title="How do I verify a streaming response?" icon="arrow-right-left">
     Capture the exact response-body bytes and wait for the stream to finish before retrieving and
     verifying its receipt. See [Streaming receipts](/phala-cloud/confidential-ai/confidential-model/receipts-and-sessions#streaming) for what to hash.
     Preserve the request bytes too; with E2EE, follow the
@@ -61,7 +61,7 @@ description: "Common questions about the platform's attestation, receipts, confi
     freshness. Use a new random nonce each time.
   </Accordion>
 
-  <Accordion title="How do I require an attested upstream for every request?" icon="shield-halved">
+  <Accordion title="How do I require an attested upstream for every request?" icon="shield">
     Use `https://inference.phala.com/v1`; attested serving is always required on this host. You can also send `provider: {"aci_verified": true}` explicitly. The constraint requires verified, channel-bound serving and applies to
     fallback candidates too. See [Attested routing](/phala-cloud/confidential-ai/confidential-model/attested-routing).
   </Accordion>
@@ -97,7 +97,7 @@ description: "Common questions about the platform's attestation, receipts, confi
     [middleware and control-plane metadata](/phala-cloud/confidential-ai/confidential-model/trust-boundary#middleware-and-control-plane-metadata) for the fields and retention limits.
   </Accordion>
 
-  <Accordion title="Does verified serving prove current firmware, GPU binding, and reviewed software and weights?" icon="certificate">
+  <Accordion title="Does verified serving prove current firmware, GPU binding, and reviewed software and weights?" icon="badge-check">
     These are separate claims, not an automatic consequence of verified serving. Inspect each claim's
     status, source, and reason; `unknown` leaves that property unproven. `no_unattested_accelerators` asks whether a GPU or NVSwitch outside a verified attestation could see your plaintext. Phala direct asserts it from dstack OS's boot-time attestation of every GPU, and Tinfoil from its verified router. It does not show which GPU served your request.
 

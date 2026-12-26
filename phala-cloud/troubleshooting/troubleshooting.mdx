@@ -3,7 +3,7 @@ description: Common issues and solutions for Phala Cloud deployments.
 title: Troubleshooting Guide
 ---
 
-Join our support groups: 🌍 [Global](https://t.me/+nbhjx1ADG9EyYmI9), 🇨🇳 [Chinese](https://t.me/+4PcAE9qTZ1kzM2M9)
+Join our support groups: [Global](https://t.me/+nbhjx1ADG9EyYmI9), [Chinese](https://t.me/+4PcAE9qTZ1kzM2M9)
 
 ## Deployment Errors
 
@@ -99,11 +99,11 @@ Error: /var/run/dstack.sock: No such file or directory
 Only mount the socket file, NOT the lock file:
 
 ```yaml
-# ✅ Correct
+# Correct
 volumes:
   - /var/run/dstack.sock:/var/run/dstack.sock
 
-# ❌ Wrong - remove this line
+# Wrong - remove this line
 # - /var/run/dstack.sock.lock:/var/run/dstack.sock.lock
 ```
 
