@@ -12,9 +12,8 @@ resource "phala_app" "web" {
   name      = "power-demo"
   size      = "tdx.medium"
   region    = "US-WEST-1"
-  image     = "dstack-dev-0.5.7-9b6a5239"
+  image     = "dstack-0.6.7"
   disk_size = 40
-  replicas  = 1
 
   docker_compose = <<-YAML
     services:
@@ -36,30 +35,11 @@ resource "phala_cvm_power" "web" {
 
 In this example, the app is created in a running state by default, then `phala_cvm_power` converges it to `stopped`. Changing `state` back to `"running"` on the next apply starts it again.
 
-## Required Attributes
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `cvm_id` | String | The target CVM ID. Typically sourced from `phala_app.<name>.primary_cvm_id`. |
-| `state` | String | Desired power state: `"running"` or `"stopped"`. |
-
-## Optional Attributes
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `wait_for_state` | Boolean | Wait until the CVM reaches the target state before Terraform returns. |
-| `wait_timeout_seconds` | Number | Timeout in seconds for the state wait. |
+`cvm_id` and `state` (`"running"` or `"stopped"`) are required. For every attribute, see the [registry reference](https://registry.terraform.io/providers/phala-network/phala/latest/docs/resources/cvm_power).
 
 <Note>
 Setting `wait_for_state = true` is recommended. Without it, Terraform marks the resource as converged immediately after issuing the start/stop API call, even if the CVM has not finished transitioning.
 </Note>
-
-## Read-Only (Computed) Attributes
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `id` | String | Resource ID (same as `cvm_id`). |
-| `status` | String | Current CVM status as reported by the API. |
 
 ## Behavior
 
@@ -74,14 +54,6 @@ Destroying a `phala_cvm_power` resource only removes it from Terraform state. It
 <Warning>
 `phala_cvm_power` is a state-convergence resource, not a lifecycle resource. Removing it from your configuration leaves the CVM in its current state — it does not revert to any previous power state.
 </Warning>
-
-### API Backing
-
-The resource uses these Phala Cloud API endpoints:
-
-- `POST /cvms/{id}/start` — to transition to `running`
-- `POST /cvms/{id}/stop` — to transition to `stopped`
-- `GET /cvms/{id}` — for read and drift detection
 
 ## Related
 
