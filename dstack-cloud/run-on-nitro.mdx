@@ -36,7 +36,16 @@ gh repo create my-enclave-app \
 cd my-enclave-app
 ```
 
-Add your code to `app/Dockerfile` and change `app/entrypoint.sh` to use the keys inside the enclave.
+Add your code to `app/Dockerfile`. When the enclave starts, `app/entrypoint.sh` runs `dstack-util get-keys` and holds the result, a JSON document, in `KEYS`. For production, replace everything below `Return keys to host via vsock` so the keys stay inside and your app starts:
+
+```bash
+umask 077
+mkdir -p /run/dstack
+printf '%s' "${KEYS}" > /run/dstack/keys.json
+exec /app/your-app
+```
+
+The enclave's file system is in memory, so the file is gone when the enclave stops. Your app decides what to encrypt with the keys.
 
 ## Step 3: Pin the KMS root certificate
 
@@ -135,7 +144,15 @@ nitro-cli run-enclave --eif-path enclave.eif --cpu-count 2 --memory 2048
 nitro-cli describe-enclaves
 ```
 
-`describe-enclaves` should show the state `RUNNING`. The unchanged template exits after it sends the keys, so the enclave then stops.
+If the KMS refuses the keys, the entrypoint exits and the enclave stops after a few seconds. With your own app in the entrypoint, `describe-enclaves` still shows `RUNNING` after that, which means the keys arrived.
+
+To test key delivery with the unchanged template and a test app ID, listen on the host **before** you run the enclave:
+
+```bash
+socat -u VSOCK-LISTEN:9999 - | wc -c
+```
+
+A number above zero means the enclave received its keys. The command prints only their size. The template then exits, so the enclave stops. If nothing arrives, see [Fix enclave problems](/dstack-cloud/runbook#nitro-enclaves).
 
 <Warning>
 Don't use `--debug-mode` in production. It sets the PCR values to zero, so the attestation no longer identifies your code. Never authorize the hash of a debug enclave.
