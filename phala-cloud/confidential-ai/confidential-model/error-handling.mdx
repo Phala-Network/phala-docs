@@ -1,6 +1,6 @@
 ---
 title: Error Handling
-description: Handle Private AI API errors, retries, unsupported parameters, and upstream failures.
+description: Handle Confidential Inference API errors, retries, unsupported parameters, and upstream failures.
 ---
 
 import SharedErrors from "/snippets/aci/errors.mdx";
@@ -77,7 +77,7 @@ def with_retry(call, max_retries=3):
     Parameter support depends on the model and serving route. The catalog advertises `supported_parameters`; handle unsupported-parameter errors returned by the request rather than assuming every advertised combination works.
   </Accordion>
   <Accordion title="Rate limited">
-    Back off and retry. For sustained high volume, use dedicated GPU TEE capacity.
+    Back off and retry. For sustained high volume, use dedicated Confidential GPU capacity.
   </Accordion>
   <Accordion title="Upstream unavailable">
     Retry after backoff or choose another model. For sensitive prompts, confirm the replacement model returns `upstream.verified.result = verified`.

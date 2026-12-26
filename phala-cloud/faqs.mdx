@@ -11,7 +11,7 @@ Phala Cloud is a platform that provides TEE virtual machines. These VMs offer ha
 
 ### How are the VMs provisioned?
 
-Each application gets one CVM (Confidential Virtual Machine), which is one TDX. TDX is a VM technology that provides hardware-level isolation powered by Intel CPU.
+Each application gets one Confidential VM (CVM), which is one TDX. TDX is a VM technology that provides hardware-level isolation powered by Intel CPU.
 
 ### What are the limitations of the TEE environment in Phala? Can my app access file and network IO?
 
@@ -152,12 +152,12 @@ Rates and billing rules change over time. The dashboard pages always show the cu
 
 See the [pricing page](https://cloud.phala.com/about/pricing) for current rates and the [billing page](https://cloud.phala.com/about/billing) for billing rules.
 
-### How do I pay for CVMs, GPU instances, and Private AI?
+### How do I pay for CVMs, GPU instances, and Confidential Inference? {#how-do-i-pay-for-cvms-gpu-instances-and-private-ai}
 
-Your workspace has one Balance. It pays for CVMs, GPU instances, and Private AI. You top it up in the dashboard, or turn on auto-topup to charge your card when Balance drops below an amount you choose. Auto-topup checks every hour.
+Your workspace has one Balance. It pays for CVMs, GPU instances, and Confidential Inference. You top it up in the dashboard, or turn on auto-topup to charge your card when Balance drops below an amount you choose. Auto-topup checks every hour.
 
-- **Gifted credits** (for example from a promotion code) pay for CVMs and GPU instances first, then your Balance pays. Gifted credits never pay for Private AI. A welcome credit goes into your Balance.
-- **Private AI** only uses Balance. We move money from your Balance to Private AI every 5 minutes as you use it. There is no separate Private AI top-up and no minimum.
+- **Gifted credits** (for example from a promotion code) pay for CVMs and GPU instances first, then your Balance pays. Gifted credits never pay for Confidential Inference. A welcome credit goes into your Balance.
+- **Confidential Inference** (shown as **Private AI** in the dashboard) only uses Balance. We move money from your Balance to Confidential Inference every 5 minutes as you use it. There is no separate Confidential Inference top-up and no minimum.
 - **With a card** (post-paid, the default when you add one), your CVMs keep running when Balance runs out. We charge your card for the rest.
 - **Without a card**, top up first. Your CVMs stop when Balance reaches $0.
 
@@ -190,11 +190,11 @@ Check your tier limits before you deploy several CVMs. If you go over your limit
 
 **Regular CVMs:** Billed by the minute. The pricing page shows hourly rates, but we charge by the minute.
 
-**GPU TEE:** Billed by the minute at the hourly rate, after a minimum rental period. See [GPU TEE Billing](#how-does-gpu-tee-billing-work) for details.
+**Confidential GPU:** Billed by the minute at the hourly rate, after a minimum rental period. See [Confidential GPU Billing](#how-does-gpu-tee-billing-work) for details.
 
-### How does GPU TEE billing work?
+### How does Confidential GPU billing work? {#how-does-gpu-tee-billing-work}
 
-For On-Demand GPU TEE (e.g., H200):
+For On-Demand Confidential GPU (e.g., H200):
 - **Minimum charge**: Each instance has a minimum rental period, charged upfront when you order. For example, H200 and B300 instances have a 24-hour minimum. Check the [pricing page](https://cloud.phala.com/about/pricing) for current hourly rates.
 - **When billing starts**: Only when the instance is actually launched
 - Topping up your Balance or configuring Docker settings does not incur charges
@@ -210,7 +210,7 @@ It depends on whether your workspace has a card.
 
 * **With a card** (post-paid, the default when you add one): your CVMs keep running, and we charge your card for the usage beyond your Balance.
 * **Without a card**: your CVMs stop. We keep the data of stopped CVMs for 30 days. After that, we may delete it. Top up within those 30 days to get everything back.
-* **Private AI** stops when your Balance is too low to fund it. Your API keys stay on, and calls work again within about 5 minutes after you top up.
+* **Confidential Inference** stops when your Balance is too low to fund it. Your API keys stay on, and calls work again within about 5 minutes after you top up.
 
 To avoid running out, turn on auto-topup on the Billing page. Enterprise customers can contact cloud@phala.network for custom terms.
 
@@ -219,7 +219,7 @@ To avoid running out, turn on auto-topup on the Billing page. Enterprise custome
 Yes, Phala implements several measures:
 
 * Adding a card runs a $1 card check (refunded right after) to prevent automated registrations
-* Gifted credits do not pay for Private AI; it is paid from your Balance
+* Gifted credits do not pay for Confidential Inference; it is paid from your Balance
 * Free VMs may be offered when they don't impact paying users
 * Certain Docker base images may be blocked if they've been used for abuse
 

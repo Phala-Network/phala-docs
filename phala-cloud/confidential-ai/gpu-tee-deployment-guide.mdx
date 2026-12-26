@@ -1,9 +1,9 @@
 ---
-title: Deploy AI Models in GPU TEE
-description: End-to-end guide for deploying custom LLMs on GPU TEE with vLLM and accessing them via OpenAI-compatible API
+title: Deploy AI Models on Confidential GPU
+description: End-to-end guide for deploying custom LLMs on Confidential GPU with vLLM and accessing them via OpenAI-compatible API
 ---
 
-Deploy a custom LLM on Phala Cloud GPU TEE and serve it through an OpenAI-compatible API. This guide walks you through the full workflow from choosing hardware to making your first inference request with verified TEE attestation.
+Deploy a custom LLM on Phala Cloud Confidential GPU and serve it through an OpenAI-compatible API. This guide walks you through the full workflow from choosing hardware to making your first inference request with verified TEE attestation.
 
 For pre-deployed models that don't require infrastructure setup, use the [On-demand API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) instead.
 
@@ -25,13 +25,13 @@ Pick a GPU based on your model's VRAM requirements. Larger models need more VRAM
 A 7B model fits comfortably on a single GPU. A 70B model typically needs 2-4 GPUs depending on quantization. Check your model's documentation for exact VRAM requirements.
 
 <Note>
-GPU instances incur hourly charges starting from provisioning. Check current pricing on the [GPU TEE](https://cloud.phala.com) dashboard before launching.
+GPU instances incur hourly charges starting from provisioning. Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates before launching.
 </Note>
 
 ## Deploy your instance
 
 <Steps>
-  <Step title="Launch the GPU TEE wizard">
+  <Step title="Launch the GPU instance wizard">
     Sign in to [cloud.phala.com](https://cloud.phala.com), click **GPU TEE** in the navigation bar, then click **Start Building**. Select your GPU type and count.
   </Step>
 
@@ -98,7 +98,7 @@ Pin your Docker images by SHA256 digest (not tags) for attestation verification.
 
 ## Access the OpenAI-compatible API
 
-Once your instance is running, vLLM exposes an OpenAI-compatible API. Find your instance's URL in the dashboard under your GPU TEE instance details.
+Once your instance is running, vLLM exposes an OpenAI-compatible API. Find your instance's URL in the dashboard in the instance details.
 
 <CodeGroup>
 ```bash curl
@@ -163,10 +163,10 @@ curl https://<your-instance-url>/health
 
 ## Verify TEE attestation
 
-Your GPU TEE instance runs on genuine Intel TDX + NVIDIA confidential compute hardware. Verify this to confirm your model is actually running inside a trusted execution environment.
+Your Confidential GPU instance runs on genuine Intel TDX + NVIDIA confidential compute hardware. Verify this to confirm your model is actually running inside a trusted execution environment.
 
 <Steps>
-  <Step title="Check GPU TEE status">
+  <Step title="Check confidential computing status">
     Open JupyterLab (if using the Jupyter template) or SSH into your instance and run:
 
     ```bash
@@ -206,7 +206,7 @@ Bind your own domain from the **Domains** page of your app, or configure the gat
     title="Verify attestation"
     href="/phala-cloud/confidential-ai/verify/verify-attestation"
   >
-    Programmatically verify your GPU TEE hardware and software stack
+    Programmatically verify your Confidential GPU hardware and software stack
   </Card>
 
   <Card

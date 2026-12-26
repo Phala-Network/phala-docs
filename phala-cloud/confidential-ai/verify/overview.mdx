@@ -3,7 +3,7 @@ title: Overview
 description: Verify Phala gateway attestation, pinned TLS, signed receipts, and upstream evidence.
 ---
 
-Private AI verification connects the gateway's hardware evidence to the exact request and response bytes. The attestation report identifies the **Phala gateway**. The response receipt cites a verified upstream session, whose evidence coverage varies by provider.
+Confidential Inference verification connects the gateway's hardware evidence to the exact request and response bytes. The attestation report identifies the **Phala gateway**. The response receipt cites a verified upstream session, whose evidence coverage varies by provider.
 
 Every model on `https://inference.phala.com/v1` uses the TEE-only serving policy: upstream verification and channel binding are required before forwarding. A failed check refuses the request. Ordinary clients still need a verification client to check this from their own machine.
 

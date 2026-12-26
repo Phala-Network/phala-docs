@@ -1,11 +1,11 @@
 ---
-title: Deploy and Verify GPU TEE
+title: Deploy and Verify Confidential GPU
 description: Deploy or fine-tune AI models with hardware-level security using TEE-protected GPUs and verify they run in genuine TEE hardware
 ---
 
-GPU TEE gives you dedicated H200 or B300 GPUs running inside trusted execution environments for custom AI workloads. You get full control over your environment with Docker container support, and you can verify hardware authenticity using NVIDIA's local verification tools.
+Confidential GPU gives you dedicated H200 or B300 GPUs running inside trusted execution environments for custom AI workloads. You get full control over your environment with Docker container support, and you can verify hardware authenticity using NVIDIA's local verification tools.
 
-This option works when you need to train, fine-tune, or run inference on proprietary datasets with custom code. For standard LLM inference, the [Private AI API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) is a simpler alternative.
+This option works when you need to train, fine-tune, or run inference on proprietary datasets with custom code. For standard LLM inference, the [Confidential Inference API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api) is a simpler alternative.
 
 Each instance comes with the NVIDIA driver and CUDA toolkit pre-installed, with 1 or 8 GPUs.
 
@@ -15,7 +15,7 @@ Each instance comes with the NVIDIA driver and CUDA toolkit pre-installed, with 
 - Basic understanding of Jupyter notebooks
 - Familiarity with command-line tools
 
-## Step 1: Deploy GPU TEE instance
+## Step 1: Deploy a Confidential GPU instance {#step-1-deploy-gpu-tee-instance}
 
 ### Launch the deployment wizard
 
@@ -81,7 +81,7 @@ Click **Launch Instance** when you're ready to proceed.
 Launching creates hourly charges. Confirm your configuration and budget before proceeding. Provisioning takes approximately 1 day.
 </Warning>
 
-## Step 2: Access your GPU TEE instance
+## Step 2: Access your Confidential GPU instance {#step-2-access-your-gpu-tee-instance}
 
 After provisioning completes, your instance appears under the **GPU TEE** tab with connection details including the JupyterLab URL.
 
@@ -91,7 +91,7 @@ Navigate to the **GPU TEE** tab in your dashboard and find your instance in the 
 Monitor provisioning status in the GPU Instances list. Instances progress from **Preparing** → **Starting** → **Running**.
 </Note>
 
-## Step 3: Verify GPU TEE attestation
+## Step 3: Verify Confidential GPU attestation {#step-3-verify-gpu-tee-attestation}
 
 Open a terminal in JupyterLab (**File** → **New** → **Terminal**) to verify your instance runs on genuine TEE hardware.
 
@@ -159,7 +159,7 @@ This confirms PyTorch can detect and access the GPU.
 
 ## Next steps
 
-You've deployed and verified a GPU TEE instance! Now you can:
+You've deployed and verified a Confidential GPU instance! Now you can:
 
 <CardGroup cols={2}>
   <Card
@@ -183,6 +183,6 @@ You've deployed and verified a GPU TEE instance! Now you can:
     title="Expose services"
     href="/phala-cloud/networking/expose-http-service"
   >
-    Make your GPU TEE workloads accessible over HTTPS
+    Make your Confidential GPU workloads accessible over HTTPS
   </Card>
 </CardGroup>
