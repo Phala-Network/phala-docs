@@ -95,31 +95,9 @@ Gateway domains and `dstack-ingress` custom domains generate and use TLS certifi
 
 ### How TEEs Control Certificates
 
-Phala Cloud gateway domains and `dstack-ingress` custom domains each run their certificate lifecycle inside a TEE. For `dstack-ingress`:
+The TLS key and the ACME account are created inside the TEE. Attested evidence then ties the certificate to that TEE. CAA records can limit who may issue new certificates, and Certificate Transparency logs show every certificate that was issued.
 
-1. The ingress creates the ACME account and TLS key inside the CVM
-2. Let's Encrypt validates the configured `dns-01` or `tls-alpn-01` challenge
-3. The account, certificate, and renewal state persist under `/etc/letsencrypt`
-4. Evidence generation binds the certificate manifest to `report_data` (in `quote.json` on TDX and `attestation.json` on dstack 0.6+)
-
-Persist `/etc/letsencrypt` on encrypted CVM storage and verify the ingress image, compose hash, attestation, and evidence binding as one trust chain.
-
-For custom domains using `dstack-ingress`, TLS terminates with hybrid post-quantum key exchange and modern AEAD ciphers enabled by default. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates#how-does-dstack-ingress-configure-tls-and-pqc) for the exact key-exchange groups and cipher preferences.
-
-### Certificate Architecture
-
-Zero-Trust HTTPS uses three complementary mechanisms:
-
-**CAA DNS Records**: Account-bound CAA records restrict future certificate issuance to a specific ACME account (`accounturi`) where the DNS provider supports it. For provider behavior, `SET_CAA` defaults, and wildcard rules in `dstack-ingress`, see [CAA records](/phala-cloud/networking/dstack-ingress/certificates#how-do-caa-records-work).
-
-**Certificate Transparency Monitoring**: Every certificate issuance gets logged publicly. Monitor these logs to detect any unauthorized certificates immediately. Certificate Transparency logs are append-only and publicly auditable.
-
-**Cryptographic Evidence**: Custom domains publish proof at `/evidences/` containing:
-- Hardware attestation (`quote.json` on TDX platforms, and `attestation.json` on dstack 0.6+ across all platforms)
-- SHA-256 manifest (`sha256sum.txt`) linking the per-domain certificates (`cert-<domain>.pem`) to `acme-account.json`
-- The actual certificate and account details
-
-After cryptographic quote or attestation and TCB validation via a trusted DCAP / `dstack-verifier`, compare the verified `report_data` with `sha256(sha256sum.txt)` followed by 32 zero bytes, and verify the evidence certificate matches the certificate served to clients. These checks create an auditable binding from the TEE attestation to the connection certificate.
+For custom domains, see [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates). It covers the evidence files, CAA behavior, TLS settings, and certificate storage.
 
 ### Preventing Timeline Attacks
 
@@ -138,26 +116,6 @@ With `dstack-ingress`, choosing shorter certificate lifetimes limits the exposur
 For step-by-step instructions on verifying certificate control and attestation:
 - **Gateway domains** (`*.phala.network`): See [Domain Attestation: Gateway Domains](/phala-cloud/networking/domain-attestation#gateway-domains)
 - **Custom domains**: See [Domain Attestation: Custom Domains](/phala-cloud/networking/domain-attestation#custom-domains)
-
-These guides provide complete verification procedures including TDX quote validation, Certificate Transparency monitoring, and CAA record auditing.
-
-## Advanced Privacy with Tor
-
-Tor adds an additional layer of network-level anonymity on top of TEE protection.
-
-Need network-layer anonymity? Deploy Tor inside your CVM:
-
-```yaml
-services:
-  tor:
-    image: torproject/tor
-    volumes:
-      - ./torrc:/etc/tor/torrc
-  app:
-    network_mode: "service:tor"
-```
-
-Users connect via .onion addresses. Traffic correlation becomes nearly impossible. TEE attestation still works, so you can cryptographically verify your Tor node runs in a genuine TEE. This combines TEE hardware protection with Tor's network-layer anonymity for maximum privacy.
 
 ## Compliance and Standards
 

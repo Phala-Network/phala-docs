@@ -5,7 +5,7 @@ description: Understanding how Phala Cloud routes and secures your network traff
 
 Phala Cloud's networking architecture is built around a zero-trust model. The gateway runs in its own TEE and mutually attests with your CVM before routing any traffic. This creates multiple layers of encryption that keep your data private even from the infrastructure operator.
 
-Understanding this architecture explains how routing works, why isolation is hardware-enforced, and where performance characteristics come from. For the security details behind this design, see [Network Security](/phala-cloud/networking/security).
+Understanding this architecture explains how routing works and why isolation is hardware-enforced. For the security details behind this design, see [Network Security](/phala-cloud/networking/security).
 
 ## Request Journey
 
@@ -19,15 +19,13 @@ Client → [TLS 1.3] → Gateway → [WireGuard] → CVM → [Plain HTTP] → Yo
 
 Each step serves a purpose:
 
-**TLS Handshake (10-30ms first connection, 1-2ms subsequent)**: Client establishes secure connection using standard TLS 1.3. The gateway presents a valid certificate for `*.phala.network`.
+**TLS Handshake**: The client establishes a secure connection. The gateway presents a valid certificate for `*.<gateway-name>.phala.network`.
 
-**SNI Routing (\<1ms)**: Gateway extracts the hostname from the TLS handshake to determine which CVM and port to route to. No decryption of request data happens yet.
+**SNI Routing**: Gateway extracts the hostname from the TLS handshake to determine which CVM and port to route to. No decryption of request data happens yet.
 
-**WireGuard Tunnel (\<1ms)**: Traffic gets re-encrypted with WireGuard before forwarding to your CVM. Even after TLS termination at the gateway, your data stays encrypted until it reaches your container.
+**WireGuard Tunnel**: Traffic gets re-encrypted with WireGuard before forwarding to your CVM. Even after TLS termination at the gateway, your data stays encrypted until it reaches your container.
 
 **Container Processing**: Inside the CVM's trusted environment, traffic is decrypted and forwarded to your container on the specified port.
-
-Total network overhead: approximately 2-3ms on top of your application's response time for established connections.
 
 ## How Routing Works
 
@@ -35,22 +33,20 @@ The gateway makes intelligent routing decisions based on URL patterns and health
 
 ### URL Pattern Routing
 
-The URL structure tells the gateway how to handle your traffic:
+The hostname tells the gateway which app, port, and mode to use:
 
 ```
-deadbeef111111111111111111111111-8080.<gateway-name>.phala.network   → TLS termination → HTTP to container
-deadbeef111111111111111111111111-5432s.<gateway-name>.phala.network  → TLS passthrough → Raw TLS to container
-deadbeef111111111111111111111111-50051g.<gateway-name>.phala.network → HTTP/2 enabled → gRPC to container
+<app-id>-8080.<gateway-name>.phala.network
 ```
 
-The suffix changes behavior. No suffix means standard HTTP/HTTPS with TLS termination. Add `s` for TLS passthrough when you need end-to-end encryption. Add `g` to enable HTTP/2 with ALPN negotiation for gRPC. For TLS passthrough use cases and security considerations, see [TLS Passthrough](/phala-cloud/networking/tls-passthrough).
+Without a suffix, the gateway ends TLS and forwards plain traffic to your container. Add `s` after the port for TLS passthrough, or `g` for HTTP/2 and gRPC. For every pattern, see [URL Patterns](/phala-cloud/networking/specifications#url-patterns).
 
 ### Load Balancing
 
 When you scale to multiple CVMs, the gateway automatically distributes traffic based on health and availability.
 
 **Health Detection:**
-The gateway tracks each instance using WireGuard handshakes. An instance is considered healthy if it completed a handshake within the last 5 minutes. Unhealthy instances are automatically removed from the rotation without any configuration needed from you.
+The gateway tracks each instance using WireGuard handshakes. An instance is healthy if it completed a handshake recently. Unhealthy instances are automatically removed from the rotation without any configuration needed from you.
 
 **Instance Selection:**
 The gateway uses a "connect top N" strategy, attempting to connect to multiple healthy instances and selecting the first one that responds successfully. This provides both load distribution and automatic failover.
@@ -72,9 +68,7 @@ Your CVM operates in its own network segment with:
 - No routes to other CVMs on the same host
 - No access to the host's network services
 
-You cannot ping another CVM, connect to the host's localhost, or even discover what other CVMs exist. This isolation happens at the kernel level using network namespaces.
-
-For security implications and hardware-level isolation details, see [Network Security](/phala-cloud/networking/security#hardware-isolation).
+You cannot ping another CVM, connect to the host's localhost, or discover what other CVMs exist. For the security model, see [Network Security](/phala-cloud/networking/security).
 
 ### Container Networking Inside CVM
 
@@ -92,50 +86,15 @@ services:
 
 This internal traffic never touches the network - it stays within the CVM's encrypted memory space.
 
-## Performance Characteristics
+## Scaling
 
-Understanding performance helps you make architectural decisions.
+Add more CVMs when you need more concurrent connections, more new connections, or automatic failover. Choose a larger CVM when one connection needs more bandwidth, or when a stateful service cannot be split.
 
-### Latency Budget
-
-Where latency comes from in your network stack:
-
-| Component | Latency | Can Optimize? |
-|-----------|---------|---------------|
-| TLS handshake | 10-30ms (first connection) | Use connection pooling |
-| Gateway routing | 1-2ms | No (fixed overhead) |
-| WireGuard tunnel | \<1ms | No (fixed overhead) |
-| Your application | Variable | Yes - your code |
-
-For established connections with keep-alive, expect 2-3ms total network overhead.
-
-### Throughput Capabilities
-
-Practical limits you'll encounter:
-
-**Single connection**: Limited by instance bandwidth, typically 1-10 Gbps depending on your CVM size.
-
-**Concurrent connections**: Each connection uses ~10-50KB of memory. A 4GB instance can handle thousands of concurrent connections.
-
-**New connections/second**: CPU-bound by TLS handshakes. Expect hundreds to low thousands per second depending on instance size.
-
-### Scaling Strategies
-
-Scale horizontally when you need:
-- More concurrent connections
-- Higher new connection rate
-- Automatic failover
-
-Scale vertically when you need:
-- Maximum single-connection throughput
-- Lowest possible latency
-- Stateful services that can't be distributed
-
-For security implications of these scaling strategies, including encryption overhead and trust boundaries, see [Network Security](/phala-cloud/networking/security).
+Each new connection needs a TLS handshake, so reuse connections with keep-alive or a connection pool.
 
 ## Common Architectural Patterns
 
-These patterns take advantage of Phala's sub-millisecond internal networking and hardware isolation.
+These patterns keep related services close together.
 
 ### Microservices in Single CVM
 
@@ -150,7 +109,7 @@ services:
     # Shared by all services
 ```
 
-Benefits: No network latency between services, shared cache layer, simpler deployment.
+Benefits: Traffic between services stays inside the CVM, shared cache layer, simpler deployment.
 
 ### Database with Application
 
@@ -163,7 +122,7 @@ services:
     # Only accessible from app
 ```
 
-Benefits: Zero network latency to database, data never leaves CVM, simpler backup strategy.
+Benefits: Database traffic stays inside the CVM, simpler backup strategy.
 
 ### API Gateway Pattern
 
