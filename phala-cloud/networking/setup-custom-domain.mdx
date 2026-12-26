@@ -9,11 +9,7 @@ Your CVM receives the encrypted TLS stream without terminating it first. You cho
 
 ## Add a custom domain
 
-Open the dashboard, select your app, then select **Domains**. You can also add and manage domain bindings through the Phala Cloud API or the `phala domains` CLI.
-
-<Frame caption="The Domains page with a platform address and a configured custom domain">
-  <img src="/images/custom-domain-overview.jpg" alt="Domains page listing a platform address for port 80 and app.example.com with green DNS configured, HTTPS set up and Routing active pills, plus the Add domain field and the Guest agent row" />
-</Frame>
+Open the dashboard, select your app, then go to **Networking** → **Domains**. You can also add and manage domain bindings through the Phala Cloud API or the `phala domains` CLI.
 
 1. Enter your domain, such as `api.example.com`. The port defaults to `443`. Keep port `443` if you plan to use the dashboard's one-click **Set up HTTPS**; change it only if you manage TLS yourself or configure `dstack-ingress` manually in Compose.
 2. Select **Add domain**.
@@ -25,10 +21,6 @@ The new row shows up to three status pills.
 | DNS | DNS records need attention | DNS configured |
 | HTTPS | HTTPS not set up | HTTPS set up |
 | Routing | Routing is not active yet | Routing active |
-
-<Frame caption="A new domain with DNS and HTTPS still to configure">
-  <img src="/images/custom-domain-needs-attention.png" alt="Domains page with api.example.com showing red pills for DNS records need attention and HTTPS not set up, plus a Check again button" />
-</Frame>
 
 Select **Check again** to refresh DNS status. The domain name links to `https://<your domain>`. The **HTTPS** pill checks your Compose configuration rather than live TLS, and **Routing active** confirms published routing configuration rather than app health. See [Check that it works](#check-that-it-works) for details.
 
@@ -102,7 +94,7 @@ Once your DNS and routing are ready, open `https://<your domain>` in your browse
 
 ## Platform addresses and the guest agent
 
-The top rows on **Domains** list built-in platform addresses for each published port. Use the **APP** and **INSTANCE** toggle to switch between app-level and per-instance addresses. A separate row controls guest agent access on port `8090`.
+The top rows on **Domains** list built-in platform addresses for each published port. Use the **APP** and **INSTANCE** toggle to switch between app-level and per-instance addresses. The guest agent address is listed only while its access is set to **Anyone**. Change it under **Networking** → **Dstack Guest Agent**. See [Guest Agent Access](/phala-cloud/networking/guest-agent-access).
 
 ## Next steps
 

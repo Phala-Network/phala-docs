@@ -107,32 +107,15 @@ Both `restrict_mode` and `ports` are required. Each entry takes a guest `port` a
 
 ### CLI
 
-Use `phala port-policy` to inspect or change a single CVM's policy. Pass `--cvm-id <id>`, or omit it to target the CVM linked in `phala.toml`.
+Use [`phala port-policy`](/phala-cloud/phala-cloud-cli/port-policy) to show or change a single CVM's policy. For example, to allow one more port on the CVM linked in `phala.toml`:
 
 ```bash
-# Inspect the current policy
-phala port-policy show
-
-# Allow a port (keeps existing PROXY setting if already listed)
 phala port-policy allow 8081
-phala port-policy allow 8081 --proxy-protocol
-phala port-policy allow 8081 --no-proxy-protocol
-
-# Remove a port from a restricted policy
-phala port-policy deny 8081
-
-# Replace the entire policy
-phala port-policy replace --restrict --port 8090 --port 8080 --proxy-protocol-port 8443
-phala port-policy replace --no-restrict
-phala port-policy replace --deny-all --confirm-close all --yes
 ```
 
-- **Command constraints:** When a policy already forwards all ports, `allow` requires `--proxy-protocol` or `--no-proxy-protocol`, and `deny` cannot block individual ports (use `replace --restrict` instead). Passing `replace --restrict` with no ports is rejected; use `--deny-all`.
-- **Scripting and waiting:** Changes display a before/after summary and prompt for confirmation. Pass `--yes` in non-interactive scripts and `--wait` to wait until the update finishes.
-- **Closing confirmations:** Newly blocking port `8090`, newly blocking port `22` on an existing CVM, or blocking every port requires a separate confirmation, interactively or via `--confirm-close 8090`, `--confirm-close 22`, or `--confirm-close all` (which covers `8090` and `22`, and is required when blocking all ports). `--yes` does not satisfy this check. Both `phala port-policy` and `phala deploy` validate this locally before sending a request.
-- **Unlisted port warnings:** Both `phala port-policy` and `phala deploy` warn when a restricted policy omits a port published in Docker Compose (env-var ports may not be detected). Ignore the warning if intentional.
-- **Sync with `phala.toml`:** `phala port-policy` updates only the CVM, not `phala.toml`. Copy manual changes into `[port_policy]` so the next `phala deploy` does not overwrite them.
-- **Concurrent edits:** The CLI sends the compose hash it read and rejects stale updates. Re-run `phala port-policy show` and retry if someone else modified the CVM.
+The [CLI reference](/phala-cloud/phala-cloud-cli/port-policy) lists every command and flag, including the confirmations for closing ports.
+
+`phala port-policy` updates only the CVM, not `phala.toml`. Copy the change into `[port_policy]`, or the next `phala deploy` overwrites it.
 
 ### API
 
