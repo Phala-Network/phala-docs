@@ -22,58 +22,19 @@ Select the **Quote** row. In the panel that opens, select **Open in proof.t16z.c
 - The quote measurements (MRTD, RTMR0-3)
 - The security status (TCB level)
 
-Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images) (see also [Phala Cloud Reference Values](https://cloud.phala.com/reference-values)). To verify `MRTD` and `RTMR0-2`, use `dstack-verifier` to recompute expected measurements from the OS image and your VM configuration.
+You can compare the OS image hash with [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images).
 
 ## You're Done!
 
-You just got the proof that your CVM runs in genuine TEE hardware. Intel TDX signed the quote, so it cannot be faked.
+You just checked that genuine Intel TDX hardware signed the quote of your CVM. This does not yet show that the CVM runs your code. For that, compare the measurements with values you expect, as in [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide).
 
-To check the quote on your own machine instead, download `quote.bin` and run `dcap-qvl verify quote.bin` with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl). You can share the quote with anyone who needs to verify your CVM's security.
+To check the quote on your own machine instead, download `quote.bin` and run `dcap-qvl verify quote.bin` with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl). You can share the quote with anyone who wants to check it.
 
-## What You Verified
+## What's next?
 
-**Hardware authenticity**: Intel's signature proves genuine TDX hardware generated this quote.
-
-**Measurement integrity**: The quote includes cryptographic hashes (measurements) of your OS, application, and hardware configuration. Change one byte anywhere, and the measurements won't match.
-
-**Unforgeable proof**: The signature binds all measurements together. No one can modify the quote without invalidating Intel's signature.
-
-## What's Next?
-
-Now that you understand attestation, choose your path:
-
-### Want Programmatic Attestation?
-
-**Generate quotes from code** instead of the dashboard. Useful for APIs, services, or automated verification.
-
-See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for SDK examples.
-
-### Want to Bind Custom Data?
-
-**Attach challenges, public keys, or nonces** to your quotes. This proves freshness and prevents replay attacks.
-
-See [Get CPU Attestation: Attaching Custom Data](/phala-cloud/attestation/get-cpu-attestation#how-do-i-attach-my-own-data-reportdata) for reportData patterns.
-
-### Want to Verify Your Application Code?
-
-**Prove your exact Docker images are running** unmodified. This verifies no one substituted your code.
-
-See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for compose-hash verification.
-
-### Want to Verify Platform Security?
-
-**Verify the OS, KMS, and infrastructure** end-to-end. This proves Phala's platform integrity without trust assumptions.
-
-See [Verify the Platform](/phala-cloud/attestation/verify-the-platform) for complete platform verification and [Phala Cloud Reference Values](https://cloud.phala.com/reference-values) for published OS, KMS, and gateway reference measurements.
-
-### Want Complete Security Audit?
-
-**Verify everything with no trust assumptions.** Security researchers and auditors need the complete checklist.
-
-See [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust) for necessary and sufficient verification.
-
-### Want to Understand Quote Fields?
-
-**Learn what each measurement means** (MRTD, RTMR0-3, reportData, etc.).
-
-See [Attestation Fields Reference](/phala-cloud/attestation/attestation-fields) for field-by-field explanation.
+- [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation): request an attestation from your code, with your own [nonce or public key](/phala-cloud/attestation/get-cpu-attestation#how-do-i-attach-my-own-data-reportdata) in it.
+- [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide): check your CVM with a script or in CI.
+- [Verify Your Application](/phala-cloud/attestation/verify-your-application): check images, on-chain policy and build provenance.
+- [Verify the Platform](/phala-cloud/attestation/verify-the-platform): check the OS, KMS and gateway.
+- [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust): the full checklist for an audit.
+- [Attestation Fields](/phala-cloud/attestation/attestation-fields): what each measurement means.

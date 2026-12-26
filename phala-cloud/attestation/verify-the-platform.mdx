@@ -1,244 +1,115 @@
 ---
-description: Verify Phala's infrastructure integrity end-to-end.
+description: Check the OS, KMS, gateway and on-chain policy that your app relies on.
 title: Verify the Platform
 ---
 
-Verify Phala's infrastructure integrity end-to-end. This proves the OS, key management system, network certificates, and governance are all secure.
+Your app's attestation proves which code runs. Your users also rely on the OS, the key management service (KMS), the gateway, and the contracts that decide what may boot. This page shows how to check those parts.
 
-## Do You Need This?
-
-Prove platform integrity to your end users. Verify both your application and the infrastructure it runs on.
-
-Application verification proves your code runs in a TEE. But users still have to trust the OS, key management, network certificates, and governance. Any of these could be compromised.
-
-Verify the platform too, and you get end-to-end security with zero trust assumptions. The only thing left to trust is the TEE hardware itself.
-
-## What is TCB (Trusted Computing Base)?
-
-The Trusted Computing Base (TCB) represents all components critical for security. In dstack, the TCB consists of cryptographic measurements that prove integrity across three layers.
-
-A **measurement** is a cryptographic hash (like a fingerprint) of a component. TEE hardware records these measurements in the remote attestation report during boot. Once recorded in the cryptographically signed quote, measurements cannot be modified.
-
-This makes them unforgeable proof of what code is running. Change even one byte in any component, and the measurements won't match your expected values.
-
-**Hardware & Firmware** use MRTD for virtual firmware and RTMR0 for hardware configuration like CPU count and memory size.
-
-**Operating System** uses RTMR1 for the Linux kernel and RTMR2 for kernel parameters and initrd.
-
-**Application** uses RTMR3 for your compose hash and runtime info.
-
-All RTMRs (0-3) use the same hash chain structure. Each starts at zero and is "extended" by hashing in events during boot (RTMR = SHA384(RTMR || event)).
-
-For verification, only RTMR3 event logs matter. RTMR0-2 event logs contain low-level hardware/firmware details you can ignore. Just use dstack-mr to reproduce the final RTMR0-2 values directly.
-
-## Prerequisites
-
-Your application must expose an `/attestation` endpoint that returns the quote, event log, and VM configuration. This endpoint is what dstack-verifier calls to get the data it needs.
-
-See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for how to set this up inside your CVM.
+For what each measurement means, see [Attestation Fields](/phala-cloud/attestation/attestation-fields).
 
 ## Using dstack-verifier
 
-The dstack-verifier tool automates complete platform verification. It validates hardware, firmware, OS, key management, and event log integrity in one operation.
-
-Run it as an HTTP service:
+[dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/verifier/README.md) checks the hardware, firmware, OS and event log in one request. Your app must serve an [`/attestation` route](/phala-cloud/attestation/get-cpu-attestation#how-do-i-expose-attestation-through-my-api). You fetch the attestation and send it to your own copy of the verifier. The verifier does not contact your app.
 
 ```bash
-# Via Docker
-docker run -p 8080:8080 dstacktee/dstack-verifier:latest
+docker run -d --name dstack-verifier -p 127.0.0.1:8080:8080 \
+  ghcr.io/dstack-tee/dstack-verifier:0.6.8
 
-# Or via cargo
-cargo run --bin dstack-verifier
+NONCE=$(openssl rand -hex 32)
+curl -fsS "https://your-app.example.com/attestation?reportData=$NONCE" -o attestation.json
+jq '{attestation}' attestation.json | curl -fsS -d @- http://127.0.0.1:8080/verify -o result.json
+
+jq -e --arg nonce "$NONCE" '
+  .is_valid == true
+  and .details.tcb_status == "UpToDate"
+  and .details.report_data == $nonce + ("0" * 64)
+' result.json
 ```
 
-Verify a quote:
+The last command prints `true` only if the attestation is valid, the firmware is current, and the nonce is yours. Then compare the app ID, compose hash, OS image hash and KMS in `result.json` with values you trust. The [verification script](/phala-cloud/attestation/verification-guide#the-verification-script) does all of this in one run.
 
-```bash
-# Get quote from your app
-curl https://your-app.example.com/attestation -o quote.json
+### What the verifier checks automatically
 
-# Verify it
-curl -d @quote.json localhost:8080/verify | jq
-```
+- Intel signed the quote, and debug mode is off.
+- MRTD and RTMR0-2 match the dstack OS image named in the attestation. The verifier computes the expected values from the image and the CVM's CPU and memory settings, and downloads the image if it needs it.
+- The event log replays to RTMR3.
 
-The verifier checks:
-- **Hardware & firmware**: MRTD, RTMR0, TCB status, debug mode disabled
-- **Operating system**: RTMR1, RTMR2, OS image hash matches known build
-- **Key management**: KeyProviderInfo extracted from RTMR3 events
-- **Event log integrity**: Replays events to verify RTMR values match quote
+### What you check yourself
 
-Response shows `is_valid: true` when all checks pass. See [dstack-verifier README](https://github.com/Dstack-TEE/dstack/tree/next/dstack/verifier) for API details and configuration.
-
-### What the Verifier Checks Automatically
-
-dstack-verifier automates cryptographic verification by fetching release artifacts and comparing computed measurements against your quote.
-
-**Automatically fetched and verified**:
-- OS images downloaded from dstack releases (if not cached locally)
-- Expected MRTD and RTMR0-2 calculated using dstack-mr from the OS image + VM config
-- Quote signature validated using Intel root certificates via dcap-qvl
-- RTMR3 recalculated by replaying the event log
-- TCB status checked for security patches and debug mode disabled
-
-**You provide** (from your app's `/attestation` endpoint):
-- TDX quote (hex string)
-- Event log (hex-encoded JSON)
-- VM configuration (JSON with CPU, memory, os_image_hash)
-
-**You verify separately**:
-- Governance policies via smart contracts - see [5. Governance Verification](#5-governance-verification)
-- KMS instance attestation - see [3. Key Management Verification](#3-key-management-verification)
-- Network certificate binding - see [4. Network Security Verification](#4-network-security-verification)
-
-The verifier handles all cryptographic verification. You handle policy and governance verification.
+- **TCB status.** `is_valid` does not depend on it. Only a `Revoked` platform is rejected. Require `tcb_status` to be `UpToDate`, and read `advisory_ids`.
+- **Which values are right.** The verifier reports the app ID, compose hash, OS image hash and KMS it found. It does not know which ones you expect.
+- **The KMS, the gateway and the contracts.** See the sections below.
 
 ## 1. Hardware & Firmware Verification
 
-### Attack Vector
+The virtual firmware is the first code in the CVM. If an attacker could change it, they could load any OS. MRTD measures this firmware, and RTMR0 measures the virtual hardware.
 
-Modified firmware can compromise the entire boot sequence. An attacker who controls the virtual firmware (OVMF) can load a malicious OS that appears legitimate to your application. The firmware is the trust anchor - if it's compromised, everything that follows is suspect.
+dstack-verifier checks both, along with the quote signature and debug mode. If you write your own verifier, also check these fields of the verified quote:
 
-### How It's Secured
-
-**MRTD** measures the virtual firmware (OVMF). This is the first code executed after CVM startup and serves as your trust anchor.
-
-**RTMR0** measures the virtual hardware configuration - CPU count, memory size, and device setup. This ensures the CVM runs with expected hardware resources.
-
-**mr_seam** must be all zeros for TDX TD 1.0. This verifies the SEAM firmware signature is correct.
-
-**Debug mode** must be disabled. The TCB validation checks this to prevent debugging interfaces from exposing secrets.
-
-Intel signs the quote containing these measurements with their hardware root of trust.
-
-### How to Verify
-
-Use dstack-verifier to verify hardware and firmware automatically. It validates the quote signature, checks TCB status, and ensures debug mode is disabled.
-
-**Implementation details**: See [`verify_quote` function](https://github.com/Dstack-TEE/dstack/blob/next/dstack/verifier/src/verification.rs) in verifier/src/verification.rs for the complete TCB validation logic.
+- `mr_signer_seam` is all zeros, which means Intel signed the TDX module. Do not confuse it with `mr_seam`, the hash of the module, which is never zero.
+- The lowest bit of the first byte of `td_attributes` is 0, which means debug mode is off.
 
 ## 2. Operating System Verification
 
-### Attack Vector
+Anyone who can change the files on the host could try to boot a modified OS image. MRTD and RTMR0-2 reveal this, because they change with the firmware, kernel, boot parameters and root filesystem.
 
-Anyone in the cloud compute supply chain (cloud provider, network operator, data center staff, or compromised infrastructure) could substitute the dstack OS image with a modified version containing backdoors or data exfiltration code.
+dstack-verifier compares these values with the image that `os_image_hash` names. You decide whether that image is one you accept. Look up the hash and its KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images).
 
-### How It's Secured
+To avoid trusting the published image, build it from source. For dstack OS 0.6.0 or newer, the source is in the [dstack repository](https://github.com/Dstack-TEE/dstack):
 
-The dstack OS is built from the [meta-dstack](https://github.com/Dstack-TEE/meta-dstack) repository using Yocto. This means you can reproduce it from any specific git commit. The OS produces four measurements (MRTD, RTMR0-2) that cryptographically prove firmware, hardware config, kernel, and boot parameters.
+```bash
+git clone https://github.com/Dstack-TEE/dstack.git
+cd dstack
+git checkout <release-revision>
+make os-image
+```
 
-KMS boot policy controls which OS image hashes are approved. For on-chain policy, check the `DstackKms` policy contract for the root epoch in use.
+See [Build the dstack guest OS](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/building-guest-os.md) for what you need. For 0.5.x images, the source is in [meta-dstack](https://github.com/Dstack-TEE/meta-dstack).
 
-### How to Verify
+Then compute the expected MRTD and RTMR0-2 for your CVM's CPU count and memory, and compare them with the verified quote:
 
-Use dstack-verifier to verify OS integrity automatically. It downloads the OS image, calculates MRTD and RTMR0-2 using the VM configuration, and compares them against the quote. Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images). To verify MRTD and RTMR0-2, use `dstack-verifier` to recompute the expected measurements from the OS image and your VM configuration.
-
-For reproducible builds, you can independently build the OS from [meta-dstack](https://github.com/Dstack-TEE/meta-dstack) source and verify it produces identical measurements.
-
-**Implementation details**: See [`verify_os_image_hash` function](https://github.com/Dstack-TEE/dstack/blob/next/dstack/verifier/src/verification.rs) in verifier/src/verification.rs for the OS verification logic.
+```bash
+VERSION=0.6.8 # the image version you verify
+cargo run --manifest-path dstack/Cargo.toml --bin dstack-mr measure \
+  -c 4 -m 4G "dstack-$VERSION/metadata.json"
+```
 
 ## 3. Key Management Verification
 
-### Attack Vector
+The KMS gives your app its disk encryption, TLS and signing keys. A malicious KMS could leak them all, even if everything else checks out. All of these keys derive from two root keys: a P-256 root CA key for TLS and disk encryption, and a secp256k1 key for Ethereum-compatible signing.
 
-A malicious KMS could leak all keys used by your application: disk encryption keys, TLS private keys, and signing keys. This would compromise your application even if everything else was verified.
+RTMR3 records which KMS your app uses in the `key-provider` event. Its `id` is the root CA public key of the KMS. dstack-verifier returns it as `key_provider`. Require `name` to be `kms` and `id` to match the KMS you expect.
 
-### How It's Secured
+That tells you which KMS it is, not whether it is sound. The KMS runs in a CVM of its own, so check it like any other:
 
-Your application uses multiple keys: disk encryption, TLS certificates, and signing keys. All of these derive from two KMS root key pairs using deterministic Key Derivation Functions (KDFs). The Root CA Key (P256) derives your TLS certificates and disk encryption keys. The Root K256 Key (secp256k1) derives Ethereum-compatible signing keys.
+1. Its quote is signed by Intel, and its OS measurements match a known image.
+2. Its compose hash matches a KMS build you trust.
+3. The KMS policy contract allows its aggregated MR. See [Platform governance](#platform-governance).
 
-Each derived key combines your app's unique ID with a purpose string for cryptographic separation. Verify the KMS is trustworthy, and you've automatically verified all derived keys too.
+[KMS Reference Values](https://cloud.phala.com/reference-values/kms) lists the published builds, the policy, and the attestation of each live KMS replica. [trust-center](https://github.com/Phala-Network/trust-center) is an open-source tool that checks a KMS this way.
 
-The KMS root CA public key is recorded in RTMR3 as the `key-provider` event. This binds your app to a specific KMS instance. You can't silently swap to a different KMS without changing the attestation.
-
-### How to Verify
-
-Use dstack-verifier to extract the key provider information from RTMR3 events automatically. The verifier returns the KMS ID and name in the verification response.
-
-**Important**: dstack-verifier only extracts which KMS instance your app uses. It does not verify the KMS itself. The KMS is a separate TEE instance that requires its own complete verification:
-
-1. **Hardware verification**: Validate the KMS's TDX quote against Intel root CAs
-2. **OS integrity verification**: Verify the KMS's MRTD and RTMR0-2 match expected values for the dstack OS version
-3. **Source code verification**: Verify the KMS's compose hash matches known trustworthy KMS configurations
-4. **Governance verification**: Check that the KMS policy allows the aggregated MR. See [Platform governance](#platform-governance) to locate an on-chain policy and check its epoch.
-
-For production deployments, use [trust-center](https://github.com/Phala-Network/trust-center) which automates complete KMS verification including all reference value comparisons. You can also inspect published builds and replicas in [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
-
-If your app uses Phala KMS, its allowed KMS builds, machines, and OS images are on chain too. They are in the Phala KMS DstackKms contract on Ethereum, [0x47ab4ae883632e73b3374b8d90e664412015db3a](https://etherscan.io/address/0x47ab4ae883632e73b3374b8d90e664412015db3a). The [Phala KMS reference values](https://cloud.phala.com/reference-values/kms/phala) page lists the same values for each root key epoch, each with its transaction, and the attestation of each live KMS replica. See [How can I check what Phala KMS allows?](/phala-cloud/key-management/cloud-vs-onchain-kms#how-can-i-check-what-phala-kms-allows)
-
-**Implementation details**: See [`decode_app_info` method](https://github.com/Dstack-TEE/dstack/blob/next/dstack/verifier/src/verification.rs) in verifier/src/verification.rs for key provider extraction logic.
+The policy of Phala KMS is on chain too. For its contract and how to read it, see [How can I check what Phala KMS allows?](/phala-cloud/key-management/cloud-vs-onchain-kms#how-can-i-check-what-phala-kms-allows)
 
 ## 4. Network Security Verification
 
-### Attack Vector
+A valid TLS certificate does not prove that the connection ends in a TEE. The domain owner, or a compromised Certificate Authority, could issue another one. How you check depends on the domain:
 
-Anyone could issue a valid TLS certificate for your domain and impersonate your TEE. This includes the domain owner, cloud provider, or a compromised Certificate Authority.
-
-Without verification, users can't tell the legitimate TEE-controlled certificate from a fraudulent one used for man-in-the-middle attacks.
-
-### How It's Secured
-
-Gateway domains and custom domains running `dstack-ingress` generate and control TLS certificates inside the TEE. If you use your own certificate and TLS server on a custom domain, your own PKI and key-management model apply instead.
-
-`dstack-ingress` generates and stores TLS private keys inside the CVM. Attestation binds the published certificate manifest to a measured execution environment. To assess private-key confidentiality, also verify the deployed software, its access to key material, and the KMS and storage policies. Evidence files published at `/evidences/` bind the certificate manifest to a TEE attestation (`quote.json` on TDX platforms, and `attestation.json` via `/v1/Attest` on dstack 0.6+ across all platforms). `dstack-ingress` places `sha256(sha256sum.txt)` in the first 32 bytes of `report_data` and fills the remaining 32 bytes with zeros.
-
-CAA (Certification Authority Authorization) DNS records add an issuance policy layer. Certificate Transparency monitoring covers issued certificates, and shorter certificate profiles reduce per-certificate exposure. See [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates) for CAA behavior and certificate profiles.
-
-### How to Verify
-
-The verification process differs based on your domain type.
-
-#### For custom domains (`dstack-ingress`)
-
-Verify the evidence files published at `/evidences/`:
-
-1. Download `quote.json` (TDX) and/or `attestation.json` (dstack 0.6+), `sha256sum.txt`, `acme-account.json`, and `cert-<domain>.pem` from `https://your-domain.com/evidences/` over HTTP/1.1 (`curl --http1.1`)
-2. Cryptographically validate the quote or attestation signature, collateral, TCB status, and debug policy via a trusted DCAP / `dstack-verifier`
-3. Compare the authenticated `report_data` with `sha256(sha256sum.txt)` followed by 32 zero bytes
-4. Run `sha256sum -c sha256sum.txt` and match `cert-<domain>.pem` to the served certificate
-5. Review the effective CAA policy (checking parent domains, `CNAME` targets, and `issuewild` for wildcards) and Certificate Transparency history
-
-See [Domain Attestation](/phala-cloud/networking/domain-attestation) for step-by-step verification and [dstack-ingress Certificates, TLS & Security](/phala-cloud/networking/dstack-ingress/certificates) for CAA and certificate profile details.
-
-#### For Phala Cloud domains
-
-`*.phala.network` domains use the gateway TEE for TLS termination. The gateway performs mutual attestation with your CVM to establish a secure tunnel.
-
-You don't need to verify TLS certificates for these domains. The gateway's attestation is verified separately against expected measurements published in [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways).
+- **Phala Cloud domains** (`*.phala.network`): the gateway, which is itself a CVM, ends TLS. It publishes evidence at `/.dstack/`. See [Gateway Domains](/phala-cloud/networking/domain-attestation#gateway-domains) and [Gateway Reference Values](https://cloud.phala.com/reference-values/gateways).
+- **Custom domains with `dstack-ingress`**: your CVM ends TLS and publishes evidence at `/evidences/`. See [Custom Domains](/phala-cloud/networking/domain-attestation#custom-domains).
+- **Custom domains with your own certificate**: neither kind of evidence exists. Verify them against your own PKI.
 
 ## 5. Governance Verification
 
-### Attack Vector
+Without limits on updates, a developer could verify well today and ship a backdoor tomorrow. On-chain policy limits what can get keys:
 
-Without governance verification, a malicious developer could update the application at any time to introduce backdoors. This could happen even if the previous version was fully attested, verified, and trusted by users.
+- On Onchain KMS, your `DstackApp` contract lists the compose hashes your app may run.
+- On Phala KMS, the `DstackKms` contract lists the OS images and KMS builds. Phala Cloud decides which compose hashes an app may run.
 
-### How It's Secured
+### Application governance
 
-The `DstackApp` and `DstackKms` contracts define which compose hashes (application versions), OS images (system versions), and KMS instances are allowed. On Onchain KMS, code updates pushed to Phala Cloud must pass contract authorization. The new compose hash must be allowed on chain before deployment. On Phala KMS, the DstackKms contract holds the OS images and KMS instances, and Phala Cloud decides which compose hashes an app may run.
+See [Verify on-chain governance](/phala-cloud/attestation/verify-your-application#step-3-verify-on-chain-governance-optional) for how to read your app contract.
 
-### How to Verify
-
-#### Application governance
-
-Check which application versions are authorized. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
-
-```bash
-# Check if your app's compose-hash is allowed. Returns true or false.
-# Epoch-capable contract (dstack 0.6.4 or newer): read the current epoch, then check the hash at that epoch
-EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)")
-cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" $EPOCH <COMPOSE_HASH>
-
-# Legacy contract (dstack 0.6.3 or older)
-cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" <COMPOSE_HASH>
-
-# Monitor for new authorized versions
-# Legacy contract, or epoch 0 on an epoch-capable contract
-cast logs --address <DstackApp_ADDRESS> "ComposeHashAdded(bytes32)"
-
-# Epoch-capable contract, epochs other than 0
-cast logs --address <DstackApp_ADDRESS> "EpochPolicyChanged(bytes32,bytes32,uint256,bool)"
-```
-
-#### Platform governance
+### Platform governance
 
 KMS app identity and boot policy can use different chains. In `GET /kms/{slug}`, use `policy_chain_id` and `policy_contract_address` to locate on-chain boot policy. This endpoint reports `chain_id: 0` for a Cloud-managed KMS even when it has an on-chain policy. The app's `GET /apps/{app_id}/kms` response includes these policy fields inside `kms`; `GET /apps/{app_id}/attestations` includes them inside `kms_info`.
 
@@ -259,107 +130,12 @@ cast call <POLICY_CONTRACT_ADDRESS> "kmsAllowedAggregatedMrsAtEpoch(uint256,byte
 
 On epoch-aware contracts, the older `allowedOsImages` and `kmsAllowedAggregatedMrs` getters only read epoch 0.
 
-Understanding who controls these contracts and how they're governed is critical for assessing platform trustworthiness.
+Also check who owns these contracts and who can upgrade them. An owner can change the policy.
 
-## Complete Platform Verification Checklist
+## Next steps
 
-Verify the full platform integrity by checking each component:
-
-**Hardware & Firmware:**
-- [ ] TDX quote signature is valid (Intel's root certificates)
-- [ ] `tee_tcb_svn` matches latest security patches
-- [ ] `mr_seam` matches known TDX firmware
-
-**Operating System:**
-- [ ] OS version from `appInfo.tcb_info.os_version` is known
-- [ ] MRTD and RTMR0-2 match calculated values
-- [ ] VM config (CPU, memory, GPU) matches `appInfo.vm_config`
-- [ ] KMS boot policy allows the OS image hash for the root epoch in use
-- [ ] (Optional) OS built reproducibly from source
-
-**Key Management:**
-- [ ] KMS ID from RTMR3 `key-provider` event is known
-- [ ] KMS's own attestation quote is valid
-- [ ] KMS boot policy allows the KMS aggregated MR for the root epoch in use
-
-**Network Security (`dstack-ingress` custom domains):**
-- [ ] TLS certificate fingerprint matches served certificate
-- [ ] Evidence files at `/evidences/` are cryptographically bound to quote
-- [ ] Effective CAA policy matches the selected DNS provider and intended issuance policy
-
-**Governance:**
-- [ ] Smart contract addresses are verified
-- [ ] Contract permissions match security policy
-- [ ] Contract ownership and upgrade mechanisms are understood
-
-## Attack Scenarios Prevented
-
-**Compromised OS:** OS measurements in RTMR0-2 and on-chain whitelist prevent unauthorized OS versions from booting.
-
-**Malicious KMS:** KMS binding in RTMR3 and on-chain governance prevent unauthorized KMS instances from providing keys.
-
-**Certificate impersonation:** Verified evidence binds the served certificate to a verified TEE attestation. CAA constrains future issuance under the active DNS policy, and Certificate Transparency exposes issued certificates for monitoring.
-
-**Supply chain attacks:** Reproducible OS builds and governance contracts prevent compromised build infrastructure from injecting malicious code.
-
-**Unauthorized updates:** On-chain governance ensures only authorized OS versions, KMS instances, and application updates can run.
-
-## Tools and Resources
-
-- **[Phala Cloud Reference Values](https://cloud.phala.com/reference-values)**: Published OS image, KMS, gateway, device, and script reference values
-- **[dstack-verifier](https://github.com/Dstack-TEE/dstack/tree/next/dstack/verifier)** - Automated platform verification tool
-- **[meta-dstack](https://github.com/Dstack-TEE/meta-dstack)** - Reproducible OS builds
-- **[dstack SDK](https://www.npmjs.com/package/@phala/dstack-sdk)** - Application info and quote retrieval
-- **[Smart Contracts](https://github.com/Dstack-TEE/dstack/tree/next/dstack/kms/auth-eth/contracts)** - DstackKms and DstackApp source
-- **[trust-center](https://github.com/Phala-Network/trust-center)** - Complete reference implementation
-
-## Real-World Example: Confidential Inference {#real-world-example-private-ai}
-
-For a complete implementation of platform verification, see how Confidential Inference verifies:
-- Hardware stack (NVIDIA GPUs + Intel TDX)
-- OS integrity from reproducible builds
-- Application code via compose-hash
-- KMS trust for key derivation
-- Request/response integrity signatures
-
-Learn more: **[Confidential Inference Verification](/phala-cloud/confidential-ai/verify/overview)**
-
-## Next Steps
-
-<CardGroup cols={2}>
-  <Card
-    icon="code"
-    href="/phala-cloud/attestation/verify-your-application"
-    title="Verify Your Application"
-    arrow="true"
-  >
-    Verify your application code and Docker images
-  </Card>
-
-  <Card
-    icon="list-check"
-    href="/phala-cloud/attestation/chain-of-trust"
-    title="Complete Security Checklist"
-    arrow="true"
-  >
-    Security audit checklist for 100% verification
-  </Card>
-
-  <Card
-    icon="book"
-    href="/phala-cloud/attestation/attestation-fields"
-    title="Field Reference"
-    arrow="true"
-  >
-    Understand all quote fields and measurements
-  </Card>
-
-  <Card
-    icon="shield"
-    href="/phala-cloud/networking/domain-attestation"
-    title="Domain Attestation"
-    arrow="true"
-  >
-    Verify TLS certificate binding for custom domains
-  </Card>
-</CardGroup>
+- [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust): the full checklist for an audit.
+- [Verify Your Application](/phala-cloud/attestation/verify-your-application): check images, on-chain policy and build provenance.
+- [Domain Attestation](/phala-cloud/networking/domain-attestation): check which TEE holds a TLS key.
+- [Confidential Inference Verification](/phala-cloud/confidential-ai/verify/overview): the same checks for Phala's model API.
+- [DstackKms and DstackApp source](https://github.com/Dstack-TEE/dstack/tree/v0.6.8/dstack/kms/auth-eth/contracts)

@@ -85,21 +85,17 @@ This is the critical verification that your deployed application contains exactl
 
 **What's verified:**
 - **Compose Hash**: SHA256 hash of your configuration file containing the raw Docker compose file and other metadata
-- **RTMR3**: Application-specific measurement register containing:
-  - `app-id`: Application identifier
-  - `compose-hash`: Hash of deployment manifest
-  - `instance-id`: Specific deployment instance
-  - `os-image-hash`: Hash of operating system image
+- **RTMR3**: The register that records your app, including its compose hash. See [RTMR3 events](/phala-cloud/attestation/attestation-fields#rtmr3-events)
 
 **Why it matters**: This is the core of code integrity. Anyone can recompute the compose hash from your source code and verify it matches the deployed version. No hidden modifications possible.
 
 **How to verify yourself:**
 ```bash
-# Compute the compose hash of your compose_file.json
-sha256sum compose_file.json
+# Hash the app compose your app serves, byte for byte
+curl -fsS "https://your-app.example.com/info" | jq -j .app_compose > app-compose.json
+sha256sum app-compose.json
 
-# Compare with the hash shown in compose-hash Event Logs
-# They must match exactly
+# The result must match the compose-hash event in the report
 ```
 
 ### Operating System Integrity
@@ -111,10 +107,7 @@ This verification confirms the OS running in your TEE matches a known trusted ve
 </Frame>
 
 **What's verified:**
-- **MRTD (Measurement Root of Trust Domain)**: Hash of the initial TD state
-- **RTMR0**: Virtual hardware environment measurement
-- **RTMR1**: Linux kernel measurement
-- **RTMR2**: Kernel command line and initrd measurement
+- **MRTD and RTMR0-2**: The firmware, virtual hardware, kernel, and boot parameters. See [Measurement registers](/phala-cloud/attestation/attestation-fields#measurement-registers)
 - **dstack Version**: Specific OS image version hash
 
 **Why it matters**: Proves the operating system hasn't been modified or backdoored. The OS matches publicly auditable dstack releases.
@@ -207,22 +200,14 @@ Security: [View our Trust Center report](https://trust.phala.com/app/YOUR_APP_ID
 
 See [Trust Center Technical Documentation](/dstack/trust-center-technical) for API details and integration examples.
 
-## Trust Center vs Manual Verification
+## Can I verify the app myself?
 
-| Feature | Trust Center | Manual Verification |
-|---------|-------------|-------------------|
-| **Ease of Use** | ✅ Automatic, zero config | ❌ Complex, requires tooling |
-| **Public Auditability** | ✅ Shareable URL | ⚠️ Must share raw quote data |
-| **Verification Speed** | ✅ Seconds | ⚠️ Minutes to hours |
-| **Technical Expertise** | ✅ No expertise needed | ❌ Requires cryptography knowledge |
-| **Blockchain Integration** | ✅ Verifies onchain records | ⚠️ Manual registry lookup |
-
-For most users, Trust Center provides the easiest and most reliable verification. Advanced users can still perform [manual verification](/phala-cloud/attestation/verification-guide) for full control.
+Yes. The Trust Center runs the checks for you. To run them on your own machine instead, follow the [verification guide](/phala-cloud/attestation/verification-guide).
 
 ## Next Steps
 
 - **Learn the Technical Details**: [Trust Center Technical Architecture](/dstack/trust-center-technical)
-- **Understand Attestation**: [Verifying TEE Attestation](/phala-cloud/attestation/verification-guide)
+- **Understand Attestation**: [Attestation Overview](/phala-cloud/attestation/overview)
 - **Deep Dive on Security**: [Security Architecture](/phala-cloud/security-and-privacy/security-architecture)
 
 ## Additional Resources
