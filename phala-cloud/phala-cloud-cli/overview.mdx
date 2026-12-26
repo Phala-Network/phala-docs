@@ -147,8 +147,8 @@ Every command accepts these flags, except where its own page gives a flag anothe
 | `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
 | `--profile <name>` | Use a different auth profile for this command (or set `PHALA_CLOUD_PROFILE`). `phala api` does not accept it |
 | `--interactive` | Enable interactive mode for commands that support it |
-| `--json` | Output in JSON format for programmatic use |
-| `--api-token <token>` | Override the stored API key for this command |
+| `-j, --json`, `--no-json` | Turn JSON output for programmatic use on or off |
+| `--api-token <token>`, `--api-key <token>` | Override the stored API key for this command |
 | `--api-version <version>` | Override the API version, including `2026-06-23`, `2026-05-22`, `2026-01-21`, and `2025-10-28` |
 | `--timeout <seconds>` | Set the API request timeout in seconds; the default is 60 |
 

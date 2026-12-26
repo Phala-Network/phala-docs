@@ -132,15 +132,9 @@ print(f"Attestation size: {len(result.attestation)} bytes")
 
 The attestation holds the TDX quote and the event log. To read them, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation). The notebook calls the guest agent API v1, which needs dstack OS 0.6.0 or newer.
 
-## Clean Up
-
-When you're done experimenting, delete the CVM to stop billing:
-
-```bash
-phala cvms delete jupyter-notebook
-```
-
-Other useful commands: `phala cvms stop` to pause without deleting, `phala cvms start` to resume, and `phala cvms attestation` to view the TEE attestation report.
+<Note>
+Earlier versions of this tutorial derived wallets with `DstackClientV0` at the paths `ethereum/main` and `solana/main`. To get the same addresses again, keep that client and those paths in the same app. See [Create crypto wallets](/phala-cloud/key-management/create-crypto-wallet).
+</Note>
 
 ## Link Your Project for Faster Deploys
 
@@ -168,6 +162,16 @@ phala logs                # view logs
 phala ssh                 # SSH into the CVM
 phala cvms get            # check status
 ```
+
+## Clean Up
+
+When you're done experimenting, delete the CVM to stop billing:
+
+```bash
+phala cvms delete jupyter-notebook
+```
+
+Other useful commands: `phala cvms stop` to pause without deleting, `phala cvms start` to resume, and `phala cvms attestation` to view the TEE attestation report.
 
 ## Next Steps
 
