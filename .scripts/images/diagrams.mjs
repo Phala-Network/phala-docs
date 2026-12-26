@@ -59,7 +59,7 @@ export const diagrams = {
   }),
   'hardware-root-of-trust': D(760, 330, (d) => {
     d.node('intel', 300, 1, 160, 50, 'Intel').node('cpu', 1, 134, 170, 62, ['CPU', 'Root of trust']).area('tee', 278, 108, 204, 114, 'TDX VM or SGX enclave', { tee: true }).node('app', 296, 146, 168, 56, 'App').node('user', 640, 140, 119, 56, 'User', { round: true }).node('code', 300, 279, 160, 50, 'Source code')
-    d.link(['intel.l', [86, 26], 'cpu.t'], { label: 'Makes the CPU and provisions its key', lx: 98, ly: 60, anchor: 'start' }).link(['intel.r', [700, 26], [700, 140]], { label: 'Quote collateral', lx: 690, ly: 60, anchor: 'end' })
+    d.link(['intel.l', [86, 26], 'cpu.t'], { label: 'Makes CPU, provisions key', lx: 98, ly: 60, anchor: 'start' }).link(['intel.r', [700, 26], [700, 140]], { label: 'Quote collateral', lx: 690, ly: 60, anchor: 'end' })
     d.link(['cpu.r', 'tee.l'], { label: ['Measures,', 'derives keys'], ly: 142 }).link(['tee.r+3', 'user.l'], { kind: 'proof', label: ['Remote', 'attestation'], ly: 144 }).link(['code.t', 'tee.b'], { label: 'Reproducible build', lx: 392, ly: 255, anchor: 'start' })
     d.text(1, 226, 'A leaked key breaks every guarantee:', { size: 12, fill: 'bad', anchor: 'start' }).text(1, 243, 'this chip is a single point of failure.', { size: 12, fill: 'bad', anchor: 'start' })
   }),
@@ -68,13 +68,13 @@ export const diagrams = {
     d.area('a1', 1, 262, 200, 109, 'CVM', { tee: true }).node('app1', 19, 302, 164, 48, 'App 1').area('a2', 247, 262, 200, 109, 'CVM', { tee: true }).node('app2', 265, 302, 164, 48, 'App 2')
     d.area('net', 527, 1, 232, 370, 'Network services').node('ct', 545, 36, 196, 92, ['Certificate Transparency', 'Logs every certificate', 'issued for the domain']).node('dns', 545, 146, 196, 92, ['DNS server', 'CAA: only letsencrypt.org', 'may issue for derot.com']).node('ca', 545, 280, 196, 70, ['Certificate authority', 'letsencrypt.org'])
     d.link(['root.b', 'cert.t'], { kind: 'proof', label: 'Private key', lx: 370, ly: 113, anchor: 'start' }).link(['a1.t', [101, 172]], { label: 'Registers', lx: 111, ly: 235, anchor: 'start' }).link([[347, 262], [347, 230], [180, 230], [180, 172]], {})
-    d.link(['cert.r-8', [487, 140], [487, 180], [545, 180]], { label: '' }).link([[545, 315], [470, 315], [470, 157], [429, 157]], { kind: 'proof', label: 'Signs', lx: 478, ly: 306, anchor: 'start' })
+    d.link(['ca.t', 'dns.b'], { label: 'Checks CAA', lx: 653, ly: 263, anchor: 'start' }).link([[545, 315], [470, 315], [470, 157], [429, 157]], { kind: 'proof', label: 'Signs', lx: 478, ly: 306, anchor: 'start' })
   }),
   'nitro-enclave': D(760, 420, (d) => {
     d.node('img', 470, 1, 230, 48, ['Your Docker image'])
     d.area('ec2', 170, 100, 589, 319, 'EC2 instance').area('enc', 392, 166, 349, 236, 'Nitro Enclave').node('util', 410, 206, 148, 62, ['dstack-util', 'Gets the keys']).node('app', 575, 206, 148, 62, ['Your app', 'Uses the keys']).node('nsm', 410, 322, 313, 58, ['Nitro Secure Module (NSM)', 'Signs PCR0, PCR1 and PCR2'])
     d.node('proxy', 188, 206, 124, 62, ['VSOCK proxy', 'On the host']).node('kms', 1, 206, 106, 62, 'dstack-kms', { tee: true }).lock(8, 188)
-    d.link(['img.b', [585, 166]], { label: ['1. nitro-cli', 'build-enclave'], lx: 597, ly: 76, anchor: 'start' }).link(['nsm.t-83', 'util.b'], { kind: 'proof', label: '2. Attestation document', lx: 496, ly: 300, anchor: 'start' })
+    d.link(['img.b', [585, 166]], { label: ['1. nitro-cli', 'build-enclave'], lx: 597, ly: 76, anchor: 'start' }).link([[484, 322], 'util.b'], { kind: 'proof', label: '2. Attestation document', lx: 496, ly: 300, anchor: 'start' })
     d.link(['util.l', 'proxy.r'], { both: true, label: '3. VSOCK', ly: 227 }).link(['proxy.l', 'kms.r'], { both: true, label: '4. Keys', lx: 139, ly: 227 }).link(['util.r', 'app.l'], { plain: false })
   }),
   'whitepaper-trust-models': D(760, 300, (d) => {
@@ -104,11 +104,11 @@ export const diagrams = {
     d.link(['code.r', [264, 273]], { label: ['Verifiable', 'build'], ly: 250 }).link([[340, 206], [340, 92]], { kind: 'proof', label: 'Measurement must match', lx: 350, ly: 138, anchor: 'start' }).link([[600, 206], [600, 180], [340, 180]], { kind: 'proof', plain: true }).link([[680, 206], [680, 92]], { dash: true, label: 'Publishes', lx: 690, ly: 138, anchor: 'start' })
   }),
   'whitepaper-measured-boot': D(760, 430, (d) => {
-    d.area('cvm', 90, 1, 330, 352, 'CVM', { tee: true }).area('q', 560, 1, 199, 352, 'TEE quote')
+    d.area('cvm', 90, 1, 330, 352, 'CVM', { tee: true }).area('q', 560, 1, 199, 352, 'TDX quote')
     const R = [['App image, KMS config', 'RTMR3'], ['Root filesystem', 'RTMR2'], ['Kernel and initrd', 'RTMR1'], ['VM hardware settings', 'RTMR0'], ['OVMF firmware', 'MRTD']]
     R.forEach(([a, b], i) => { const y = 38 + i * 62; d.node('l' + i, 132, y, 270, 46, a).node('r' + i, 578, y, 163, 46, b, { color: 'proof' }).link([`l${i}.r`, `r${i}.l`], { kind: 'proof' }) })
     d.text(490, 53, 'Hash recorded in', { size: 12, fill: 'muted' })
-    d.node('hw', 108, 383, 294, 46, 'TEE hardware (TDX, SEV)').text(1, 224, 'Each layer', { size: 12, fill: 'muted', anchor: 'start' }).text(1, 239, 'measures', { size: 12, fill: 'muted', anchor: 'start' }).text(1, 254, 'the next', { size: 12, fill: 'muted', anchor: 'start' })
+    d.node('hw', 108, 383, 294, 46, 'Intel TDX hardware').text(1, 224, 'Each layer', { size: 12, fill: 'muted', anchor: 'start' }).text(1, 239, 'measures', { size: 12, fill: 'muted', anchor: 'start' }).text(1, 254, 'the next', { size: 12, fill: 'muted', anchor: 'start' })
     const up = (from, to, x, a = 0, b = 0) => d.link([[from > 380 ? 108 : 132, from + a], [x, from + a], [x, to + b], [132, to + b]])
     up(406, 309, 74, 0, 10); up(309, 247, 119, -12, 10); up(309, 185, 105, -4, 10); up(185, 123, 119, -10, 10); up(123, 61, 119, -10, 0)
   }),
@@ -123,7 +123,7 @@ export const diagrams = {
     d.text(1, 384, 'Web3', { anchor: 'start', fill: 'muted', size: 12.5 }).text(759, 384, 'Web2', { anchor: 'end', fill: 'muted', size: 12.5 }).rule(536, 1, 536, 389)
     d.node('user', 1, 114, 90, 46, 'User', { round: true }).area('gw', 146, 48, 350, 178, 'dstack-gateway', { tee: true }).node('rt', 164, 90, 162, 112, ['Routes', 'aa.dstack.com → App 1', 'bb.dstack.com → App 2']).node('sk', 352, 90, 126, 44, 'Secret key').node('crt', 352, 158, 126, 44, 'TLS certificate')
     d.node('a1', 164, 296, 126, 50, 'App 1', { tee: true }).node('a2', 330, 296, 126, 50, 'App 2', { tee: true }).link(['user.r', [146, 137]]).link([[227, 226], [227, 296]]).link([[227, 258], [393, 258], [393, 296]]).link(['sk.b', 'crt.t'])
-    d.node('ct', 575, 1, 184, 96, ['Certificate Transparency', 'letsencrypt: expected', 'Any other: rejected']).node('dns', 575, 140, 184, 80, ['DNS server', 'CAA: only', 'letsencrypt']).node('ca', 575, 290, 184, 62, ['Certificate authority', 'letsencrypt'])
-    d.link(['ct.b', 'dns.t'], { label: 'Monitors', lx: 677, ly: 123, anchor: 'start' }).link([[478, 172], [575, 172]]).link([[575, 321], [516, 321], [516, 190], [478, 190]], { kind: 'proof', label: 'Issues', lx: 524, ly: 312, anchor: 'start' })
+    d.node('ct', 575, 1, 184, 96, ['Certificate Transparency', 'letsencrypt: expected', 'Unexpected issuer: alert']).node('dns', 575, 140, 184, 80, ['DNS server', 'CAA: only', 'letsencrypt']).node('ca', 575, 290, 184, 62, ['Certificate authority', 'letsencrypt'])
+    d.link(['ca.t', 'dns.b'], { label: 'Checks CAA', lx: 677, ly: 259, anchor: 'start' }).link([[575, 321], [516, 321], [516, 190], [478, 190]], { kind: 'proof', label: 'Issues', lx: 508, ly: 312, anchor: 'end' })
   }),
 }

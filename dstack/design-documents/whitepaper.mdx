@@ -182,8 +182,8 @@ dstack-os provides a comprehensive hardware abstraction layer with a minimized o
 VM-level TEE solutions typically require developers to provide complete system images encompassing bootloader, kernel, operating system, and application components. This requirement not only increases development complexity but also introduces potential security vulnerabilities through misconfigured system components. A secure and properly configured operating system environment fundamentally determines the security baseline for all TEE applications built upon it.
 
 <Frame caption="The architecture of dstack-os establishes a secure and verifiable startup chain from TEE hardware through to user applications.">
-    <img className="block dark:hidden" src="/images/diagrams/whitepaper-measured-boot-light.png" alt="dstack-os startup chain from TEE hardware to user containers" />
-    <img className="hidden dark:block" src="/images/diagrams/whitepaper-measured-boot-dark.png" alt="dstack-os startup chain from TEE hardware to user containers" />
+    <img className="block dark:hidden" src="/images/diagrams/whitepaper-measured-boot-light.png" alt="dstack-os startup chain from Intel TDX hardware to user containers, with each layer recorded in the TDX quote" />
+    <img className="hidden dark:block" src="/images/diagrams/whitepaper-measured-boot-dark.png" alt="dstack-os startup chain from Intel TDX hardware to user containers, with each layer recorded in the TDX quote" />
 
 </Frame>
 
