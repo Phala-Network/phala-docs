@@ -2,7 +2,7 @@
 // with a lock, green only for what is proven), in a light and a dark version. Canvas units are CSS px.
 export const themes = {
   light: { ink: '#292e29', muted: '#5d655e', line: '#7b827c', node: '#ffffff', edge: '#a9b0aa', field: '#f4f6f3', fieldEdge: '#cfd4cd', tee: '#f0f9dc', teeEdge: '#7ea32a', proof: '#527a08', tag: '#cdfa50', tagInk: '#292e29', bad: '#b3261e' },
-  dark: { ink: '#eef1ee', muted: '#a5aca6', line: '#8b928c', node: '#1f231f', edge: '#59605a', field: '#151815', fieldEdge: '#3b413c', tee: '#1d2611', teeEdge: '#8fb52f', proof: '#cdfa50', tag: '#cdfa50', tagInk: '#292e29', bad: '#ff8a7a' },
+  dark: { ink: '#f2f5ee', muted: '#b0b7b0', line: '#8b928c', node: '#0a0c0a', edge: '#59605a', field: '#1c201c', fieldEdge: '#3a413b', tee: '#1d2611', teeEdge: '#8fb52f', proof: '#cdfa50', tag: '#cdfa50', tagInk: '#292e29', bad: '#ff8a7a' },
 }
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export class Diagram {

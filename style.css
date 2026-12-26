@@ -2,11 +2,14 @@
    Diatype titles, graphite ink, square corners, one card edge, a dark footer. Lime only fills the primary action.
    Fonts are in fonts.css; the accent, which Mintlify uses for links and selection, is the ink set in docs.json. */
 
+/* The same roles in both themes: a card is the page's colour plus an edge, --surface-subtle is a part of the page
+   (code, callout, frame), --floating is a menu or dialog, --hover is hover, the current item and a table head. */
 :root {
   --ink: #292e29;
   --ink-muted: oklch(0.4449 0.0065 151.33);
   --surface: #ffffff;
   --surface-subtle: oklch(0.983 0.0034 145.55);
+  --floating: var(--surface);
   --hover: oklch(0.9691 0.0037 146.57);
   --hairline: oklch(0.9258 0.0048 147.01);
   --hairline-strong: #d8d6cc;
@@ -20,12 +23,13 @@
 
 .dark {
   --ink: #f2f5ee;
-  --ink-muted: #b6c0b6;
-  --surface: #141915;
-  --surface-subtle: #191e1b;
-  --hover: #232a25;
-  --hairline: #29312b;
-  --hairline-strong: #414b43;
+  --ink-muted: #b0b7b0;
+  --surface: #0a0c0a;
+  --surface-subtle: #131613;
+  --floating: var(--surface-subtle);
+  --hover: #1c201c;
+  --hairline: #262b26;
+  --hairline-strong: #3a413b;
   --warning: #ffd27a;
   --warning-surface: #2b2616;
   --danger: oklch(0.704 0.191 22.216);
@@ -41,6 +45,8 @@ body {
   --tw-prose-invert-body: var(--ink);
   --tw-prose-bullets: var(--ink-muted);
   --tw-prose-counters: var(--ink-muted);
+  --tw-prose-invert-bullets: var(--ink-muted);
+  --tw-prose-invert-counters: var(--ink-muted);
 }
 
 /* Square everywhere but dots, switches and round buttons. */
@@ -101,6 +107,10 @@ kbd,
   color: var(--ink);
   background-color: var(--hover);
   font-weight: 500;
+}
+
+.sidebar-group li > :is(a, button) svg {
+  color: var(--ink-muted);
 }
 
 @media (min-width: 768px) {
@@ -431,8 +441,55 @@ a.card:hover,
   background-color: var(--surface-subtle);
 }
 
+/* The diagrams are drawn to their edge. */
+.frame img[src*="/diagrams/"] {
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+/* The dstack logo files have dark lettering. */
+.frame:has(img[alt^="Dstack"]) {
+  padding: 16px;
+  background-color: #ffffff;
+}
+
 .frame > .absolute {
   display: none;
+}
+
+:is(#content, .mdx-content) :is(blockquote, hr) {
+  border-color: var(--hairline-strong);
+}
+
+:is(#content, .mdx-content) blockquote {
+  border-left-width: 2px;
+}
+
+/* ── Mintlify's own controls, on the same tokens ─────────────────────── */
+
+:is(#page-context-menu, .feedback-toolbar) :is(button, a),
+#search-bar-entry {
+  border-color: var(--edge);
+  background-color: var(--surface);
+}
+
+:is([role="menu"], [role="listbox"]:not([data-component-part]), [role="dialog"]:not(.fixed, [data-testid="api-playground-modal"])) {
+  border-color: var(--edge);
+  background-color: var(--floating);
+}
+
+.border-standard {
+  border-color: var(--edge);
+}
+
+[data-testid="api-playground-modal"] :is(input, textarea) {
+  border-radius: 0;
+}
+
+/* The "deprecated" label. */
+[class*="FDEAD8"] {
+  color: var(--warning);
+  background-color: var(--warning-surface);
 }
 
 /* Mermaid diagrams, in the style of images/diagrams. */
@@ -492,6 +549,7 @@ a.card:hover,
 
 .dark #footer {
   border-top: 1px solid var(--hairline);
+  background-color: var(--surface-subtle);
 }
 
 #footer .nav-logo.block {
@@ -512,6 +570,7 @@ a.card:hover,
 #footer a[target] {
   color: #f2f5ee;
   max-width: none;
+  white-space: normal;
 }
 
 #footer a[target]:hover {
