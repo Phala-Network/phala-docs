@@ -23,7 +23,7 @@ dstack-cloud new kms-prod --os-image dstack-0.6.8 --key-provider tpm --instance-
 cd kms-prod
 ```
 
-`--no-instance-id` keeps a per-VM value out of the measurements. Every KMS with the same OS image, app ID and configuration then has the same identity, which you need to [add a second KMS](#add-a-second-kms) safely.
+`--no-instance-id` keeps a per-VM value out of the measurements. Two KMS VMs with the same OS image, machine type, app ID and configuration are then expected to report the same `mr_aggregated`, but compare the values on your own VMs before you [add a second KMS](#add-a-second-kms).
 
 A KMS can't get its own disk key from a KMS, so it uses `tpm`. That ties the disk to this VM and its exact software. You can't upgrade a KMS in place: see [Upgrade the KMS](/dstack-cloud/upgrade#kms).
 
@@ -260,7 +260,8 @@ A KMS with a new OS image or configuration has a new `mr_aggregated`, so check i
 
 1. Run Steps 1 to 6 for the new version, in its own project. Keep port `12002` on the existing KMS closed, and don't send its admin token.
 2. If Step 6 passes, don't register the trial keys. In the **new** project, run `dstack-cloud deploy --delete` to erase them and start again with the same `app-compose.json`.
-3. Continue with item 3 above. Compare with the values you verified in the trial run.
+3. Call `Onboard.GetAttestationInfo` on the redeployed KMS. If its `mr_aggregated` or `os_image_hash` differs from the values you verified in the trial run, stop: don't register this KMS, don't send it the root keys, and don't repeat the trial.
+4. If both match, continue with item 4 of [Add a second KMS](#add-a-second-kms).
 
 If Step 6 fails, remove the values you authorized and delete the trial KMS.
 
