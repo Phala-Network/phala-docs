@@ -157,51 +157,30 @@ Poll on a timer. On each tick, fetch a fresh URL and request the last `N` lines 
 
 ### Following
 
-Request the URL with `follow=true` and read the response as it arrives. A stream can end for any reason: a normal close, the 1-hour limit, a network error, or an error record in the body. Every time it ends, fetch a fresh URL from the CVM API (one lookup per connection) and reconnect as follows.
+Request the URL with `follow=true` and read the response as it arrives. A stream can end at any time: a normal close, the 1-hour limit, a network error, or an error record in the body. When it ends, fetch a fresh URL and reconnect.
 
-**Node logs (`serial`, `stdout`, `stderr`).** Send `tail` on the first request only. Reconnect with `tail=0`. Node log lines have no timestamps, so lines written while you were disconnected are not replayed.
+For a ready-made client, use [`phala logs --follow`](/phala-cloud/phala-cloud-cli/logs) or the log helpers in the [JavaScript](/phala-cloud/references/cloud-js-sdk/cvm-query), [Python](/phala-cloud/references/cloud-python-sdk/overview) or [Go](/phala-cloud/references/cloud-go-sdk/overview) SDK. They handle reconnects and retries for you.
 
-**Container logs.** Always request `timestamps=true`, even if your users do not want timestamps. You need them to resume.
+**Node logs (`serial`, `stdout`, `stderr`).** Send `tail` on the first request only and reconnect with `tail=0`. These lines have no timestamps, so lines written while you were disconnected are not replayed.
 
-1. Send `tail` (and `since`, if the user gave one) until the first `200` is accepted. Every later request sends `tail=all` plus `since`, as described below.
-2. Keep the Unix second of the latest timestamp you received, and count how many records you received in that second, grouped by channel and full message. Also record the time the first HTTP `200` was accepted, floored to the second.
-3. Reconnect with `tail=all` and `since` set to that second. If no timestamped record has arrived yet, there is no cursor: use the caller's own `since` if they set one, otherwise the time the first `200` was accepted, floored to the second. Without `since`, `tail=all` would replay the whole history, for example for a caller who asked for `tail=0` on a quiet container. You must send `tail`: without it the gateway returns only the last 1000 lines, and lines written during a long disconnect would be lost.
-4. The server sends every record from that second again. For each record in the boundary second, skip it if you still have a matching count; otherwise deliver it. Deliver records from later seconds as they come.
-5. Strip the timestamp prefix before showing a line, unless the user asked for timestamps. Records without a timestamp pass through unchanged.
-
-For container logs, check whether Public Logs is on before the first log request and again on every reconnect (each connection looks up the CVM info anyway): the CVM response (API version `2026-01-21` or later) has `public_logs` set to `false` when it is off. Then you fail at once with `ERR-17-006` instead of waiting for the gateway to reject the request.
+**Container logs.** Always request `timestamps=true`, because you need the timestamps to resume. Reconnect with `tail=all` and `since` set to the second of the last timestamp you received, then drop the records you already have from that second. If nothing has arrived yet, use your own `since`, or the time of the first `200` response. Without `tail=all`, you get only the last 1000 lines and can miss some.
 
 #### Retry rules
 
 | Situation | What to do |
 | --- | --- |
-| `401` with `ERR-17-003` (signature expired) | Fetch a fresh URL and retry at once. This has its own limit of 3 refetches in a row. The count resets after a connection that delivered records or ended cleanly. It is separate from the failure count. |
-| `401` with `ERR-17-002` (signature missing or invalid) | Fetch a fresh URL and retry. This counts as a failure. |
-| `429` with `ERR-17-011` | Back off and retry. |
-| Any other `4xx` (including `ERR-17-001`, `ERR-17-004`, `ERR-17-005`, `ERR-17-006`, `ERR-17-007`, `ERR-17-013`) | Stop. Retrying does not help. |
-| `5xx`, a network or read error, or a gateway in-stream line (`[error] ERR-17-008 <message>` or `[error] ERR-17-009 <message>` in text, `{"error_code":"ERR-17-008","message":"<message>"}` or `ERR-17-009` in NDJSON) | Back off and retry. |
-| Guest `{"error": ...}` record | Stop and report the message. |
-| Node log stream ended cleanly | Reconnect with `tail=0`. Never stop. If it delivered no records and ended within 10 s of the `200` response, back off first (250 ms, doubling up to 5 s, counting consecutive such ends). Otherwise reconnect at once. The 1-hour stream limit ends streams too, and the node sends heartbeats while it is idle. |
-| Container log stream ended cleanly | Reconnect. If it delivered no new records and ended within 10 s of the `200` response, back off (same delay steps) and count it; after 5 such ends in a row, stop and report that the container has likely stopped. A connection that sat idle longer than 10 s before ending cleanly resets the count: reconnect immediately. If you set `until` and its time was reached, finish normally without an error. |
+| `401` (`ERR-17-002`, `ERR-17-003`) | Fetch a fresh URL and retry. |
+| `429`, `5xx`, a network error, or a gateway error record in the stream | Back off and retry. |
+| Any other `4xx` | Stop. Retrying does not help. |
+| CVM `{"error": ...}` record | Stop and report the message. |
+| Node log stream ended cleanly | Reconnect. |
+| Container log stream ended cleanly | Reconnect. If it keeps ending at once with no new records, stop: the container has likely exited. If you set `until` and that time has passed, you are done. |
 
-Recommended client behavior:
-
-- Back off exponentially: start at 250 ms, double each time, up to 5 s. Reset the delay after a connection that delivered records.
-- Decide by where the error came from. A gateway error read from the body of a `200` response (`[error] ERR-17-...` in text, `{"error_code":...}` in NDJSON) is a failure to retry. A guest `{"error": ...}` record stops the follow. An HTTP error is decided by its status alone: `5xx` and `429` are failures, `401` with `ERR-17-003` or `ERR-17-002` fetches a new URL, and any other `4xx` stops.
-- Count `ERR-17-003` refetches separately from failures: allow 3 in a row, and reset that count after a connection that delivered records or ended cleanly. A `401` with `ERR-17-002` also fetches a new URL, but it counts as one of the 5 failures.
-- Count a connection as recovered only when it delivered at least one record. A `200` whose body immediately fails counts as a failure, not a recovery.
-- Give up after 5 consecutive failures.
-- Keep at least 1 s between the starts of consecutive connections, whatever the outcome, so a stream that ends at once cannot cause a tight reconnect loop.
-- Treat a clean end with no new output as neither a failure nor a recovery. Count it only if the connection ended within 10 s of the `200` response, and back off 250 ms, doubling up to 5 s, before reconnecting. For container logs, stop after 5 such ends in a row: a container that exited ends its stream this way. Node logs never stop on a clean end; they keep backing off and reconnecting.
-- A long idle connection that ends cleanly is normal: the agent closes an idle stream after 600 s. Reset the clean-end count and reconnect immediately (the 1 s minimum between connection starts still applies).
-- Reset the clean-end count on any failure or any delivered record, so it means consecutive clean ends.
-- When a connection delivered records and then failed, reset the failure count when the first record arrived, then count this failure as 1 and wait 250 ms. Failures always back off.
-- Container reconnects always send `tail=all` with `since`. If no timestamped record has arrived yet, `since` is the caller's own `since` if set, otherwise the time the first `200` was accepted, floored to the second.
-- Send the caller's initial `tail` until a log response with HTTP `200` has been accepted. A failed URL lookup or a failed log request does not count as the first connection.
+Start the backoff at 250 ms and double it up to 5 s. Give up after 5 failures in a row. Leave at least 1 s between the starts of two connections, so a stream that ends at once cannot cause a tight loop.
 
 ### Example: follow a serial log in Python
 
-This example follows the retry rules above for node logs. It classifies each response by status and by `error_code` in the JSON body.
+This example applies the retry rules to node logs. It classifies each response by status and by `error_code` in the JSON body.
 
 ```python
 import os
@@ -328,15 +307,7 @@ except Stop as exc:
     raise SystemExit(str(exc))
 ```
 
-This example is simpler than the SDKs. It covers node logs only. It has no container logic, no `until`, and no cancellation.
-
-For container logs, change the request and the bookkeeping, not the retry rules:
-
-- Request `timestamps=true`. On reconnect, send `tail=all` and `since` set to the last timestamp second (before any record has arrived: the caller's own `since`, or else the time the first `200` was accepted, floored to the second), and drop the records you already delivered in that second (see [Following](#following)).
-- Do not drop heartbeat lines.
-- Add the container-only stop rule: count clean ends with no output that came within 10 s of the `200` response, and stop after 5 in a row (see [Retry rules](#retry-rules)). Reset that count on any failure or delivered record.
-- Stop on a `{"error": ...}` record. Use `format=ndjson` so it is reliably a line of its own; in text format it can be glued to earlier output.
-- If you set `until` and its time is reached, finish normally when the stream ends cleanly.
+The example covers node logs only. For container logs, resume as described in [Following](#following), keep lines that look like heartbeats, and use `format=ndjson` so that a `{"error": ...}` record is easy to detect.
 
 ## Errors
 

@@ -1,37 +1,21 @@
 ---
-description: Create and manage Confidential VMs (CVMs) on Phala Cloud.
+description: Change the CPU, memory and disk of a CVM.
 title: Scaling
 ---
 
-## Prerequisites
+You can move a CVM to a larger or smaller instance type and add disk space. Data on the CVM's disk is kept.
 
-- A running CVM on Phala Cloud
-- Understanding of your application's resource requirements
+<Warning>
+Resizing stops a running CVM, applies the change and starts it again. Your app is offline until it is back.
+</Warning>
 
-## Dynamic Resource Allocation
+## Resize a CVM
 
-Phala Cloud provides flexible compute resource management, allowing you to scale your application's resources up or down based on your needs.
+1. Open your app, then open the instance you want to change.
+2. Click **Resize** in the header.
+3. Pick a new **Instance Type**, change the **Storage** size, or both.
+4. Click **Save Changes**, then confirm with **Resize**.
 
-## How to Resize Your CVM
+You cannot shrink a disk. On GPU instances, you can change only the storage. On-demand GPU rentals cannot be resized.
 
-1. Navigate to your CVM dashboard
-2. Locate the CVM you wish to modify
-3. Click the **Resize** button on the CVM card
-4. Adjust the CPU, memory, and storage allocations using the sliders
-5. Review the new configuration and pricing
-6. Confirm your changes
-
-## Important Considerations
-
-* **Restart Required**: The resize operation will trigger a restart of your CVM
-* **Downtime**: Your application will experience brief downtime during the resize process
-* **Data Persistence**: All data stored in persistent volumes will be preserved during resizing
-* **Billing Changes**: Resource adjustments will be reflected in your billing from the moment the resize completes
-
-## Recommended Approach
-
-For production applications, consider:
-
-* Scheduling resize operations during low-traffic periods
-* Testing your application with the new resource configuration in a staging environment first
-* Monitoring application performance after resizing to ensure optimal resource allocation
+To resize from a script, use [`PATCH /cvms/{cvm_id}`](/phala-cloud/update/update-cvm-configuration). To add more copies instead, see [Scale with Multiple Replicas](/phala-cloud/cvm/multi-replica-scaling).
