@@ -1,6 +1,6 @@
 ---
 description: Stake PHA tokens to earn rewards and support network governance.
-title: phala staking
+title: Phala Staking
 ---
 
 ## What Is the Phala Staking Contract?
@@ -19,14 +19,15 @@ In short:
 **PHA = liquid token**,  
 **vPHA = governance & staking token** for the Phala ecosystem.
 
+vPHA is also meant for future GPU-related applications on Phala L2. Unlike PHA, it is generally not used for transfers or payments.
+
 ## Official Contract Addresses (Verify Before Use)
 
 Always double-check that you are interacting with the correct contracts:
 
-- **PHA (ERC20)**: `0x6c5bA91642F10282b576d91922Ae6448C9d52f4E`  
-- **vPHA (ERC20)**: `0x21d6eC8fc14CaAcc55aFA23cBa66798DAB3a0ec0`
+See the [official contract addresses](/network/overview/get-pha-and-transfer#always-verify-token-contract-addresses) for PHA and vPHA on Ethereum and Phala L2.
 
-> ⚠️ Only use the addresses above.  
+> ⚠️ Only use the addresses listed there.  
 > Do not stake or transfer tokens to any unknown or unverified contract.
 
 ## How to Stake PHA and Receive vPHA
@@ -60,7 +61,7 @@ After the transaction is confirmed:
 - You receive vPHA equal in value to the PHA you staked, based on the real-time vPHA-PHA exchange rate  
 - As the staking contract accumulates rewards, the exchange rate increases over time, meaning vPHA represents a growing amount of PHA when you unstake.
 
-To display vPHA, manually add the ERC-20 contract address in your wallet.
+To display vPHA, manually add its [contract address](/network/overview/get-pha-and-transfer#always-verify-token-contract-addresses) in your wallet.
 
 ---
 
@@ -102,23 +103,18 @@ After the 21-day period ends:
 
 If your vPHA is on Phala L2 (not Ethereum Mainnet):
 
-1. First, bridge your vPHA to Ethereum using [bridge.phala.network](https://bridge.phala.network)
-2. You need ETH on Phala L2 for gas fees (~0.001 ETH is sufficient)
-3. Once on Ethereum, follow the unstaking steps above
-
-<Note>
-**Need ETH on Phala L2?** Bridge a small amount from Ethereum first using [bridge.phala.network](https://bridge.phala.network).
-</Note>
+1. [Bridge your vPHA to Ethereum](/network/overview/get-pha-and-transfer#bridge-from-phala-l2-to-ethereum). You need some ETH on Phala L2 for gas.
+2. Follow the unstaking steps above.
 
 ### Troubleshooting
 
 **"Insufficient ETH" error when bridging from L2:**
 - You need ETH on Phala L2 for gas, not just on Ethereum
-- Bridge ~0.001 ETH from Ethereum to Phala L2 first
+- [Bridge a small amount of ETH](/network/overview/get-pha-and-transfer#bridge-from-phala-l2-to-ethereum) to Phala L2 first
 
 **Can't see vPHA in portfolio:**
 - Check if your vPHA is on Phala L2 or Ethereum
-- Add the vPHA token contract to your wallet: `0x21d6eC8fc14CaAcc55aFA23cBa66798DAB3a0ec0`
+- Add the [vPHA token contract](/network/overview/get-pha-and-transfer#always-verify-token-contract-addresses) to your wallet
 
 **vPHA balance seems lower than expected:**
 - vPHA represents staked value at a conversion rate that increases over time
