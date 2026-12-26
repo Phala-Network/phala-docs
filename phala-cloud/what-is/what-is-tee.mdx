@@ -24,9 +24,9 @@ graph TB
         end
     end
 
-    os -.->|"❌ Blocked"| tee
-    apps -.->|"❌ Blocked"| tee
-    threat -.->|"❌ Blocked"| tee
+    os -.->|"Blocked"| tee
+    apps -.->|"Blocked"| tee
+    threat -.->|"Blocked"| tee
 
     style tee fill:#2d5f2e,stroke:#4ade80,stroke-width:3px,color:#fff
     style untrusted fill:#5f2d2d,stroke:#f87171,stroke-width:2px,color:#fff
@@ -63,7 +63,7 @@ sequenceDiagram
     Note over Verifier: Contains:<br/>- Code hash<br/>- Configuration<br/>- Hardware signature
     Verifier->>Verifier: Verify signature
     Verifier->>Verifier: Check measurements
-    Verifier->>App: ✓ Verified!
+    Verifier->>App: Verified
     Note over Verifier: Trust established<br/>without trusting<br/>cloud provider
 ```
 
@@ -84,19 +84,19 @@ TEEs enable confidential computing for applications that handle sensitive data o
 ## Next Steps
 
 <CardGroup cols={2}>
-  <Card title="Quick Start" icon="rocket" href="/phala-cloud/getting-started/overview">
+  <Card title="Quick Start" icon="/images/icons/deploy.svg" href="/phala-cloud/getting-started/overview">
     Deploy your first TEE application in minutes
   </Card>
 
-  <Card title="Understanding Attestation" icon="shield-check" href="/phala-cloud/attestation/overview">
+  <Card title="Understanding Attestation" icon="/images/icons/proof.svg" href="/phala-cloud/attestation/overview">
     Deep dive into remote attestation and verification
   </Card>
 
-  <Card title="Phala Cloud Platform" icon="cloud" href="/phala-cloud/what-is/what-is-phala-cloud">
+  <Card title="Phala Cloud Platform" icon="/images/icons/vm.svg" href="/phala-cloud/what-is/what-is-phala-cloud">
     Learn about Phala's TEE-powered cloud infrastructure
   </Card>
 
-  <Card title="Confidential Inference" icon="brain" href="/phala-cloud/confidential-ai/overview">
+  <Card title="Confidential Inference" icon="/images/icons/inference.svg" href="/phala-cloud/confidential-ai/overview">
     Run AI models with hardware-guaranteed privacy
   </Card>
 </CardGroup>

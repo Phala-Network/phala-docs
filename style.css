@@ -224,15 +224,22 @@ li[data-title] > a:hover svg,
 /* Dark mode page links */
 .dark li[id^="/"] > a,
 .dark li[data-title] > a,
+.dark .sidebar-group li > button,
 [data-theme="dark"] li[id^="/"] > a {
   color: var(--base-400) !important;
 }
 
 .dark li[id^="/"] > a:hover,
 .dark li[data-title] > a:hover,
+.dark .sidebar-group li > button:hover,
 [data-theme="dark"] li[id^="/"] > a:hover {
   color: var(--primary-300) !important;
   background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.dark .sidebar-group li > button:hover svg {
+  color: var(--primary-300) !important;
+  background-color: var(--primary-300) !important; /* mask-image SVGs */
 }
 
 /* Active page link — neutral surface pill (NOT lime tint) per Exa style */
@@ -263,6 +270,10 @@ li[data-active="true"] > a:hover {
 .nav-tabs-item[data-active="true"],
 a.nav-tabs-item[data-active="true"] {
   color: var(--primary-700) !important;
+}
+
+.dark .nav-tabs-item[data-active="true"] {
+  color: var(--primary-300) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -305,6 +316,11 @@ a.nav-tabs-item[data-active="true"] {
   letter-spacing: 0 !important;
   text-transform: none !important;
   color: var(--base-600) !important;
+}
+
+.dark #table-of-contents-layout #table-of-contents > :first-child:not(nav):not(ul):not(ol),
+.dark #table-of-contents h2 button {
+  color: var(--base-400) !important;
 }
 
 #table-of-contents-layout #table-of-contents > :first-child:not(nav):not(ul):not(ol) :is(span, div, p, h2, h3, h4, h5, h6),
@@ -654,6 +670,13 @@ div[class~="code-group"] {
   border-color: var(--primary-600) !important; /* darker lime hover border, readable on light bg */
 }
 
+/* Product drawings (images/icons, the phala.com menu icons) — larger than the 24px line icons, to stay legible. */
+.card [data-component-part="card-icon"]:has(> img[src*="/icons/"]),
+.card [data-component-part="card-icon"] > img[src*="/icons/"] {
+  width: 44px;
+  height: 44px;
+}
+
 /* Card icons — Mintlify uses bg-primary on masked SVGs (mask-image trick).
    On light bg, primary-300 lime is too pale. Route icons through primary-600. */
 .card svg.bg-primary,
@@ -803,4 +826,10 @@ th {
   font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* Long formulas scroll on their own instead of widening the page on phones. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
 }

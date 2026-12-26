@@ -92,7 +92,9 @@ During program execution, the DeRoT keeps delivering the latest AppKeys to funct
 
 The RootKey is only known by DeRoT and a Key Derivation Function (KDF) is used to generate all the other keys. The AppRootKey above is merely a logical entity and can be skipped in the actual key generate. For example,
 
-$$SealingKey_{epoch}=KDF(RootKey,(deployer\_id,app\_hash,nonce,"seal",epoch))$$
+$$
+SealingKey_{epoch}=KDF(RootKey,(deployer\_id,app\_hash,nonce,"seal",epoch))
+$$
 
 ### Key Rotation <a href="#p-8432-key-rotation-7" id="p-8432-key-rotation-7"></a>
 
