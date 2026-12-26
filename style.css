@@ -1,284 +1,107 @@
-/*
- * Phala v3 — layout & component overrides for docs.phala.com (Mintlify)
- *
- * Source of truth: /Users/marvin/website-nextjs/docs/design-system/{tokens.json,DESIGN.md}
- *
- * Voice: schematic, Bauhaus + CLI lineage. Sharp corners, hairline borders,
- * no shadows, monospaced metadata, generous negative space. Brand lime is
- * reserved for proof / live / sealed / verified states — never body text.
- *
- * Companion to fonts.css (typography). Brand color is configured in
- * docs.json (`colors.primary`) so Mintlify-generated active states share
- * the same lime as our overrides here.
- */
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Tokens (mirrored from website-nextjs/docs/design-system/tokens.json)
-   ═══════════════════════════════════════════════════════════════════════ */
+/* docs.phala.com in the design system of phala.com (docs/design-system/DESIGN.md in the website repo):
+   Diatype titles, graphite ink, square corners, one card edge, a dark footer. Lime only fills the primary action.
+   Fonts are in fonts.css; the accent, which Mintlify uses for links and selection, is the ink set in docs.json. */
 
 :root {
-  /* Base scale — greige, OKLCH (warm gray with faint green hue) */
-  --base-50:  oklch(0.983  0.0034 145.55);
-  --base-100: oklch(0.9691 0.0037 146.57);
-  --base-200: oklch(0.9258 0.0048 147.01);
-  --base-300: oklch(0.869  0.0054 148);
-  --base-400: oklch(0.7067 0.0061 149.29);
-  --base-500: oklch(0.5535 0.0066 150.55);
-  --base-600: oklch(0.4449 0.0065 151.33);
-  --base-700: oklch(0.3731 0.0059 150.75);
-  --base-800: oklch(0.2731 0.0051 150.35);
-  --base-900: oklch(0.2123 0.0048 151.01);
-  --base-950: oklch(0.1386 0.0044 150.49);
-  --base-1000: oklch(0.0909 0.0041 150.95);
-
-  /* Primary lime scale */
-  --primary-300: #cdfa50;                         /* bright lime — fills, CTAs, dark-bg accents */
-  --primary-500: oklch(0.7708 0.2308 126.52);     /* mid green — card hover borders */
-  --primary-600: oklch(0.6514 0.1967 127.14);     /* darker green — icons + accents on light bg */
-  --primary-700: oklch(0.5343 0.1568 126.91);     /* olive — text/links on light bg */
-
-  /* Phala brand accents (hex per tokens.json) */
-  --phala-blue-50:  #f0f2ff;
-  --phala-blue-100: #d5dbf8;
-  --phala-blue-200: #bfc8f0;
-  --phala-blue-300: #aabbff;
-  --phala-blue-500: #6b80cc;
-  --phala-blue-900: #2d3250;
-
-  --phala-purple-300: #b88fd0;
-  --phala-purple-500: #7e3daf;
-
-  --phala-orange-300: #f5902c;
-
-  /* Surfaces (hex per tokens.json) */
-  --surface-marketing:       #f7f8f3;
-  --surface-marketing-cool:  #f0f1ec;
-  --surface-marketing-light: #fbfcf8;
-  --surface-trust-path:      #070908;
-  --surface-trust-card:      #101310;
-
-  /* Border radius — sharp by default; 4px on interactive surfaces only */
-  --radius: 4px;
+  --ink: #292e29;
+  --ink-muted: oklch(0.4449 0.0065 151.33);
+  --surface: #ffffff;
+  --surface-subtle: oklch(0.983 0.0034 145.55);
+  --hover: oklch(0.9691 0.0037 146.57);
+  --hairline: oklch(0.9258 0.0048 147.01);
+  --hairline-strong: #d8d6cc;
+  --edge: color-mix(in oklab, var(--ink) 20%, transparent);
+  --warning: #8a5a00;
+  --warning-surface: #fbf0d4;
+  --danger: oklch(0.577 0.245 27.325);
+  --danger-surface: oklch(0.971 0.013 17.38);
+  --lime: #cdfa50;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Shape — sharp corners by default, 4px on interactive surfaces, no pill
-   ═══════════════════════════════════════════════════════════════════════ */
+.dark {
+  --ink: #f2f5ee;
+  --ink-muted: #b6c0b6;
+  --surface: #141915;
+  --surface-subtle: #191e1b;
+  --hover: #232a25;
+  --hairline: #29312b;
+  --hairline-strong: #414b43;
+  --warning: #ffd27a;
+  --warning-surface: #2b2616;
+  --danger: oklch(0.704 0.191 22.216);
+  --danger-surface: #2e1c1a;
+}
 
+body {
+  color: var(--ink);
+}
+
+.prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-invert-body: var(--ink);
+  --tw-prose-bullets: var(--ink-muted);
+  --tw-prose-counters: var(--ink-muted);
+}
+
+/* Square everywhere but dots, switches and round buttons. */
 button,
-a[role="button"],
-.btn,
-[class*="button"] {
-  border-radius: 4px !important;
-}
-
-[class*="Card"],
-[class*="Callout"],
-[class*="Note"],
-[class*="Warning"],
-[class*="Tip"],
-[class*="Info"],
-[class*="Frame"],
-[class*="Update"],
-pre,
-.code,
-.callout,
-.card {
+a,
+code,
+kbd,
+.code-block *,
+[class*="rounded"]:not([class*="rounded-full"]) {
   border-radius: 0 !important;
 }
 
-[class*="badge"]:not([class*="dot"]),
-[class*="Badge"]:not([class*="Dot"]),
-[class*="pill"],
-[class*="Pill"] {
-  border-radius: 4px !important;
+/* ── Top bar ─────────────────────────────────────────────────────────── */
+
+#navbar .nav-tabs-item {
+  color: var(--ink-muted);
+  text-shadow: none;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Elevation — hairline borders, NO box-shadow (color/border shifts only)
-   pre is intentionally excluded — Mintlify's outer .code-block wrapper
-   already provides the hairline border.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-[class*="Card"]:not([class*="card-group"]),
-[class*="Callout"],
-[class*="Note"],
-[class*="Warning"],
-[class*="Tip"],
-[class*="Info"],
-[class*="Frame"],
-[class*="Update"],
-.callout,
-.card {
-  box-shadow: none !important;
-  border-width: 1px !important;
+#navbar .nav-tabs-item:is(:hover, [data-active="true"]) {
+  color: var(--ink);
 }
 
-/* CardGroup wrapper: no border, no frame — only the individual cards have one */
-.card-group,
-[class*="card-group"] {
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  gap: 1px !important; /* hairline gutter */
+/* Product drawings of the phala.com menu. */
+#navbar .nav-tabs-item img {
+  width: 26px;
+  height: 26px;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Buttons — 4px radius, no shadow. Scoped to real CTA buttons; generic
-   <button> (copy icon, search, theme toggle) only gets the radius reset.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-a[role="button"],
-.btn,
-button.button,
-button[data-component="button"] {
-  min-height: 44px;
-  padding-inline: 1rem;
-  border-radius: 4px !important;
-  box-shadow: none !important;
-  font-family: var(--v3-body, "ABCDiatype", "Trebuchet MS", Arial, sans-serif);
-  font-weight: 500;
-  letter-spacing: 0;
-  transition: opacity 150ms ease, background-color 150ms ease,
-    border-color 150ms ease;
+#topbar-cta-button :is(span, svg) {
+  color: #292e29;
 }
 
-a[role="button"]:hover,
-.btn:hover,
-button.button:hover,
-button[data-component="button"]:hover {
-  opacity: 0.9;
-  box-shadow: none !important;
+#topbar-cta-button a > span {
+  background-color: var(--lime);
 }
 
-button {
-  border-radius: 4px !important;
-}
+/* ── Sidebar and page outline ────────────────────────────────────────── */
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Sidebar — close to tabs, schematic hierarchy, sharp pill on active
-   ═══════════════════════════════════════════════════════════════════════ */
-
-@media (min-width: 1024px) {
-  #sidebar,
-  aside[id="sidebar"],
-  aside.sidebar,
-  [class*="sidebar-content"] {
-    padding-top: 1rem !important;
-  }
-}
-
-/* Group / category header — bold, foreground, separated by top margin */
 .sidebar-group-header {
-  font-family: var(--v3-body, "ABCDiatype", sans-serif) !important;
-  font-size: 14px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0 !important;
-  color: var(--base-800) !important;
-  margin-top: 1.75rem !important;
-  margin-bottom: 0.5rem !important;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
 }
 
-.sidebar-group-header:first-child {
-  margin-top: 0 !important;
+.sidebar-group li > :is(a, button) {
+  color: var(--ink-muted);
+  font-size: 14px;
+  text-shadow: none;
 }
 
-.dark .sidebar-group-header,
-[data-theme="dark"] .sidebar-group-header {
-  color: var(--base-100) !important;
+.sidebar-group li > :is(a, button):hover {
+  color: var(--ink);
+  background-color: var(--hover);
 }
 
-/* Page links — small, muted, sharp 4px (no rounded-xl pill) */
-li[id^="/"] > a,
-li[data-title] > a,
-.sidebar-group li > a,
-.sidebar-group li > button {
-  font-size: 13.5px !important;
-  font-weight: 400 !important;
-  color: var(--base-600) !important;
-  border-radius: 4px !important;
-  outline: 0 !important;
-  outline-offset: 0 !important;
+.sidebar-group li[data-active="true"] > a {
+  color: var(--ink);
+  background-color: var(--hover);
+  font-weight: 500;
 }
-
-/* Hover — primary-700 (darker lime) per v3 spec ("lime on light bg is too
-   pale — use primary-700 if you must"). */
-li[id^="/"] > a:hover,
-li[data-title] > a:hover,
-.sidebar-group li > a:hover,
-.sidebar-group li > button:hover {
-  color: var(--primary-700) !important;
-  background-color: rgba(0, 0, 0, 0.03) !important;
-}
-
-li[id^="/"] > a:hover svg,
-li[data-title] > a:hover svg,
-.sidebar-group li > a:hover svg,
-.sidebar-group li > button:hover svg {
-  color: var(--primary-700) !important;
-  background-color: var(--primary-700) !important; /* mask-image SVGs */
-}
-
-/* Dark mode page links */
-.dark li[id^="/"] > a,
-.dark li[data-title] > a,
-.dark .sidebar-group li > button,
-[data-theme="dark"] li[id^="/"] > a {
-  color: var(--base-400) !important;
-}
-
-.dark li[id^="/"] > a:hover,
-.dark li[data-title] > a:hover,
-.dark .sidebar-group li > button:hover,
-[data-theme="dark"] li[id^="/"] > a:hover {
-  color: var(--primary-300) !important;
-  background-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-.dark .sidebar-group li > button:hover svg {
-  color: var(--primary-300) !important;
-  background-color: var(--primary-300) !important; /* mask-image SVGs */
-}
-
-/* Active page link — neutral surface pill (NOT lime tint) per Exa style */
-li[data-active="true"] > a,
-a[aria-current="page"] {
-  background-color: var(--surface-marketing-cool) !important;
-  background-image: none !important;
-  color: var(--base-800) !important;
-  font-weight: 500 !important;
-  text-shadow: none !important;
-  border-radius: 4px !important;
-  --tw-bg-opacity: 1 !important;
-}
-
-li[data-active="true"] > a:hover {
-  background-color: var(--surface-marketing-cool) !important;
-  color: var(--base-800) !important;
-}
-
-.dark li[data-active="true"] > a,
-.dark a[aria-current="page"],
-[data-theme="dark"] li[data-active="true"] > a {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: var(--base-100) !important;
-}
-
-/* Top tab strip active — primary-700 (darker lime) */
-.nav-tabs-item[data-active="true"],
-a.nav-tabs-item[data-active="true"] {
-  color: var(--primary-700) !important;
-}
-
-.dark .nav-tabs-item[data-active="true"] {
-  color: var(--primary-300) !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Right-side TOC ("On this page") — show on lg+ instead of xl+
-   ═══════════════════════════════════════════════════════════════════════ */
 
 @media (min-width: 768px) {
   #table-of-contents-layout {
@@ -287,92 +110,32 @@ a.nav-tabs-item[data-active="true"] {
 }
 
 #table-of-contents-layout {
-  border-left: 1px solid var(--base-200);
-  padding-left: 1.25rem !important;
+  border-left: 1px solid var(--hairline);
+  padding-left: 20px;
 }
 
-.dark #table-of-contents-layout,
-[data-theme="dark"] #table-of-contents-layout {
-  border-left-color: var(--base-800);
-}
-
-/* TOC heading "On this page" — eyebrow style.
-   Mintlify wraps the toggle button in an <h2>, so we must reset the h2
-   font-size (otherwise it renders at ~46px) and the button itself.
-   Scope this to the TOC header row so item links keep their normal casing. */
 #table-of-contents h2 {
-  font-size: 14px !important;
-  margin: 0 !important;
-}
-#table-of-contents > button,
-#table-of-contents h2 button,
-#table-of-contents-layout #table-of-contents > :first-child:not(nav):not(ul):not(ol),
-#table-of-contents-layout > :first-child:not(:has(#table-of-contents)):not(nav):not(ul):not(ol),
-#table-of-contents-layout > :first-child > :first-child:not(#table-of-contents):not(nav):not(ul):not(ol) {
-  font-family: var(--font-sans, "Inter", system-ui, sans-serif) !important;
-  font-size: 14px !important;
-  line-height: 1.25rem !important;
-  font-weight: 500 !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  color: var(--base-600) !important;
+  margin: 0;
+  padding-left: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
 }
 
-.dark #table-of-contents-layout #table-of-contents > :first-child:not(nav):not(ul):not(ol),
-.dark #table-of-contents h2 button {
-  color: var(--base-400) !important;
+#table-of-contents h2 button {
+  color: var(--ink);
+  font: inherit;
 }
 
-#table-of-contents-layout #table-of-contents > :first-child:not(nav):not(ul):not(ol) :is(span, div, p, h2, h3, h4, h5, h6),
-#table-of-contents-layout > :first-child:not(:has(#table-of-contents)):not(nav):not(ul):not(ol) :is(span, div, p, h2, h3, h4, h5, h6),
-#table-of-contents-layout > :first-child > :first-child:not(#table-of-contents):not(nav):not(ul):not(ol) :is(span, div, p, h2, h3, h4, h5, h6) {
-  font: inherit !important;
-  letter-spacing: inherit !important;
-  text-transform: inherit !important;
-  color: inherit !important;
-  line-height: inherit !important;
+#table-of-contents .toc {
+  margin-top: 8px;
 }
 
 .toc-item > a {
-  font-size: 13px !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  font-family: var(--font-sans, "Inter", system-ui, sans-serif) !important;
-  color: var(--base-600) !important;
-}
-.toc-item > a:hover {
-  color: var(--base-800) !important;
-}
-.toc-item.is-active > a,
-.toc-item[data-active="true"] > a,
-.toc a[aria-current="true"] {
-  color: var(--primary-700) !important;
-  font-weight: 500 !important;
-}
-
-/* TOC rows. Each link is its own box: padding on all four sides so the
-   active and hover backgrounds do not touch the text, and a 2px gap so
-   neighbouring backgrounds do not touch each other. The heading gets the
-   same inset, so its icon lines up with the labels below it. */
-#table-of-contents > :first-child:not(ul) {
-  padding-left: 10px !important;
-}
-
-#table-of-contents ul.toc {
-  margin-top: 8px !important;
-}
-
-.toc-item > ul {
-  margin-top: 2px;
-}
-
-.toc-item > a {
-  padding: 5px 10px !important;
-  line-height: 1.4 !important;
-}
-
-.toc-item + .toc-item {
-  margin-top: 2px;
+  padding: 5px 10px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .toc-item[data-depth="1"] {
@@ -383,453 +146,388 @@ a.nav-tabs-item[data-active="true"] {
   padding-left: 28px;
 }
 
-.dark .toc-item > a,
-[data-theme="dark"] .toc-item > a {
-  color: var(--base-400) !important;
+.toc-item > a:hover,
+.toc-item[data-active="true"] > a {
+  color: var(--ink);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Page breadcrumb eyebrow — Mintlify renders parent-group name as
-   <div class="eyebrow text-primary">…</div> above the H1. text-primary
-   resolves to bright #cdfa50 which is unreadable on light bg. Route
-   through the darker primary-600 lime per v3 spec.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-.eyebrow,
-.eyebrow.text-primary,
-[class*="eyebrow"][class*="text-primary"] {
-  color: var(--primary-600) !important;
+.toc-item[data-active="true"] > a {
+  background-color: var(--hover);
+  font-weight: 500;
 }
 
-.dark .eyebrow,
-.dark .eyebrow.text-primary,
-[data-theme="dark"] .eyebrow {
-  color: var(--primary-300) !important; /* bright lime stays on dark bg */
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Page header — the title and the frontmatter description form a summary
-   block. The description is a lede: larger and quieter than body text. A
-   dotted hairline closes the block, so the description does not read as
-   the first paragraph.
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ── Page header ─────────────────────────────────────────────────────── */
 
 #header {
   padding-bottom: 24px;
-  border-bottom: 1px dotted var(--base-300);
+  border-bottom: 1px solid var(--hairline);
+}
+
+#header .eyebrow {
+  color: var(--ink-muted);
+  font-weight: 400;
 }
 
 #page-title {
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   text-wrap: balance;
 }
 
-/* Title to lede: 16px, from the title's own bottom margin. */
+@media (min-width: 768px) {
+  #page-title {
+    font-size: 40px;
+  }
+}
+
 #header > .prose {
-  margin-top: 0 !important;
-}
-
-#header > .prose p {
-  font-size: 18px;
-  line-height: 1.5;
-  color: var(--base-600);
-  text-wrap: pretty;
-}
-
-/* A page that opens with a heading keeps the same gap under the line as one that opens with text. */
-#header + #content > :is(h2, h3):first-child {
-  margin-top: 0 !important;
-}
-
-.dark #header,
-[data-theme="dark"] #header {
-  border-bottom-color: var(--base-700);
-}
-
-.dark #header > .prose p,
-[data-theme="dark"] #header > .prose p {
-  color: var(--base-400);
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   API parameter contrast — Mintlify renders parameter names and metadata
-   such as "model", "string", and "required" with primary lime classes.
-   Brand lime is too pale on light backgrounds, so route generated content
-   accents through darker lime while preserving bright lime in dark mode.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-article .text-primary,
-article [class~="text-primary"],
-article [class*="text-primary"]:not([class*="dark:"]),
-main .text-primary,
-main [class~="text-primary"] {
-  color: var(--primary-700) !important;
-}
-
-html:not(.dark) body:not(.dark) :is(main, article) [class*="cdfa50"],
-html:not(.dark) body:not(.dark) :is(main, article) [style*="cdfa50" i] {
-  color: var(--primary-700) !important;
-}
-
-article .bg-primary,
-article [class~="bg-primary"],
-article [class*="bg-primary"]:not([class*="dark:"]),
-main .bg-primary,
-main [class~="bg-primary"] {
-  background-color: var(--primary-700) !important;
-}
-
-.dark article .text-primary,
-.dark article [class~="text-primary"],
-[data-theme="dark"] article .text-primary,
-[data-theme="dark"] article [class~="text-primary"],
-.dark main .text-primary,
-[data-theme="dark"] main .text-primary {
-  color: var(--primary-300) !important;
-}
-
-.dark article .bg-primary,
-.dark article [class~="bg-primary"],
-[data-theme="dark"] article .bg-primary,
-[data-theme="dark"] article [class~="bg-primary"],
-.dark main .bg-primary,
-[data-theme="dark"] main .bg-primary {
-  background-color: var(--primary-300) !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Layout
-   ═══════════════════════════════════════════════════════════════════════ */
-
-main,
-article,
-[class*="content"],
-[class*="Content"] {
-  max-width: 100%;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Type rhythm — documentation scale, not landing-page display scale.
-   Keep title sizes fixed rather than viewport-scaled so content pages stay
-   readable in the main column and right-side TOC.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-:is(main, article) h1 {
-  font-size: 32px !important;
-  line-height: 1.16 !important;
-  font-weight: 500 !important;
-  letter-spacing: 0 !important;
-  margin-bottom: 1rem !important;
-}
-
-:is(main, article) h2 {
-  font-size: 22px !important;
-  line-height: 1.26 !important;
-  font-weight: 500 !important;
-  letter-spacing: 0 !important;
-  margin-top: 2.25rem !important;
-  margin-bottom: 0.85rem !important;
-}
-
-:is(main, article) h3 {
-  font-size: 18px !important;
-  line-height: 1.3 !important;
-  font-weight: 600 !important;
-  letter-spacing: 0 !important;
-  margin-top: 1.75rem !important;
-  margin-bottom: 0.65rem !important;
-}
-
-:is(main, article) h4,
-:is(main, article) h5,
-:is(main, article) h6 {
-  font-weight: 600 !important;
-  letter-spacing: 0 !important;
-}
-
-p,
-li {
-  font-size: 15px;
-  line-height: 1.65;
-}
-
-/* Body text. Mintlify renders a paragraph as <span data-as="p">, so the rule
-   above never reached paragraphs and lists were a size smaller than the text
-   around them. One size and leading for both; tables keep their own. */
-#content :is(p, [data-as="p"], li):not(:is(td, th) *) {
-  font-size: 16px;
-  line-height: 1.65;
-}
-
-/* Measure. Running text stops near 75 characters a line. Tables, code and
-   images keep the full column. */
-#content > :is(p, [data-as="p"], ul, ol) {
-  max-width: 64ch;
+  margin-top: 12px;
 }
 
 #header > .prose p {
   max-width: 56ch;
+  color: var(--ink-muted);
+  font-size: 18px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
-/* Inline code — hairline border, mono, slightly tinted */
-:not(pre) > code {
-  font-family: var(--v3-mono, "SuisseIntlMono", monospace);
-  font-size: 0.92em;
-  border: 1px solid var(--base-200);
-  border-radius: 2px;
-  padding: 1px 5px;
+/* ── Text ────────────────────────────────────────────────────────────── */
+
+:is(#content, .mdx-content) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Code blocks — single sharp frame, blue-tinted surface
-   Mintlify nests two boxes (.code-block + .code-block-background); we
-   collapse them visually by overriding both radii to 0 + overflow hidden.
-   ═══════════════════════════════════════════════════════════════════════ */
+:is(#content, .mdx-content) :is(h1, h2) {
+  margin: 48px 0 16px;
+  font-size: 26px;
+  line-height: 32px;
+}
 
-pre {
-  border-radius: 0 !important;
-  font-family: var(--v3-mono, "SuisseIntlMono", monospace);
-  font-size: 13px;
+:is(#content, .mdx-content) h3 {
+  margin: 32px 0 12px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+:is(#content, .mdx-content) :is(h4, h5, h6) {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+#header + #content > :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+
+/* Mintlify renders a paragraph as <span data-as="p">. */
+:is(#content, .mdx-content) :is(p, [data-as="p"], li):not(:is(td, th, .callout) *) {
+  color: var(--ink);
+  font-size: 16px;
   line-height: 1.6;
 }
 
-.code-block,
-div[class~="code-block"],
-.code-group,
-div[class~="code-group"] {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  overflow: hidden !important;
+li::marker {
+  font-variant-numeric: normal;
 }
 
-.code-block-background,
-[class*="code-block-background"],
-.code-group {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background-color: var(--phala-blue-50) !important;
+/* Running text stops near 75 characters a line; tables, code and images keep the column. */
+:is(#content, .mdx-content) > :is(p, [data-as="p"], ul, ol) {
+  max-width: 64ch;
 }
 
-.code-block-background,
-[class*="code-block-background"] {
-  border: 0 !important;
-}
-
-.dark .code-block-background,
-.dark .code-group,
-[data-theme="dark"] .code-block-background,
-[data-theme="dark"] .code-group {
-  background-color: var(--surface-trust-card) !important;
-}
-
-/* CodeGroup language tab — active state uses --primary-600 (darker lime)
-   for both label color + underline so it's readable on phala-blue-50 surface */
-.code-group [role="tab"][data-state="active"],
-.code-group [role="tab"][aria-selected="true"] {
-  color: var(--primary-600) !important;
-}
-
-.code-group [role="tab"][data-state="active"] > div:first-child {
-  color: var(--primary-600) !important;
-}
-
-/* The lime underline beneath the active tab */
-.code-group [role="tab"][data-state="active"] > div.absolute,
-.code-group [role="tab"][data-state="active"] > div[class*="absolute"][class*="bottom"] {
-  background-color: var(--primary-600) !important;
-  border-radius: 0 !important;
-}
-
-/* Dark mode keeps brighter lime — primary-300 reads fine on dark surface */
-.dark .code-group [role="tab"][data-state="active"],
-[data-theme="dark"] .code-group [role="tab"][data-state="active"] {
-  color: var(--primary-300) !important;
-}
-.dark .code-group [role="tab"][data-state="active"] > div.absolute,
-[data-theme="dark"] .code-group [role="tab"][data-state="active"] > div.absolute {
-  background-color: var(--primary-300) !important;
-}
-
-/* Hide Mintlify's empty fade-overlay sliver — we don't use collapse-fade */
-[data-fade-overlay] {
-  display: none !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Cards — sharp, hairline, NO ring shadow halos
-   ═══════════════════════════════════════════════════════════════════════ */
-
-.card {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
-  --tw-ring-offset-shadow: 0 0 #0000 !important;
-}
-
-.card:hover {
-  box-shadow: none !important;
-  border-color: var(--primary-600) !important; /* darker lime hover border, readable on light bg */
-}
-
-/* Product drawings (images/icons, the phala.com menu icons) — larger than the 24px line icons, to stay legible. */
-.card [data-component-part="card-icon"]:has(> img[src*="/icons/"]),
-.card [data-component-part="card-icon"] > img[src*="/icons/"] {
-  width: 44px;
-  height: 44px;
-}
-
-/* Card icons — Mintlify uses bg-primary on masked SVGs (mask-image trick).
-   On light bg, primary-300 lime is too pale. Route icons through primary-600. */
-.card svg.bg-primary,
-.card svg[class*="bg-primary"]:not([class*="primary-light"]),
-.card .text-primary {
-  background-color: var(--primary-600) !important;
-  color: var(--primary-600) !important;
-}
-
-/* Dark mode keeps the brighter lime — readable on dark surface */
-.dark .card svg.bg-primary,
-.dark .card svg[class*="bg-primary"],
-[data-theme="dark"] .card svg.bg-primary {
-  background-color: var(--primary-300) !important;
-  color: var(--primary-300) !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Callouts (Note / Warning / Info / Tip)
-   Schematic look: sharp corners, single colored left bar, no full border,
-   foreground body text. Tip uses phala-blue-300 highlight surface.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-.callout {
-  border-radius: 0 !important;
-  background-color: var(--card, #ffffff) !important;
-  border-width: 0 !important;
-  border-left: 4px solid var(--phala-blue-500) !important;
-  padding: 1rem 1.25rem !important;
-  box-shadow: none !important;
-}
-
-.callout[data-callout-type="warning"] {
-  border-left-color: var(--phala-orange-300) !important;
-}
-
-.callout[data-callout-type="info"] {
-  border-left-color: var(--phala-blue-500) !important;
-}
-
-.callout[data-callout-type="tip"] {
-  background-color: var(--phala-blue-300) !important;
-  border-left-color: var(--phala-blue-500) !important;
-}
-
-/* All callouts: foreground body text on tint */
-.callout [data-component-part="callout-content"],
-.callout [data-component-part="callout-content"] * {
-  color: var(--base-800) !important;
-}
-
-/* Leading <strong> (single-word label) → mono uppercase eyebrow */
-.callout [data-component-part="callout-content"] > span:first-child > strong:only-child {
-  font-family: var(--v3-mono, "SuisseIntlMono", monospace);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  display: block;
-  margin-bottom: 0.25rem;
-  color: var(--base-600) !important;
-}
-
-/* Mintlify wraps warning body in <strong> — undo that */
-.callout[data-callout-type="warning"] [data-component-part="callout-content"] strong {
-  font-weight: 400;
-}
-
-/* Tone down callout icons — small, muted */
-.callout [data-component-part="callout-icon"] svg {
-  color: var(--base-600) !important;
-  opacity: 0.7;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Navbar primary CTA — v3 token (lime fill + black text)
-   The CTA lives in <nav>, not <header>. The visible fill is on an inner
-   absolutely-positioned <span> that Mintlify layers behind the text.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-a[href*="cloud.phala.com"] > span.absolute,
-a[href*="cloud.phala.com"] > span[class*="absolute"][class*="inset-0"] {
-  background-color: var(--primary-300) !important;
-  background-image: none !important;
-  border-radius: 4px !important;
-  box-shadow: none !important;
-}
-
-a[href*="cloud.phala.com"] span[class*="text-white"],
-a[href*="cloud.phala.com"] .z-10 {
-  color: #000 !important; /* primary-foreground per v3 token */
-}
-
-a[href*="cloud.phala.com"] span[class*="text-white"] ~ svg,
-a[href*="cloud.phala.com"] svg.text-white\/90,
-a[href*="cloud.phala.com"] svg[class*="text-white"],
-a[href*="cloud.phala.com"] svg path {
-  color: #000 !important;
-  stroke: #000 !important;
-}
-
-a[href*="cloud.phala.com"][target="_blank"] {
-  font-family: var(--v3-body, "ABCDiatype", sans-serif);
+:is(#content, .mdx-content) :is(strong, th, summary) {
+  color: var(--ink);
   font-weight: 500;
-  letter-spacing: 0;
 }
 
-a[href*="cloud.phala.com"]:hover > span[class*="absolute"] {
-  opacity: 0.9 !important;
+:is(#content, .mdx-content) :is(p, [data-as="p"], li, td) a {
+  color: var(--ink);
+  font-weight: inherit;
+  border-bottom: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.2em;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   Mintlify <Update> block — eyebrow-styled date label
-   ═══════════════════════════════════════════════════════════════════════ */
-
-[class*="Update"] [class*="label"],
-[class*="update"] [class*="label"],
-[class*="UpdateLabel"],
-[class*="changelog"] h2,
-[class*="Changelog"] h2 {
-  font-family: var(--v3-mono, "SuisseIntlMono", monospace);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   Tables — hairline grid, no zebra, mono uppercase headers
-   ═══════════════════════════════════════════════════════════════════════ */
-
-table {
-  border-collapse: collapse;
-  border: 1px solid var(--base-200);
-}
-
-th,
-td {
-  border: 1px solid var(--base-200);
-  padding: 8px 12px;
-  font-size: 14px;
-}
-
-th {
-  font-family: var(--v3-mono, "SuisseIntlMono", monospace);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+:is(#content, .mdx-content) :is(p, [data-as="p"], li, td) a:hover {
+  text-decoration-color: currentColor;
 }
 
 /* Long formulas scroll on their own instead of widening the page on phones. */
 .katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto hidden;
+}
+
+/* ── Code ────────────────────────────────────────────────────────────── */
+
+:not(pre) > code {
+  padding: 0.1em 0.3em;
+  border: 0;
+  color: inherit;
+  background: color-mix(in oklab, currentColor 7%, transparent);
+  font-size: 0.88em;
+  font-weight: 400;
+}
+
+pre {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+:is(.code-block, .code-group) {
+  border: 1px solid var(--edge);
+  background-color: var(--surface-subtle);
+}
+
+:is(.code-block, .code-group) .code-block-background,
+.code-group .code-block {
+  border: 0;
+  background-color: transparent !important;
+}
+
+/* Mintlify sets these colours inline on each block. */
+.code-block-background {
+  --shiki-dark-bg: transparent !important;
+}
+
+.code-block-fade-overlay {
+  --fade-color-light: var(--surface-subtle) !important;
+  --fade-color-dark: var(--surface-subtle) !important;
+}
+
+.code-group [role="tab"] {
+  color: var(--ink-muted);
+}
+
+.code-group [role="tab"][data-state="active"],
+.code-group [role="tab"][data-state="active"] > div:first-child {
+  color: var(--ink);
+}
+
+.code-group [role="tab"][data-state="active"] > div.absolute {
+  background-color: var(--ink);
+}
+
+/* ── Cards: one joined frame, as for the site's product and feature sets ── */
+
+.card {
+  border-color: var(--edge);
+  background-color: var(--surface);
+}
+
+a.card:hover,
+.card[role="link"]:hover {
+  z-index: 1;
+  border-color: var(--ink) !important;
+}
+
+.card-group {
+  gap: 0;
+  padding: 0 1px 1px 0;
+}
+
+.card-group > .card {
+  width: auto;
+  margin: 0 -1px -1px 0;
+}
+
+.card h2 {
+  margin-top: 16px !important;
+  color: var(--ink);
+  font-size: 18px !important;
+  font-weight: 500 !important;
+  line-height: 24px !important;
+}
+
+.card [data-component-part="card-content"],
+.card [data-component-part="card-content"] :is(p, span) {
+  color: var(--ink-muted) !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+
+.card [data-component-part="card-icon"] {
+  color: var(--ink-muted);
+}
+
+.card [data-component-part="card-icon"]:has(> img),
+.card [data-component-part="card-icon"] > img {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── Callouts, accordions, tables, frames ────────────────────────────── */
+
+.callout {
+  border-color: var(--edge);
+  background-color: var(--surface-subtle);
+}
+
+.callout[data-callout-type="warning"] {
+  background-color: var(--warning-surface);
+}
+
+.callout[data-callout-type="danger"] {
+  background-color: var(--danger-surface);
+}
+
+.callout [data-component-part="callout-content"],
+.callout [data-component-part="callout-content"] :is(p, span, li, strong, a) {
+  color: var(--ink);
+}
+
+.callout [data-component-part="callout-icon"] svg {
+  color: var(--ink-muted);
+}
+
+.callout[data-callout-type="warning"] [data-component-part="callout-icon"] svg {
+  color: var(--warning);
+}
+
+.callout[data-callout-type="danger"] [data-component-part="callout-icon"] svg {
+  color: var(--danger);
+}
+
+:is(.accordion-group, .accordion) {
+  border-color: var(--edge);
+  background-color: var(--surface);
+}
+
+:is(#content, .mdx-content) table {
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: 1px solid var(--hairline);
+}
+
+:is(#content, .mdx-content) :is(th, td) {
+  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  vertical-align: top;
+}
+
+:is(#content, .mdx-content) th {
+  background-color: var(--hover);
+  vertical-align: bottom;
+}
+
+.frame {
+  padding: 0;
+  border: 1px solid var(--edge);
+  background-color: var(--surface-subtle);
+}
+
+.frame > .absolute {
+  display: none;
+}
+
+/* Mermaid diagrams, in the style of images/diagrams. */
+.mermaid .node :is(rect, polygon),
+.mermaid rect:is(.actor, .note) {
+  rx: 0;
+  fill: var(--surface) !important;
+  stroke: var(--ink-muted) !important;
+}
+
+.mermaid .cluster rect:not([style*="fill"]) {
+  fill: var(--surface-subtle) !important;
+  stroke: var(--edge) !important;
+}
+
+.mermaid .actor-line {
+  stroke: var(--hairline-strong) !important;
+}
+
+/* The lime TEE box keeps dark ink in both themes. */
+.mermaid .cluster rect[style*="fill"] ~ .cluster-label * {
+  color: #292e29 !important;
+}
+
+.mermaid rect.note,
+.mermaid .edgeLabel :is(rect, span, p) {
+  fill: var(--hover) !important;
+  background-color: var(--hover) !important;
+}
+
+.mermaid :is(.node, .edgeLabel) :is(span, p),
+.mermaid :is(text.actor, .messageText, .noteText, .loopText) tspan,
+.mermaid :is(.messageText, .noteText) {
+  color: var(--ink) !important;
+  fill: var(--ink) !important;
+}
+
+/* ── API pages ───────────────────────────────────────────────────────── */
+
+.tryit-button {
+  background-color: var(--lime);
+  color: #292e29;
+}
+
+.tryit-button svg {
+  background-color: #292e29;
+}
+
+/* ── Footer: dark in both themes ─────────────────────────────────────── */
+
+#footer {
+  max-width: none;
+  border: 0;
+  background-color: #191e1b;
+  color: #f2f5ee;
+}
+
+.dark #footer {
+  border-top: 1px solid var(--hairline);
+}
+
+#footer .nav-logo.block {
+  display: none;
+}
+
+#footer .nav-logo.hidden {
+  display: block;
+}
+
+#footer p,
+#footer a[href*="mintlify"],
+#footer button {
+  color: #b6c0b6;
+  font-weight: 400;
+}
+
+#footer a[target] {
+  color: #f2f5ee;
+}
+
+#footer a[target]:hover {
+  color: #c5ff2e;
+}
+
+#footer a[target] > svg {
+  background-color: #b6c0b6;
+}
+
+#footer a[target]:hover > svg {
+  background-color: #f2f5ee;
+}
+
+#footer a[href*="mintlify"] > svg {
+  background-color: transparent;
+}
+
+#footer .h-px {
+  background-color: #414b43;
+}
+
+#footer button[aria-pressed="true"] {
+  background-color: #29312b;
 }
