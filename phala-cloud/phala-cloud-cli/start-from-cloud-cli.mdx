@@ -7,8 +7,8 @@ Deploy a Jupyter notebook to Phala Cloud and run code inside a TEE in under 10 m
 
 ## Prerequisites
 
-- Node.js 18+ or [Bun](https://bun.sh) installed
-- A [Phala Cloud account](https://cloud.phala.network/register)
+- Node.js 22+ or [Bun](https://bun.sh) installed
+- A [Phala Cloud account](https://cloud.phala.com/register)
 
 ## Install the CLI
 
@@ -22,30 +22,24 @@ Or use `npx phala` / `bunx phala` to run commands without installing.
 
 ## Authenticate
 
-The CLI supports device flow authentication—run the login command and follow the browser prompt:
+Run the login command and follow the browser prompt:
 
 ```bash
 phala login
 ```
 
-```
-⟳ Starting device flow authentication... ✓
-ℹ Opening browser to complete authentication...
-✓ Authentication successful!
-  Logged in as: yourname
-  Workspace: yourname's projects
-```
-
-Alternatively, generate an API key manually from the [dashboard](https://cloud.phala.network/dashboard) by clicking your username → **API Tokens** → **Create Token**, then authenticate with:
-
-```bash
-phala login --manual
-```
-
-Verify your authentication:
+Check that you are signed in:
 
 ```bash
 phala status
+```
+
+### Create an API key
+
+For CI, the SDKs, or a machine without a browser, use an API key instead. Open your workspace in the [dashboard](https://cloud.phala.com/dashboard), choose **API Tokens** in the sidebar, and create a token. To sign in to the CLI with it, run:
+
+```bash
+phala login --manual
 ```
 
 ## Deploy a Jupyter Notebook
@@ -74,15 +68,7 @@ Deploy with a name and access token:
 phala deploy -c docker-compose.yml -n jupyter-notebook -e TOKEN=my-secret-token
 ```
 
-```json
-{
-  "success": true,
-  "vm_uuid": "425f4f38-5c48-40c3-8a9c-1be22caba517",
-  "name": "jupyter-notebook",
-  "app_id": "d8d6db935df75104a825fb96b6bbbcfc8d1753ca",
-  "dashboard_url": "https://cloud.phala.network/dashboard/cvms/..."
-}
-```
+The output shows the CVM ID, the app ID, and the dashboard URL.
 
 ## Access Your Notebook
 
@@ -146,31 +132,6 @@ print(f"Attestation size: {len(result.attestation)} bytes")
 
 The attestation holds the TDX quote and the event log. To read them, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation). The notebook calls the guest agent API v1, which needs dstack OS 0.6.0 or newer.
 
-Generate blockchain wallet addresses using TEE-derived keys. In a new cell, install the additional dependencies:
-
-```python
-!pip install "dstack-sdk[all]"
-```
-
-Then in another cell:
-
-```python
-from dstack_sdk import DstackClientV0, ethereum, solana
-
-# The wallet helpers take the response of the older client
-client = DstackClientV0()
-
-# Derive Ethereum account
-eth_key = client.get_key("ethereum/main")
-eth_account = ethereum.to_account(eth_key)
-print(f"ETH Address: {eth_account.address}")
-
-# Derive Solana keypair
-sol_key = client.get_key("solana/main")
-sol_keypair = solana.to_keypair(sol_key)
-print(f"SOL Address: {sol_keypair.pubkey()}")
-```
-
 ## Clean Up
 
 When you're done experimenting, delete the CVM to stop billing:
@@ -192,7 +153,10 @@ phala link jupyter-notebook
 This creates a `phala.toml` file in your project directory:
 
 ```toml
-cvm_id = "d8d6db935df75104a825fb96b6bbbcfc8d1753ca"
+name = "jupyter-notebook"
+profile = "<your-profile>"
+app_id = "d8d6db935df75104a825fb96b6bbbcfc8d1753ca"
+compose_file = "docker-compose.yml"
 ```
 
 Commit `phala.toml` to version control. Once linked, commands use the CVM from `phala.toml` automatically:
@@ -205,15 +169,9 @@ phala ssh                 # SSH into the CVM
 phala cvms get            # check status
 ```
 
-The recommended workflow:
-
-1. **First deploy**: `phala deploy -n my-app -c docker-compose.yml`
-2. **Link**: `phala link my-app`
-3. **Commit** `phala.toml` to your repo
-4. **Subsequent deploys**: just `phala deploy`
-
 ## Next Steps
 
 - [Deploy a custom application](/phala-cloud/cvm/create-with-docker-compose) with your own Docker Compose file
 - [Set up CI/CD](/phala-cloud/phala-cloud-cli/ci-cd-automation/setup-a-ci-cd-pipeline) for automated deployments
+- [Create crypto wallets](/phala-cloud/key-management/create-crypto-wallet) from TEE-derived keys
 - Learn about [TEE attestation](/phala-cloud/attestation/overview) and verification
