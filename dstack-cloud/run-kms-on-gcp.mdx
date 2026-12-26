@@ -19,9 +19,11 @@ The root keys exist only on the KMS data disk. `dstack-cloud deploy --delete` an
 ## Step 1: Create the project
 
 ```bash
-dstack-cloud new kms-prod --os-image dstack-0.6.8 --key-provider tpm --instance-name dstack-kms
+dstack-cloud new kms-prod --os-image dstack-0.6.8 --key-provider tpm --instance-name dstack-kms --no-instance-id
 cd kms-prod
 ```
+
+`--no-instance-id` keeps a per-VM value out of the measurements. Every KMS with the same OS image, app ID and configuration then has the same identity, which you need to [add a second KMS](#add-a-second-kms) safely.
 
 A KMS can't get its own disk key from a KMS, so it uses `tpm`. That ties the disk to this VM and its exact software. You can't upgrade a KMS in place: see [Upgrade the KMS](/dstack-cloud/upgrade#kms).
 
@@ -111,6 +113,17 @@ The settings below decide whether the KMS fails closed:
 
 If enclaves, AWS EC2 or AMD SEV-SNP workloads will use this KMS, turn on their [key release settings](/dstack-cloud/configuration#kms-settings) now. Changing them later needs another KMS.
 
+Now fix the final configuration and compute its hash on your machine:
+
+```bash
+dstack-cloud prepare
+cp shared/app-compose.json app-compose.json
+sha256sum app-compose.json
+jq -r .app_id app.json
+```
+
+Review `app-compose.json`, then set `"app_compose_file": "app-compose.json"` in `app.json`. `deploy` now ships exactly this file. Write down the hash and the app ID: you'll compare them with the attestation in Step 6.
+
 ## Step 3: Deploy
 
 ```bash
@@ -123,17 +136,23 @@ Point your domain at the external IP. Keep the port limited to your address unti
 
 ## Step 4: Check and authorize the KMS
 
-Read the KMS identity:
+The contract must allow the KMS before it can create keys or an attestation over them. So you first authorize the values it reports, then verify them in Step 6.
+
+Read the reported values:
 
 ```bash
 KMS_DOMAIN=kms.example.com
 curl -s "http://$KMS_DOMAIN:12001/prpc/Onboard.GetAttestationInfo?json" | jq .
 ```
 
-Check that `os_image_hash` matches the hash on the [OS release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.8). Then authorize all three values. The contract denies anything that isn't listed. Run these in `dstack/dstack/kms/auth-eth`:
+<Warning>
+This response is plain HTTP and carries no attestation, so it proves nothing. Don't register root keys or open port `12002` to this KMS until Step 6 passes.
+</Warning>
+
+Take the OS image hash from the [OS release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.8), not from the response, and stop if they differ. Take `mr_aggregated` and `device_id` from the response. The contract denies anything that isn't listed. Run these in `dstack/dstack/kms/auth-eth`:
 
 ```bash
-OS_IMAGE_HASH=0x<os_image_hash> ROOT_EPOCH=0 \
+OS_IMAGE_HASH=0x<hash from the release page> ROOT_EPOCH=0 \
   forge script script/Manage.s.sol:AddOsImage --broadcast --rpc-url $RPC_URL
 
 MR_AGGREGATED=0x<mr_aggregated> ROOT_EPOCH=0 \
@@ -175,7 +194,14 @@ Type `genereted` exactly as shown; the spelling is part of the format. Continue 
 
 - `is_valid` is `true` and `details.tcb_status` is `UpToDate`. `is_valid` alone does not check the TCB status.
 - `details.report_data` starts with the `cast keccak` output, without `0x`, and the rest is zeros.
-- `os_image_hash`, `mr_aggregated` and `device_id` in `details.app_info` match the values you authorized.
+- `compose_hash` in `details.app_info` is the hash you computed in Step 2.
+- `os_image_hash` there is the hash from the OS release page.
+- `app_id` there is the app ID from your `app.json`.
+- `mr_aggregated` and `device_id` there are the values you authorized in Step 4.
+
+If anything differs, don't register the keys. Remove the values with `RemoveKmsAggregatedMr` and `RemoveKmsDevice`, which take the same variables as in Step 4, then delete this KMS and start again.
+
+Keep the verified `mr_aggregated`. You'll need it for a second KMS.
 
 ## Step 7: Register the root keys
 
@@ -208,14 +234,35 @@ dstack-cloud fw allow 12001
 
 A second KMS copies the root keys from the first one, so you can lose or replace either.
 
-1. Deploy it with the same steps, up to and including Step 4. Use another project, instance name and domain. Each KMS must be authorized on the contract, because they check each other.
-2. In the first KMS's project, open its admin port to the second KMS only: `dstack-cloud fw allow 12002 --source SECOND_KMS_IP/32`. Close it with `dstack-cloud fw remove 12002` when you finish.
-3. Instead of `Onboard.Bootstrap`, call `Onboard.Onboard` on the second KMS, then `/finish`. Follow [Adding KMS replicas](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/deployment.md#adding-kms-replicas-onboarding).
-4. Check that `GetMeta` returns the same `k256_pubkey` on both.
+A KMS can't show you an attestation before it receives the keys. So give the second KMS the same identity as the first, which you already verified, and never hand keys to a KMS whose `mr_aggregated` you have not verified.
+
+1. Create the project with the **same app ID** and the same OS image and machine type:
+
+   ```bash
+   dstack-cloud new kms-prod-2 --os-image dstack-0.6.8 --key-provider tpm \
+     --instance-name dstack-kms-2 --no-instance-id --app-id FIRST_KMS_APP_ID
+   ```
+
+2. Copy the first KMS's `app-compose.json` into it and set `"app_compose_file": "app-compose.json"` in `app.json`. Don't generate a new file: even the project name changes the hash.
+3. Deploy it as in Step 3, with its own domain, and call `Onboard.GetAttestationInfo`. `mr_aggregated` and `os_image_hash` must equal the values you verified for the first KMS. If they differ, stop and use the [trial run](#verify-a-different-kms-version) below.
+4. Authorize only the new `device_id` with `AddKmsDevice`. No attestation covers this value yet, so read it over a private network. During onboarding, the first KMS verifies the second one's attestation and checks its measurements and device against the contract.
+5. In the first KMS's project, open its admin port to the second KMS only: `dstack-cloud fw allow 12002 --source SECOND_KMS_IP/32`. Close it with `dstack-cloud fw remove 12002` when you finish.
+6. Instead of `Onboard.Bootstrap`, call `Onboard.Onboard` on the second KMS, then `/finish`. Follow [Adding KMS replicas](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/deployment.md#adding-kms-replicas-onboarding).
+7. Check that `GetMeta` returns the same `k256_pubkey` on both.
 
 <Warning>
 The onboarding request carries the first KMS's admin token over plain HTTP. Send it only over a private network or an SSH tunnel.
 </Warning>
+
+### Verify a different KMS version
+
+A KMS with a new OS image or configuration has a new `mr_aggregated`, so check it with a trial run first:
+
+1. Run Steps 1 to 6 for the new version, in its own project. Keep port `12002` on the existing KMS closed, and don't send its admin token.
+2. If Step 6 passes, don't register the trial keys. In the **new** project, run `dstack-cloud deploy --delete` to erase them and start again with the same `app-compose.json`.
+3. Continue with item 3 above. Compare with the values you verified in the trial run.
+
+If Step 6 fails, remove the values you authorized and delete the trial KMS.
 
 ## Next steps
 

@@ -30,7 +30,7 @@ Find the reason in the app or KMS logs:
 | Reason | Fix |
 |--------|-----|
 | `OS image is not allowed` | [Register the OS image hash](/dstack-cloud/register-enclave-measurement) on DstackKms. |
-| `Compose hash not allowed` | Run `dstack-cloud prepare` and register the hash of `shared/app-compose.json`. |
+| `Compose hash not allowed` | [Pin `app-compose.json` and register its hash](/dstack-cloud/register-enclave-measurement#gcp-and-aws-ec2). Without the pin, `deploy` can produce another hash. |
 | `Device not allowed` | Add the device to the app contract, or allow any device. |
 | `App not registered` | Check that `app_id` is the address of an app created from this DstackKms. |
 | `TCB status is not up to date` | The platform needs a security update. Don't relax the policy without a risk review. |

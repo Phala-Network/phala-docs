@@ -22,13 +22,13 @@ These steps run the new version next to the old one, so you can test it and move
    dstack-cloud new my-app-v2 --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
    ```
 
-3. Copy your compose file, scripts, `.env` and `app.json` settings. Keep the new instance name.
+3. Copy your compose file, scripts, `.env` and `app.json` settings. Keep the new instance name and leave `app_compose_file` empty.
 4. [Register the new compose hash](/dstack-cloud/register-enclave-measurement#gcp-and-aws-ec2), and the OS image hash if it changed.
 5. Run `dstack-cloud deploy`, then check the logs and [verify the attestation](/dstack-cloud/attestation-integration#verify-an-attestation).
 6. Move your data and traffic, then run `dstack-cloud remove` in the old project.
 7. [Remove the old compose hash](/dstack-cloud/register-enclave-measurement#remove-a-hash), so the old version can't get keys again.
 
-If the app keeps no data on its disk, you can instead edit the existing project, register the new hash and run `dstack-cloud deploy --delete`.
+If the app keeps no data on its disk, you can instead edit the existing project, clear `app_compose_file`, register the new hash and run `dstack-cloud deploy --delete`.
 
 To roll back, switch traffic to the old VM. Don't remove its hash until you no longer need it.
 
@@ -39,7 +39,7 @@ With `key_provider` set to `tpm`, the new VM gets different keys. Export the dat
 You can't upgrade a KMS in place. Its disk key is sealed to its own measurements, so a KMS with a new image or configuration can't open the old disk.
 
 1. Keep the old KMS running.
-2. Deploy the new KMS as a second one, with its own project, instance name and domain. Follow [Add a second KMS](/dstack-cloud/run-kms-on-gcp#add-a-second-kms) to copy the root keys. Don't run `Onboard.Bootstrap` on it: that creates different root keys.
+2. Deploy the new KMS as a second one, with its own project, instance name and domain. First [verify the new version with a trial run](/dstack-cloud/run-kms-on-gcp#verify-a-different-kms-version), then [copy the root keys](/dstack-cloud/run-kms-on-gcp#add-a-second-kms) to it. Use `Onboard.Bootstrap` only in the trial run: it creates different root keys.
 3. Check that `k256_pubkey` from `GetMeta` is the same on both.
 4. Set the new KMS in `services.kms_urls`, then redeploy a test app and check that it gets the same keys.
 5. Move every app. A Nitro Enclave has the KMS URL in its image, so rebuild and register it.

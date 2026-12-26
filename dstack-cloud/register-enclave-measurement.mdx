@@ -36,8 +36,11 @@ OS_IMAGE_HASH=0x<hash> ROOT_EPOCH=0 \
 
 ```bash
 dstack-cloud prepare
-sha256sum shared/app-compose.json
+cp shared/app-compose.json app-compose.json
+sha256sum app-compose.json
 ```
+
+Then set `"app_compose_file": "app-compose.json"` in `app.json`. This makes `deploy` use the file you hashed, because [generating it again can change the hash](/dstack-cloud/run-on-gcp#step-5-authorize-the-app).
 
 The compose hash is the SHA-256 of `app-compose.json`, not of `docker-compose.yaml`. It also covers `prelaunch.sh` and settings such as the key provider and the names of your environment variables.
 

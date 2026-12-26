@@ -20,9 +20,30 @@ Use `kms` when several instances share keys, or when your app needs the same key
 
 1. The workload creates an attestation and opens an RA-TLS connection to the KMS. RA-TLS puts the attestation inside the TLS certificate.
 2. The KMS verifies the attestation: the vendor signature, the measurements, and the link to this connection.
-3. The KMS asks the policy whether the OS image, app, compose hash and device are allowed. With [on-chain governance](/dstack-cloud/governance), the contracts answer.
-4. For AWS and AMD platforms, the KMS also checks that its operator [turned on key release](/dstack-cloud/configuration#kms-settings) for that platform.
-5. The KMS derives the app's keys from its root keys and returns them.
+3. The KMS checks every [release gate](#release-gates) below. With [on-chain governance](/dstack-cloud/governance), the contracts answer the policy questions.
+4. The KMS derives the app's keys from its root keys and returns them.
+
+### Release gates
+
+All of these must pass. The "if set" gates apply only when the owner turns them on.
+
+| Gate | What must be true |
+|------|-------------------|
+| KMS self-authorization | The KMS's own OS image, `mr_aggregated`, device and TEE type are allowed, and its TCB status is `UpToDate`. `enforce_self_authorization` controls this check; keep it on. |
+| Root registration | Root epoch 0 is registered on DstackKms. |
+| Root epoch | The requested root epoch is active, and the KMS holds that root key. |
+| App | The app is registered on DstackKms and its contract is deployed. |
+| App epoch | The requested app epoch is active. |
+| OS image | DstackKms allows the image for that root epoch, and the KMS confirms that the attestation matches it. |
+| Compose hash | DstackApp allows it for that app epoch. |
+| Device | DstackApp allows the device, or allows any device. |
+| Launch ticket, if set | The workload presents a [ticket](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/README.md#launch-tickets) that DstackApp lists. |
+| TCB status, if set | The workload's TCB status is `UpToDate`. |
+| App OS images, if set | DstackApp also allows the OS image. |
+| TEE type, if set | DstackKms and DstackApp both allow the platform. |
+| Platform switch | For AWS and AMD platforms, the KMS operator [turned on key release](/dstack-cloud/configuration#kms-settings). |
+
+For the exact order and conditions, read [`main_service.rs`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/src/main_service.rs), [`DstackKms.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/contracts/DstackKms.sol) and [`DstackApp.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/contracts/DstackApp.sol).
 
 ## GCP and AWS EC2 compared with Nitro Enclaves
 
@@ -37,9 +58,9 @@ Use `kms` when several instances share keys, or when your app needs the same key
 
 A KMS starts without root keys and waits in setup mode. In this order, you:
 
-1. Authorize the KMS measurements in the contract.
+1. Authorize the measurements that the KMS reports. They are not verified yet.
 2. Create the root keys inside the KMS.
-3. Verify the KMS attestation over those keys.
+3. Verify the KMS attestation over those keys, and compare it with the hashes you computed or got from the release.
 4. Register the public root keys as root epoch 0.
 
 The KMS releases no app keys until root epoch 0 is registered. Follow [Run dstack-kms on GCP](/dstack-cloud/run-kms-on-gcp).

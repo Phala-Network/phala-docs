@@ -73,7 +73,16 @@ rustup target add x86_64-unknown-linux-musl
 (cd ../dstack/dstack && cargo build --release -p dstack-util --target x86_64-unknown-linux-musl)
 ```
 
-Create the app contract as in [Run a workload on GCP](/dstack-cloud/run-on-gcp#step-2-create-the-app-contract). Then build with its address as the app ID:
+Create the app contract as in [Run a workload on GCP](/dstack-cloud/run-on-gcp#step-2-create-the-app-contract). Its address is your app ID.
+
+Before you build, fix the app ID check in `app/entrypoint.sh`. The build script also replaces the placeholder inside this check, so the template never passes your app ID to `dstack-util`:
+
+```bash
+sed -i 's/ && \[ "${APP_ID}" != "__APP_ID__" \]//' app/entrypoint.sh
+grep -n 'if \[ -n "${APP_ID}" \]; then' app/entrypoint.sh
+```
+
+`grep` must print one line. If it prints nothing, edit the condition by hand. Then build:
 
 ```bash
 DSTACK_UTIL=../dstack/dstack/target/x86_64-unknown-linux-musl/release/dstack-util \

@@ -31,6 +31,7 @@ Run `dstack-cloud config-edit` to edit `~/.config/dstack-cloud/config.json`. Set
 | `key_provider` | `kms` | See [key providers](#key-providers) |
 | `gateway_enabled` | `true` | Route traffic through the dstack gateway |
 | `env_file` | `.env` | Encrypted variables. Only with the `kms` provider. |
+| `app_compose_file` | Empty | Ship this file as `app-compose.json`, byte for byte, instead of generating it. [Pin it](/dstack-cloud/run-on-gcp#step-5-authorize-the-app) so the compose hash can't change. |
 | `storage_fs` | `ext4` | `ext4` or `zfs`. ZFS detects changed blocks in file data; ext4 does not. |
 | `public_logs`, `public_sysinfo`, `public_tcbinfo` | `true` | Let anyone who can reach the agent read container logs, system information or the app configuration |
 | `gcp_config`, `aws_config` | | Settings for each platform, below |

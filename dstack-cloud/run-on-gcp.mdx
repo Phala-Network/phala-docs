@@ -70,8 +70,13 @@ Generate the final app configuration and its hash:
 
 ```bash
 dstack-cloud prepare
-sha256sum shared/app-compose.json
+cp shared/app-compose.json app-compose.json
+sha256sum app-compose.json
 ```
+
+Set `"app_compose_file": "app-compose.json"` in `app.json`, so `deploy` ships exactly this file. Without it, `deploy` generates the file again and can list your environment variables in another order, which changes the hash.
+
+If you later change `docker-compose.yaml`, `prelaunch.sh`, other app settings or the variable names in `.env`, set `app_compose_file` back to `""` and repeat this step. Until then, those changes have no effect.
 
 Then [register the compose hash](/dstack-cloud/register-enclave-measurement) on your app contract. The OS image hash must also be allowed on the KMS contract. The KMS refuses to release keys until both are in place.
 
