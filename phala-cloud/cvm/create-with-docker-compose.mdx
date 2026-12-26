@@ -3,46 +3,22 @@ description: Deploy a CVM from a docker-compose.yml file using the Phala Cloud d
 title: CVM with Docker Compose
 ---
 
-## Prerequisites
+Phala Cloud runs standard Docker Compose files. All services in one file run inside the same CVM and can reach each other by service name.
 
-- [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account)
-- Basic understanding of Docker Compose syntax
-- A valid `docker-compose.yml` for your application
+You need a [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account) and a `docker-compose.yml` whose images are built for x86 (`linux/amd64`).
 
-## Deploy in Advanced Mode
+## Deploy your compose file
 
-Phala Cloud supports standard Docker Compose syntax in a secure TEE environment.
+1. Open **Compute** and click **Deploy**.
+2. In the **Workload** step, choose **Bring your own compose** and paste your file into the editor.
+3. If an image is private, pick your registry in the **Registry login** card. See [Private Container Registry](/phala-cloud/cvm/create-with-private-docker-image).
+4. Choose the machine in the **Compute** step, add your variables in the **Secrets** step, and set public access in the **Network** step.
+5. Check the settings in the **Review** step and click **Deploy**.
 
-1. Go to the deployment section in the dashboard.
-2. Switch to the **Advanced** tab.
-3. Edit and validate your Docker Compose content in the built-in editor.
-
-## What You Can Configure
-
-With Docker Compose deployment, you can:
-
-- Specify Docker image names and versions
-- Configure port mappings for public services
-- Define environment variables
-- Configure volume mounts for persistence
-- Deploy multiple services in one CVM
-
-## Multi-Service Deployments
-
-All services in one compose file run inside the same CVM, enabling secure service-to-service communication within the trusted environment.
-
-## Private Container Registry
-
-For proprietary or restricted images, Phala Cloud supports private registries including **Docker Hub**, **<Tooltip tip="GitHub Container Registry">GHCR</Tooltip>**, and **AWS <Tooltip tip="Elastic Container Registry">ECR</Tooltip>**.
-
-➡️ [Learn more about private registry deployment](/phala-cloud/cvm/create-with-private-docker-image)
-
-## Example Interface
-
-The built-in editor provides syntax highlighting to help you review configuration before deployment.
+To deploy the same file from a terminal, use [`phala deploy`](/phala-cloud/phala-cloud-cli/deploy).
 
 ## Next Steps
 
 - [Set secure environment variables](/phala-cloud/cvm/set-secure-environment-variables)
-- [Use a private container registry](/phala-cloud/cvm/create-with-private-docker-image)
 - [Expose your service over HTTPS](/phala-cloud/networking/expose-http-service)
+- [Upgrade your application](/phala-cloud/update/upgrade-application)
