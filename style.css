@@ -444,8 +444,7 @@ a.card:hover,
 }
 
 /* The diagrams are drawn to their edge. */
-.frame img[src*="/diagrams/"] {
-  box-sizing: border-box;
+.frame:has(img[src*="/diagrams/"]) {
   padding: 16px;
 }
 
