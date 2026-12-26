@@ -15,55 +15,31 @@ For pre-deployed models that don't require infrastructure setup, use the [On-dem
 
 ## Choose your GPU hardware
 
-Pick a GPU based on your model's VRAM requirements. Larger models need more VRAM, and you can scale up to 8 GPUs per instance for models that support tensor parallelism.
+Pick a GPU based on the VRAM your model needs, which its documentation should state. If one GPU is not enough, use several with a model that supports tensor parallelism.
 
-| GPU type | VRAM per GPU | Best for |
-|----------|-------------|----------|
-| H200 | 141 GB | Most 70B+ models, long context |
-| B300 | 288 GB | Largest models, maximum throughput |
-
-A 7B model fits comfortably on a single GPU. A 70B model typically needs 2-4 GPUs depending on quantization. Check your model's documentation for exact VRAM requirements.
-
-<Note>
-GPU instances incur hourly charges starting from provisioning. Check the [pricing page](https://cloud.phala.com/about/pricing) for current rates before launching.
-</Note>
+See the [pricing page](https://phala.com/pricing) for the VRAM, GPU counts, and rates on offer.
 
 ## Deploy your instance
 
-<Steps>
-  <Step title="Launch the GPU instance wizard">
-    Sign in to [cloud.phala.com](https://cloud.phala.com), go to **GPU → Instances** in the sidebar, then click **Launch**. Select your **GPU model**, **GPU count**, and **Billing plan**.
-  </Step>
+Follow [Deploy a Confidential GPU instance](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify#step-1-deploy-gpu-tee-instance) to choose hardware and a billing plan, and to place the order. In **Template**, choose one of these instead of Jupyter Notebook:
 
-  <Step title="Choose the Model server template">
-    Under **Template**, select **Model server**. It serves an open model with vLLM and an OpenAI-compatible API.
-
-    If you prefer full control, choose **Custom** and provide your own Docker Compose file. See the [custom vLLM compose example](#custom-vllm-docker-compose) below.
-  </Step>
-
-  <Step title="Configure your model">
-    Pick a model from the **Model** list. If the model is gated, add your Hugging Face token as `HF_TOKEN` under **Encrypted secrets**. To serve a model that is not in the list, use the **Custom** template.
-  </Step>
-
-  <Step title="Place the order and wait for provisioning">
-    Review the **Order summary** and click **Configure deployment**. In the deploy form, go to **Review & deploy** and click **Prepare deployment**, then **Order**, then **Confirm order**. GPU provisioning takes approximately 1 day. Track it in **GPU → Rental Orders**, where the order moves through **Pending**, **Provisioning**, and **Active**.
-  </Step>
-</Steps>
+- **Model server** serves an open model with vLLM and an OpenAI-compatible API. Pick a model from the **Model** list. If the model is gated, add your Hugging Face token as `HF_TOKEN` under **Encrypted secrets**.
+- **Custom** runs your own Docker Compose file. Use it for a model that is not in the list, starting from the example below.
 
 ## Custom vLLM Docker Compose
 
-If you chose the **Custom** template, here's a Docker Compose file for serving a model with vLLM. This example serves Qwen 2.5 7B on a single GPU.
+If you chose the **Custom** template, here's a Docker Compose file for serving a model with vLLM. This example serves Qwen 2.5 7B on a single GPU. Replace `<version>` and `<digest>` with a tag and its digest from [Docker Hub](https://hub.docker.com/r/vllm/vllm-openai/tags).
 
 ```yaml
 services:
   vllm:
-    image: vllm/vllm-openai:v0.8.5@sha256:abc123...  # Pin to digest for attestation
+    image: vllm/vllm-openai:<version>@sha256:<digest>  # Pin to digest for attestation
     ports:
       - "8000:8000"
     environment:
       - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN}
     command: >
-      --model qwen/Qwen2.5-7B-Instruct
+      --model Qwen/Qwen2.5-7B-Instruct
       --tensor-parallel-size 1
       --max-model-len 32768
       --trust-remote-code
@@ -76,7 +52,7 @@ services:
               capabilities: [gpu]
 ```
 
-For multi-GPU serving, increase `--tensor-parallel-size` to match your GPU count. For example, with 4 GPUs:
+For multi-GPU serving, increase `--tensor-parallel-size` to match your GPU count. For example, on a B300 instance with 4 GPUs:
 
 ```yaml
     command: >
@@ -105,7 +81,7 @@ Once your instance is running, vLLM exposes an OpenAI-compatible API. In the das
 curl https://<your-instance-url>/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen/Qwen2.5-7B-Instruct",
+    "model": "Qwen/Qwen2.5-7B-Instruct",
     "messages": [
       {"role": "user", "content": "What is confidential computing?"}
     ],
@@ -122,7 +98,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="qwen/Qwen2.5-7B-Instruct",
+    model="Qwen/Qwen2.5-7B-Instruct",
     messages=[
         {"role": "user", "content": "What is confidential computing?"}
     ],
@@ -140,11 +116,11 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: 'qwen/Qwen2.5-7B-Instruct',
+  model: 'Qwen/Qwen2.5-7B-Instruct',
   messages: [
     { role: 'user', content: 'What is confidential computing?' }
   ],
-  maxTokens: 256,
+  max_tokens: 256,
 });
 console.log(response.choices[0].message.content);
 ```
@@ -163,34 +139,10 @@ curl https://<your-instance-url>/health
 
 ## Verify TEE attestation
 
-Your Confidential GPU instance runs on genuine Intel TDX + NVIDIA confidential compute hardware. Verify this to confirm your model is actually running inside a trusted execution environment.
+Verify that your model runs inside a trusted execution environment before you send it sensitive data:
 
-<Steps>
-  <Step title="Check confidential computing status">
-    Open JupyterLab (if using the Jupyter template) or SSH into your instance and run:
-
-    ```bash
-    nvidia-smi conf-compute -q
-    ```
-
-    Confirm `CC State: ON` and `CPU CC Capabilities: INTEL TDX` in the output.
-  </Step>
-
-  <Step title="Run local GPU verification">
-    Install NVIDIA's attestation tools and run the verifier:
-
-    ```bash
-    pip install nv-local-gpu-verifier nv_attestation_sdk
-    python -m verifier.cc_admin
-    ```
-
-    Successful output confirms your GPUs are genuine NVIDIA hardware with confidential compute enabled.
-  </Step>
-
-  <Step title="Verify the Intel TDX quote">
-    Your application must expose its own attestation endpoint. Add one with [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation), then check the quote with [Verify Your Application](/phala-cloud/attestation/verify-your-application).
-  </Step>
-</Steps>
+1. Open JupyterLab (if you use the Jupyter template) or SSH into your instance. Follow [Verify Confidential GPU attestation](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify#step-3-verify-gpu-tee-attestation) to check the confidential computing status and run NVIDIA's local verifier.
+2. Verify the Intel TDX quote. Your application must expose its own attestation endpoint. Add one with [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation), then check the quote with [Verify Your Application](/phala-cloud/attestation/verify-your-application).
 
 For programmatic attestation verification in your application, see [Verify Attestation](/phala-cloud/confidential-ai/verify/verify-attestation).
 
