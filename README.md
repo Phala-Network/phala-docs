@@ -2,6 +2,11 @@
 
 Source of [docs.phala.com](https://docs.phala.com), built with [Mintlify](README_mintlify.md). Report problems in [GitHub issues](https://github.com/Phala-Network/phala-docs/issues).
 
+## Analytics
+
+`google-tags.js` loads Google Analytics and Tag Manager. Do not add the `ga4` or `gtm`
+integration to `docs.json`: they would load before the consent default for European visitors.
+
 ## Shared Confidential Inference documentation
 
 RedPill owns the shared ACI topics in
