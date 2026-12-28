@@ -48,8 +48,9 @@ claude
 `ANTHROPIC_AUTH_TOKEN` sends the key as a bearer token; clearing `ANTHROPIC_API_KEY` stops an
 existing Anthropic key from adding a conflicting `x-api-key` header.
 
-Phala model IDs do not appear in the `/model` picker; set the model with `ANTHROPIC_MODEL` or
-`/model z-ai/glm-5.3`. The alias variables send plan mode and background work to a Phala model.
+With this manual setup, Phala model IDs do not appear in the `/model` picker; set the model with
+`ANTHROPIC_MODEL` or `/model z-ai/glm-5.3`. Private AI Proxy adds them to the picker for you. The
+alias variables send plan mode and background work to a Phala model.
 
 <DirectConnection />
 

@@ -2,7 +2,8 @@
 # Redraws every diagram (diagrams.mjs) and the home banner and share card (cards.mjs) in the style of phala.com.
 # Needs Docker. From the repo root:
 #   sh .scripts/images/run.sh
-# helix.png and logo.svg are copies of src/assets/og/helix.png and public/home/logo.svg in the website repo.
+# helix.png and logo.svg are copies of src/assets/og/helix.png and public/home/logo.svg in the website repo;
+# helix-dark.png is the same frame on the dark page (its scripts/engineered/hero-poster/capture.mjs, `og` with DARK).
 set -e
 W=$(mktemp -d)
 cp .scripts/images/*.mjs "$W/"

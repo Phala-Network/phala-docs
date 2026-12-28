@@ -10,6 +10,7 @@
   --surface: #ffffff;
   --surface-subtle: oklch(0.983 0.0034 145.55);
   --floating: var(--surface);
+  --floating-edge: var(--hairline);
   --hover: oklch(0.9691 0.0037 146.57);
   --hairline: oklch(0.9258 0.0048 147.01);
   --hairline-strong: #d8d6cc;
@@ -17,9 +18,17 @@
   --edge: color-mix(in oklab, var(--ink) 20%, transparent);
   --warning: #8a5a00;
   --warning-surface: #fbf0d4;
-  --danger: oklch(0.577 0.245 27.325);
+  --danger: oklch(0.56 0.235 27.325);
   --danger-surface: oklch(0.971 0.013 17.38);
-  --lime: #cdfa50;
+  --lime: oklch(0.8962 0.1971 123.29);
+  --lime-hover: oklch(0.8421 0.2371 125.02);
+  --on-lime: #292e29;
+  /* The foot a button stands on. */
+  --button-foot: #d6d8d3;
+  --band: #191e1b;
+  --band-hairline: #414b43;
+  --on-band: #f2f5ee;
+  --on-band-muted: #b6c0b6;
 }
 
 .dark {
@@ -28,6 +37,7 @@
   --surface: #0a0c0a;
   --surface-subtle: #131613;
   --floating: var(--surface-subtle);
+  --floating-edge: color-mix(in srgb, var(--ink) 20%, var(--floating));
   --hover: #1c201c;
   --hairline: #262b26;
   --hairline-strong: #3a413b;
@@ -36,10 +46,18 @@
   --warning-surface: #2b2616;
   --danger: oklch(0.704 0.191 22.216);
   --danger-surface: #2e1c1a;
+  --button-foot: color-mix(in srgb, var(--ink) 20%, var(--surface));
+  --band: var(--surface-subtle);
+  --band-hairline: #3a413b;
 }
 
 body {
   color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .prose {
@@ -78,12 +96,40 @@ kbd,
   height: 26px;
 }
 
-#topbar-cta-button :is(span, svg) {
-  color: #292e29;
+#navbar li > a {
+  color: var(--ink-muted);
 }
 
-#topbar-cta-button a > span {
+#navbar li > a:hover {
+  color: var(--ink);
+}
+
+/* The primary button of phala.com: lime on a darker foot, without an arrow. */
+#topbar-cta-button a {
+  height: 32px;
+  padding: 0 12px;
+}
+
+#topbar-cta-button span {
+  color: var(--on-lime);
+}
+
+#topbar-cta-button svg {
+  display: none;
+}
+
+#topbar-cta-button a > span,
+.tryit-button {
   background-color: var(--lime);
+  box-shadow:
+    inset 0 0 0 1px oklch(0.5343 0.1568 126.91 / 0.5),
+    inset 0 2px 0 rgb(255 255 255 / 0.4),
+    0 2px 0 0 oklch(0.62 0.17 128);
+}
+
+:is(#topbar-cta-button a:hover > span, .tryit-button:hover) {
+  opacity: 1;
+  background-color: var(--lime-hover);
 }
 
 /* ── Sidebar and page outline ────────────────────────────────────────── */
@@ -443,6 +489,10 @@ a.card:hover,
   background-color: var(--surface-subtle);
 }
 
+.frame img {
+  border-radius: 0;
+}
+
 /* The diagrams are drawn to their edge. */
 .frame:has(img[src*="/diagrams/"]) {
   padding: 16px;
@@ -474,9 +524,13 @@ a.card:hover,
   background-color: var(--surface);
 }
 
+#page-context-menu button {
+  box-shadow: 0 2px 0 0 var(--button-foot);
+}
+
 /* The API playground is a page of its own, with cards and code, so it keeps the page colour. */
 :is([role="menu"], [role="listbox"]:not([data-component-part]), [role="dialog"]:not(.fixed, [data-testid="api-playground-modal"])) {
-  border-color: var(--edge);
+  border-color: var(--floating-edge);
   background-color: var(--floating);
 }
 
@@ -516,7 +570,7 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 }
 
 :is(.method-pill, .method-nav-pill > span)[class*="2AB673"] {
-  color: #292e29;
+  color: var(--on-lime);
 }
 
 /* The "deprecated" label. */
@@ -544,7 +598,7 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 
 /* The lime TEE box keeps dark ink in both themes. */
 .mermaid .cluster rect[style*="fill"] ~ .cluster-label * {
-  color: #292e29 !important;
+  color: var(--on-lime) !important;
 }
 
 .mermaid rect.note,
@@ -563,12 +617,11 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 /* ── API pages ───────────────────────────────────────────────────────── */
 
 .tryit-button {
-  background-color: var(--lime);
-  color: #292e29;
+  color: var(--on-lime);
 }
 
 .tryit-button svg {
-  background-color: #292e29;
+  background-color: var(--on-lime);
 }
 
 /* ── Footer: dark in both themes ─────────────────────────────────────── */
@@ -576,13 +629,42 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 #footer {
   max-width: none;
   border: 0;
-  background-color: #191e1b;
-  color: #f2f5ee;
+  background-color: var(--band);
+  color: var(--on-band);
 }
 
 .dark #footer {
   border-top: 1px solid var(--hairline);
-  background-color: var(--surface-subtle);
+}
+
+#footer :focus-visible {
+  outline-color: var(--on-band);
+}
+
+/* The width of the top bar, with the links in even columns. */
+#footer > div {
+  max-width: 90rem;
+  gap: 48px;
+  padding: 64px 20px;
+}
+
+@media (min-width: 1024px) {
+  #footer > div {
+    padding-inline: 48px;
+  }
+}
+
+/* Two columns on phones too. */
+#footer .max-md\:grid-cols-2\! {
+  display: grid;
+}
+
+#footer .whitespace-nowrap {
+  align-items: flex-start;
+}
+
+#footer .whitespace-nowrap > div {
+  gap: 8px;
 }
 
 #footer .nav-logo.block {
@@ -596,12 +678,12 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 #footer p,
 #footer a[href*="mintlify"],
 #footer button {
-  color: #b6c0b6;
+  color: var(--on-band-muted);
   font-weight: 400;
 }
 
 #footer a[target] {
-  color: #f2f5ee;
+  color: var(--on-band);
   max-width: none;
   white-space: normal;
 }
@@ -611,11 +693,11 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 }
 
 #footer a[target] > svg {
-  background-color: #b6c0b6;
+  background-color: var(--on-band-muted);
 }
 
 #footer a[target]:hover > svg {
-  background-color: #f2f5ee;
+  background-color: var(--on-band);
 }
 
 #footer a[href*="mintlify"] > svg {
@@ -623,9 +705,10 @@ html:not(.dark) .font-mono > [class*="text-[#2AB673]"] {
 }
 
 #footer .h-px {
-  background-color: #414b43;
+  background-color: var(--band-hairline);
 }
 
 #footer button[aria-pressed="true"] {
-  background-color: #29312b;
+  background-color: var(--on-band);
+  color: var(--band);
 }
