@@ -10,10 +10,10 @@ For version selection rules, see [API versioning](/phala-cloud/phala-cloud-api/v
 
 ## Balance modes
 
-A workspace operates in one of two balance modes, indicated by `balance_mode`:
+A workspace operates in one of two billing balance modes, indicated by `balance_mode`:
 
-- **`standard`**: Workspace and Confidential Inference balances are tracked separately, so `balance` equals `workspace_balance`.
-- **`one_balance`**: The Billing page combines the workspace ledger balance and the Confidential Inference balance, minus any unrecovered advances. For example, a workspace with a `$10.00` workspace ledger, a `$5.00` Confidential Inference balance, and `$2.00` in unrecovered advances reports `workspace_balance: "10.000000"` and `balance: "13.000000"`.
+- **`standard` (billing v1)**: Legacy separate-billing model still used by some older workspaces, where workspace (CVM) and Confidential Inference balances are tracked and billed separately. In this mode, `balance` equals `workspace_balance`.
+- **`one_balance` (billing v2)**: Simplified unified-billing model that combines workspace and Confidential Inference balances under one Balance on the Billing page (workspace ledger plus Confidential Inference balance, minus any unrecovered advances). For example, a workspace with a `$10.00` workspace ledger, a `$5.00` Confidential Inference balance, and `$2.00` in unrecovered advances reports `workspace_balance: "10.000000"` and `balance: "13.000000"`.
 
 Use `balance` for monitoring and alerts that should match the Billing page. Use `workspace_balance` for accounting against the workspace ledger.
 
@@ -43,7 +43,7 @@ Check `balance_status` and `balance_mode` before using `balance`. If `balance_st
 |-------|------|-------------|
 | `balance` | `string \| null` | Dashboard display balance in USD. Equals `workspace_balance` in `standard` mode, or combines workspace ledger and Confidential Inference balance (minus unrecovered advances) in `one_balance` mode. `null` when `balance_status` is `"unavailable"`. |
 | `balance_status` | `"available" \| "unavailable"` | `"available"` when the balance reading is usable; `"unavailable"` if a required upstream balance lookup failed and no fallback cache within 15 minutes exists. |
-| `balance_mode` | `"standard" \| "one_balance"` | `"standard"` for separate workspace and Confidential Inference balances; `"one_balance"` for unified One Balance workspaces. |
+| `balance_mode` | `"standard" \| "one_balance"` | `"standard"` for legacy v1 separate workspace and Confidential Inference billing; `"one_balance"` for v2 simplified unified billing. |
 | `currency` | `"USD"` | Currency code for all monetary fields. |
 | `workspace_balance` | `string` | Workspace ledger balance in USD. |
 | `granted_balance` | `string` | Gifted credits in USD, separate from `balance`. |
