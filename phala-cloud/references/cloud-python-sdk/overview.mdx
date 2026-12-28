@@ -1,13 +1,13 @@
 ---
 title: Cloud Python SDK
-description: Python SDK for Phala Cloud API — sync and async clients with Pydantic validation, safe error handling, and REPL-friendly design.
+description: Python SDK for the Phala Cloud API. Sync and async clients, Pydantic validation, and safe error handling.
 ---
 
 <Note>
 The Python SDK is currently in **beta**. The API surface may change between releases.
 </Note>
 
-The `phala-cloud` SDK gives you a Pythonic interface to the Phala Cloud API. It ships with both sync and async clients, Pydantic-validated responses, and a `safe_*` method pattern that lets you handle errors without try/except blocks.
+The `phala-cloud` SDK calls the Phala Cloud API. It has sync and async clients, Pydantic-validated responses, and `safe_*` methods that return errors instead of raising.
 
 ## Installation
 
@@ -72,7 +72,7 @@ client = create_client()
 client = create_client(
     api_key="phak_your_api_key",
     base_url="https://cloud-api.phala.com/api/v1",
-    version="2026-06-23",
+    version="2026-12-25",
     timeout=30.0,
 )
 ```
@@ -85,7 +85,7 @@ client = create_client(
 | `bearer_token` | `str` | `PHALA_OIDC_TOKEN` env var | Bearer token; API key takes precedence |
 | `workspace` | `str` | `PHALA_CLOUD_WORKSPACE` env var | Workspace slug |
 | `base_url` | `str` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `"2026-06-23"` | API version to use |
+| `version` | `ApiVersion` | `2026-11-11` (`2026-12-25` next release) | `X-Phala-Version` date from `SUPPORTED_API_VERSIONS`. |
 | `timeout` | `float` | `60.0` | Request timeout in seconds |
 | `use_cookie_auth` | `bool` | `False` | Use cookie-based auth instead of API key |
 | `headers` | `dict[str, str]` | `None` | Additional request headers |
@@ -104,25 +104,25 @@ client = create_client(
 
 ### API Versions
 
-The SDK supports four API versions. The version affects response shapes for endpoints such as `get_current_user()` and `get_cvm_list()`.
+Current `phala-cloud` releases default to `2026-11-11`. The next release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `get_billing_balance(version=...)`.
+
+Pass a date in `SUPPORTED_API_VERSIONS` via `version` or `with_version()`; unlisted dates fall back to the installed package's `DEFAULT_API_VERSION`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`. See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ```python
 from phala_cloud import SUPPORTED_API_VERSIONS, DEFAULT_API_VERSION
 
 print(SUPPORTED_API_VERSIONS)
-# ("2025-10-28", "2026-01-21", "2026-05-22", "2026-06-23")
-print(DEFAULT_API_VERSION)  # "2026-06-23"
+print(DEFAULT_API_VERSION)
 ```
 
-You can switch versions on an existing client without creating a new one from scratch:
-
 ```python
+client = create_client(api_key="phak_your_api_key", version="2026-12-25")
 legacy_client = client.with_version("2025-10-28")
 ```
 
 ## Sync vs. Async
 
-Almost every method on the sync `PhalaCloud` client has an identical counterpart on `AsyncPhalaCloud`. The async version simply requires `await`. The one difference is `follow_cvm_logs`: on the async client you do not await it, you iterate the result with `async for` (see [CVM Logs](#cvm-logs)).
+Almost every method on the sync `PhalaCloud` client has an identical counterpart on `AsyncPhalaCloud`. The async version requires `await`. The one difference is `follow_cvm_logs`: on the async client you do not await it, you iterate the result with `async for` (see [CVM Logs](#cvm-logs)).
 
 <CodeGroup>
 
@@ -177,7 +177,8 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 
 | Method | Description |
 |--------|-------------|
-| `get_current_user()` | Get current user, workspace, and credits info |
+| `get_current_user()` | Get the current identity and workspace. Do not read balance here; see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance). |
+| `get_billing_balance()` / `safe_get_billing_balance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`) |
 | `revoke_current_api_token()` | Revoke the token used for the request |
 
 ### CVM Query

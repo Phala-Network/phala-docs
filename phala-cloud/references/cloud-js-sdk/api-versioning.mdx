@@ -1,22 +1,32 @@
 ---
-title: API Versioning
-description: Supported Phala Cloud API versions, the current default, and version-specific TypeScript response types.
+title: JavaScript SDK API versioning
+sidebarTitle: API Versioning
+description: How the JavaScript SDK selects an API version and types the response.
 ---
 
-`@phala/cloud` v0.4.0 uses API version `2026-06-23` by default. The SDK sends the selected version in the `X-Phala-Version` header and returns matching TypeScript types.
+The SDK sends `X-Phala-Version` on every request and types responses to match. Current published releases default to `2026-11-11`; the next `@phala/cloud` release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `getBillingBalance()`. Unlisted dates passed to `createClient({ version })` fall back to the installed package's default.
+
+For header precedence, `LATEST`, response headers, previews, and sunset rules, see [API versioning](/phala-cloud/phala-cloud-api/versioning/overview). For what changed in each release, see the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog).
 
 ## Supported versions
 
-| Version | Status | Response behavior |
-|---------|--------|-------------------|
-| `2026-06-23` | **Default** | Uses the latest CVM and app schemas and enables the contract-centric KMS API |
-| `2026-05-22` | Supported | Uses hashed CVM IDs and the current CVM and app schemas |
-| `2026-01-21` | Supported | Uses the earlier workspace-aware CVM and app schemas |
-| `2025-10-28` | Legacy | Uses the legacy flat response schemas |
+`@phala/cloud` ships typed schemas for these dates. It does not type `2025-05-31`. See the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog).
 
-## Select a version
+| Version | Status | What the SDK types |
+|---------|--------|--------------------|
+| `2027-01-25` | Upcoming (preview open) | Identity responses omit `credits` (`CurrentUserV20270125Schema`). |
+| `2026-12-25` | Current platform default; next SDK default | `getBillingBalance()` returns the Billing page snapshot (`BillingBalanceSnapshotSchema`). |
+| `2026-11-11` | Supported | `getCvmInfo` omits `compose_file` unless you pass `include_compose: true` (`CvmInfoDetailV20261111Schema`). |
+| `2026-06-23` | Supported | Contract-centric KMS API, with `V20260522` CVM and app schemas |
+| `2026-05-22` | Supported | Hashed CVM IDs and `V20260522` CVM and app schemas |
+| `2026-01-21` | Supported | Nested `V20260121` CVM and app schemas |
+| `2025-10-28` | Legacy | Flat response schemas (`V20251028`) |
 
-Omit `version` to use `2026-06-23`:
+Do not read workspace balances from `getCurrentUser()`. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
+
+## Configure a client-wide version
+
+Omit `version` to use the default in your installed SDK:
 
 ```typescript
 import { createClient } from "@phala/cloud";
@@ -24,7 +34,7 @@ import { createClient } from "@phala/cloud";
 const client = createClient({ apiKey: "phak_your_api_key" });
 ```
 
-Set `version` when you need an older response shape:
+Set `version` when you need a specific response shape:
 
 ```typescript
 const client = createClient({
@@ -33,14 +43,41 @@ const client = createClient({
 });
 ```
 
-Use `.withVersion()` to create another client with the same authentication and a different API version. The new client retains built-in actions and custom extensions, bound to the new version:
+Use `.withVersion()` to clone the client with the same authentication and a different API version. Built-in actions and custom extensions stay bound to the new version:
 
 ```typescript
 const currentClient = createClient({ apiKey: "phak_your_api_key" });
 const legacyClient = currentClient.withVersion("2025-10-28");
 ```
 
-For custom extensions, the factory's client is typed with the `ApiVersion` union. After `withVersion()`, custom methods remain callable with their original parameters, but their return types are `unknown`. Check or narrow those values before using them. This avoids assuming the old version's response shape applies to the new version.
+Custom extensions are typed against the `ApiVersion` union. After `withVersion()`, those methods still accept the same parameters, but their return types are `unknown`. Narrow the value before you use it. The old version's shape does not apply to the new version.
+
+The client's `version` overrides any `X-Phala-Version` value in `config.headers`, regardless of header casing.
+
+## Override the version per request
+
+In the next SDK release, pass `version` on `getBillingBalance` to pin that single request (it accepts any valid `YYYY-MM-DD` date):
+
+```typescript
+const result = await client.getBillingBalance({ version: "2026-12-25" });
+```
+
+Until you upgrade, already-installed versions lack this method and only accept dates in their built-in `SUPPORTED_API_VERSIONS` list. Check `balance_status` in the response before reading `balance`.
+
+A few methods pin a version themselves. See [Contract-centric KMS methods](#contract-centric-kms-methods).
+
+## CVM compose file behavior (`2026-11-11`+)
+
+On `2026-11-11` and later, `getCvmInfo` omits `compose_file` unless you ask for it:
+
+```typescript
+const cvm = await client.getCvmInfo({
+  id: "my-cvm",
+  include_compose: true,
+});
+```
+
+The typed detail is `CvmInfoDetailV20261111`. See the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference).
 
 ## Version-aware return types
 
@@ -61,17 +98,15 @@ const olderCvm = await olderClient.getCvmInfo({ id: "my-cvm" });
 
 Versions `2026-05-22` and `2026-06-23` share the same CVM and app response types. Version `2026-06-23` changes the KMS resource model from individual KMS nodes to KMS contracts.
 
-The client's `version` overrides any `X-Phala-Version` value in `config.headers`, regardless of header casing. An action can still explicitly pin its own request to a different version, as the KMS methods below do.
-
 ## Contract-centric KMS methods
 
-The following methods always request API version `2026-06-23`, even when the client uses an older version:
+These methods always request API version `2026-06-23`, even when the client uses an older version:
 
 - `listKmsContracts()`
 - `getKmsContract({ slug })`
 - `listKmsContractNodes({ slug })`
 
-The deprecated `getKmsList()` and `getKmsInfo()` methods remain pinned to `2026-05-22` so existing code continues to receive the legacy node-centric response shape.
+The deprecated `getKmsList()` and `getKmsInfo()` methods stay pinned to `2026-05-22`, so existing code still receives the legacy node-centric shape.
 
 ## Standalone actions
 
@@ -89,6 +124,9 @@ const cvm = await getCvmInfo(client, { id: "my-cvm" });
 
 ## Related
 
+- [Platform API versioning](/phala-cloud/phala-cloud-api/versioning/overview)
+- [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog)
+- [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance)
 - [SDK Overview](/phala-cloud/references/cloud-js-sdk/overview)
 - [Schema Reference](/phala-cloud/references/cloud-js-sdk/schema-reference)
 - [KMS](/phala-cloud/references/cloud-js-sdk/kms)

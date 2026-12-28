@@ -25,6 +25,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 - **Module 14** - Confidential AI
 - **Module 16** - Trust Center
 - **Module 17** - Log Access
+- **Module 22** - Rate Limit
 
 ---
 
@@ -277,6 +278,14 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-17-011` | Too many concurrent log streams |
 | `ERR-17-012` | Node or gateway routing data is unavailable |
 | `ERR-17-013` | VM no longer exists on the node |
+
+
+## Module 22: Rate Limit
+
+
+| Error Code | Message |
+|------------|---------|
+| `ERR-22-001` | Rate limit exceeded. Retry in N seconds. |
 
 
 ---

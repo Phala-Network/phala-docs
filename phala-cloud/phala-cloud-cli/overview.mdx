@@ -3,7 +3,7 @@ title: CLI Overview
 description: Deploy and manage Confidential VMs (CVMs) from your terminal
 ---
 
-The Phala Cloud CLI (`phala`) is a command-line tool for deploying and managing Confidential VMs (CVMs) on Phala Cloud. It is also available as the `pha` alias.
+The Phala Cloud CLI (`phala`, also `pha`) deploys and manages Confidential VMs (CVMs) on Phala Cloud.
 
 ## Install
 
@@ -15,26 +15,25 @@ Or run without installing: `npx phala` / `bunx phala`
 
 ## Get Started
 
-Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud-cli) tutorial to deploy a Jupyter notebook and test TEE functions in under 10 minutes.
+Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud-cli) tutorial to deploy a Jupyter notebook and test TEE functions.
 
 ## API Versioning
 
-The CLI communicates with the Phala Cloud API using header-based versioning. The current default API version is `2026-06-23`.
+Every request sends `X-Phala-Version` (currently defaults to `2026-11-11`; the next CLI release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `--api-version`, and adds `phala billing balance`).
 
-The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See the [JS SDK API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) page for details on version differences.
-
-| Version | Status |
-|---------|--------|
-| `2026-06-23` | Default |
-| `2026-05-22` | Supported |
-| `2026-01-21` | Supported |
-| `2025-10-28` | Legacy |
-
-You can override the API version with the `--api-version` global flag:
+Override the version for any supported date with `--api-version`:
 
 ```bash
-phala apps --api-version 2025-10-28
+phala apps --api-version 2026-11-11
 ```
+
+To request an API version not yet listed by your installed CLI, pass the header directly with `phala api`:
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) for platform release rules and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for workspace balance fields.
 
 ## Authentication
 
@@ -145,11 +144,11 @@ Every command accepts these flags, except where its own page gives a flag anothe
 | `-h, --help` | Show help information for the current command |
 | `-v, --version` | Show the CLI version |
 | `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile <name>` | Use a different auth profile for this command (or set `PHALA_CLOUD_PROFILE`). `phala api` does not accept it |
+| `--profile <name>` | Use a different auth profile for this command (or set `PHALA_CLOUD_PROFILE`) |
 | `--interactive` | Enable interactive mode for commands that support it |
 | `-j, --json`, `--no-json` | Turn JSON output for programmatic use on or off |
 | `--api-token <token>`, `--api-key <token>` | Override the stored API key for this command |
-| `--api-version <version>` | Override the API version, including `2026-06-23`, `2026-05-22`, `2026-01-21`, and `2025-10-28` |
+| `--api-version <version>` | Select an API version supported by your installed CLI |
 | `--timeout <seconds>` | Set the API request timeout in seconds; the default is 60 |
 
 ## Related

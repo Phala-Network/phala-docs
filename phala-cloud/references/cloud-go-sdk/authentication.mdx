@@ -7,7 +7,7 @@ Authenticate with an API key or a bearer token. `NewClient` returns an error if 
 
 ## API Key via Option
 
-The most explicit way to authenticate is passing `WithAPIKey` when creating the client.
+Pass `WithAPIKey` when you create the client.
 
 ```go
 client, err := phala.NewClient(
@@ -20,7 +20,7 @@ if err != nil {
 
 ## API Key via Environment Variable
 
-For production deployments, storing the key in an environment variable is the standard approach. The SDK reads `PHALA_CLOUD_API_KEY` automatically when no explicit key is provided.
+Set `PHALA_CLOUD_API_KEY`. The SDK reads it when you omit `WithAPIKey`.
 
 ```bash
 export PHALA_CLOUD_API_KEY="phak_your_api_key"
@@ -73,7 +73,7 @@ The environment variable takes effect when the configured URL is the SDK default
 
 ## Custom Headers
 
-Use `WithHeader` to attach additional headers to every request. This is useful for tracing, correlation IDs, or internal routing.
+Use `WithHeader` to attach extra headers to every request.
 
 ```go
 client, err := phala.NewClient(
@@ -87,18 +87,22 @@ Each call to `WithHeader` adds one header. You can call it multiple times to set
 
 ## API Versioning
 
-The SDK sends an API version header with every request. The default is `"2026-06-23"`. Override it if you need an older response shape.
+Current Go SDK releases default to `2026-11-11`; the next release defaults to `2026-12-25` and adds `GetBillingBalance(ctx)`.
+
+`WithAPIVersion` forwards any valid `YYYY-MM-DD` date as `X-Phala-Version` on every request, except methods pinned to a specific version (such as KMS contract methods, `*V20260121` methods, and log helpers):
 
 ```go
 client, err := phala.NewClient(
     phala.WithAPIKey("phak_your_api_key"),
-    phala.WithAPIVersion("2026-05-22"),
+    phala.WithAPIVersion("2026-12-25"),
 )
 ```
 
+See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) for platform release rules and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for workspace balance checks.
+
 ## Custom HTTP Client
 
-For advanced scenarios like custom TLS configuration, proxies, or instrumented transports, pass your own `*http.Client` with `WithHTTPClient`.
+To set TLS, proxies, or a custom transport, pass your own `*http.Client` with `WithHTTPClient`.
 
 ```go
 transport := &http.Transport{
@@ -118,7 +122,9 @@ client, err := phala.NewClient(
 
 ## User Agent
 
-The SDK sends a `User-Agent` header in the form `phala-cloud-sdk-go/<version> go/<v>` by default. `phala.DefaultUserAgent()` returns this value. `WithUserAgent` replaces it entirely, so a value you supply overrides the default. Use it to identify your application in server logs. The log methods (`FetchCVMLogs`, `FetchCVMLogEntries`, `FollowCVMLogs`, `FollowCVMLogEntries`) use the same settings for all their requests, including the request that reads the log stream. They reuse your HTTP client and its transport and send your `User-Agent`. A one-shot fetch keeps the client's timeout. A follow clears only the timeout, so a long stream is not cut; cancel it with the `ctx` you pass in.
+The SDK sends `User-Agent: phala-cloud-sdk-go/<version> go/<v>` by default. `phala.DefaultUserAgent()` returns this value. `WithUserAgent` replaces it entirely.
+
+The log methods (`FetchCVMLogs`, `FetchCVMLogEntries`, `FollowCVMLogs`, `FollowCVMLogEntries`) use the same settings for all their requests, including the request that reads the log stream. They reuse your HTTP client and its transport and send your `User-Agent`. A one-shot fetch keeps the client's timeout. A follow clears only the timeout, so a long stream is not cut; cancel it with the `ctx` you pass in.
 
 ```go
 client, err := phala.NewClient(

@@ -1,20 +1,24 @@
 ---
-description: Deploy confidential applications with Phala Cloud's managed TEE infrastructure.
-title: API Overview
+title: Phala Cloud API overview
+sidebarTitle: Overview
+description: REST API for creating, managing, and monitoring Confidential VMs (CVMs) on Phala Cloud.
 ---
 
+The Phala Cloud API lets you provision, configure, and monitor Confidential VMs (CVMs), apps, KMS contracts, and workspace resources programmatically.
 
-<Note type="warning">
-The Cloud API is in beta. The interface may change between versions. Report issues on [GitHub](https://github.com/Phala-Network/phala-cloud/issues) or in our [Telegram group](https://t.me/+nbhjx1ADG9EyYmI9).
-</Note>
+- **Base URL**: `https://cloud-api.phala.com/api/v1`
+- **Authentication**: Pass a workspace API key in the `X-API-Key` header. Create API keys under **Tokens** in the Phala Cloud dashboard.
+- **Interactive reference**: Browse endpoint groups in the sidebar (Workspace, Apps, CVMs, Attestations, KMS, SSH Keys, Instance Types, Webhooks) for parameters, schemas, and a try-it console.
+- **Examples and support**: See the [Cloud API repository](https://github.com/Phala-Network/phala-cloud) for working examples, or report issues on [GitHub](https://github.com/Phala-Network/phala-cloud/issues) and in the [Telegram group](https://t.me/+nbhjx1ADG9EyYmI9).
 
-The Cloud API exposes the same backend used by the Phala Cloud dashboard. You can use it to create, manage, and monitor Confidential VMs (CVMs) programmatically.
+## Key concepts
 
-The full interactive API reference is available in the sidebar — browse endpoints by category (Apps, CVMs, Attestations, etc.) to see request parameters, response schemas, and try requests directly.
+- **[API versioning](/phala-cloud/phala-cloud-api/versioning/overview)**: Date-based `X-Phala-Version` contracts, per-key version pins, previews, and deprecation and sunset headers. See the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog) for release history and breaking changes.
+- **[Error codes](/phala-cloud/references/error-codes)**: Structured errors using `ERR-{MODULE}-{CODE}` codes, with `message`, `request_id`, and optional `details`, `suggestions`, and `links`.
+- **Client libraries**: Official [JavaScript SDK](/phala-cloud/references/cloud-js-sdk/overview), [Python SDK](/phala-cloud/references/cloud-python-sdk/overview), [Go SDK](/phala-cloud/references/cloud-go-sdk/overview), [CLI](/phala-cloud/phala-cloud-cli/overview), and [Terraform Provider](/phala-cloud/references/terraform-provider/overview).
 
-For working examples (creating and managing CVMs), see the [Cloud API examples](https://github.com/Phala-Network/phala-cloud).
+## Rate limits
 
-## Error Handling
+Each account allows roughly 10 requests per second (600 per minute), with short bursts permitted. The limit is shared across all API keys, dashboard sessions, and hosted MCP connections for the account, and creating more keys does not raise it. Risk controls and sensitive endpoints (such as sign-in and attestation) may enforce stricter limits.
 
-API errors return structured error codes in the format `ERR-{MODULE}-{CODE}`. See the [Error Codes Reference](/phala-cloud/references/error-codes) for a complete list of error codes and their meanings.
-
+Exceeding the limit returns HTTP `429` with a `Retry-After` header (in seconds) and `ERR-22-001` (`retry_after_seconds` in `details`). Wait at least `Retry-After` seconds before retrying, use exponential backoff on repeated `429` responses, avoid retrying unchanged `4xx` errors, and stop polling deleted resources.

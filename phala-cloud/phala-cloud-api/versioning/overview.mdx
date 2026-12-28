@@ -1,0 +1,112 @@
+---
+title: API versioning
+sidebarTitle: Overview
+description: Date-based X-Phala-Version contracts, version resolution order, previews, key pin upgrades, and deprecation and sunset rules.
+---
+
+Phala Cloud uses date-based API versions (`YYYY-MM-DD`) so schema changes do not break existing integrations. Each date defines a fixed response contract.
+
+Send a supported date in the `X-Phala-Version` header (for example, `2026-12-25`) to select a version for a single request. Per-request headers do not change the version saved on your API key.
+
+See the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog) for what changed on each date.
+
+## Version resolution order
+
+For every versioned request, the server evaluates three sources in order and uses the first valid match:
+
+1. **Explicit `X-Phala-Version` header**: A valid supported `YYYY-MM-DD` date, a future date with preview enabled, or `LATEST` (case-insensitive, which resolves to the active platform default and overrides the key's saved pin).
+2. **Saved API key pin**: Used when the header is missing, malformed, or names an unavailable or unopened future date. A saved pin never selects a preview.
+3. **Active platform default**: Used when neither source provides a version. Dashboard sessions without the header and hosted MCP subrequests also use this default.
+
+Retired versions never fall back: selecting a retired version returns HTTP `410 Gone` with a `Sunset` header.
+
+Only send `X-Phala-Version: LATEST` if your client tolerates changes when the active platform default switches.
+
+## Preview upcoming versions
+
+When a future release has preview enabled, send its exact date in `X-Phala-Version` to test against the upcoming contract before it becomes the platform default.
+
+For example, `2027-01-25` is open for preview now. Send `X-Phala-Version: 2027-01-25` to verify your client works without billing fields on `/auth/me` and `/auth/authenticated`.
+
+Neither `LATEST` nor a saved key pin selects a preview. Previews never grant additional permissions.
+
+## Release rollout and key pins
+
+Scheduled releases become the active platform default at `00:00 UTC` on their announced date:
+
+- **`2026-12-25`** is live and is the active platform default (effective 00:00 UTC on 2026-12-25).
+- **`2027-01-25`** is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits billing fields from `GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated`.
+
+Existing API keys keep their saved pin across platform rollouts. Newly created keys store the active default at creation time.
+
+To upgrade an existing key's saved pin in the dashboard, open **Tokens**. Any active key behind the active default displays an **Upgrade** button next to its pinned date in the **API Version** column. Clicking **Upgrade** moves the saved pin to the active platform default without changing the key secret.
+
+Official SDKs, the CLI, and the Terraform provider pin a fixed default `X-Phala-Version` in code (currently `2026-11-11`; next releases default to `2026-12-25`). Server rollouts do not change what already-installed clients send.
+
+## Response headers
+
+Inspect the version headers returned by any request with `curl -i` (with `PHALA_CLOUD_API_KEY` set to your workspace API key):
+
+```bash
+curl -i -sS "https://cloud-api.phala.com/api/v1/auth/me" \
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
+  -H "X-Phala-Version: 2026-11-11"
+```
+
+```http
+HTTP/2 200
+content-type: application/json
+x-phala-version: 2026-11-11
+x-phala-latest-version: 2026-12-25
+x-phala-schema-version: 2026-01-21
+```
+
+| Header | Meaning |
+|--------|---------|
+| `X-Phala-Version` | Effective API version resolved for this request. |
+| `X-Phala-Latest-Version` | Current active platform default and upgrade target. Does not indicate which schema this endpoint emitted. |
+| `X-Phala-Schema-Version` | Response schema version selected by this endpoint, when reported. |
+
+These dates can legitimately differ. In the example above, `/auth/me` uses the same schema in `2026-11-11` as it did in `2026-01-21`, while the active platform default is `2026-12-25`.
+
+## Deprecation and sunset
+
+Deprecation provides advance notice before a version retires. Deprecated versions remain usable through a saved key pin or explicit `X-Phala-Version` header until their sunset date.
+
+Responses served under a deprecated version include:
+
+| Header | Meaning |
+|--------|---------|
+| `Deprecation: @<unix-seconds>` | Unix timestamp at 00:00 UTC on the deprecation date. |
+| `Sunset: <HTTP-date>` | Planned retirement timestamp in GMT HTTP-date format (00:00 UTC on the sunset date), included when scheduled. |
+
+At `00:00 UTC` on the sunset date, requests that select the retired version return HTTP `410 Gone` with the `Sunset` header, whether selected explicitly or via a key's saved pin. If a key is pinned to a retired version and receives a malformed `X-Phala-Version` header, the request falls through to the retired pin and still returns `410 Gone`.
+
+Retiring a version does not expire the API key itself. Send a supported date or `LATEST` in `X-Phala-Version`, or click **Upgrade** on the key under **Tokens** in the dashboard.
+
+### Automatic sunset policy
+
+Automatic sunset is not yet enabled platform-wide. See the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog#deprecated-and-scheduled-for-sunset) for versions currently marked for sunset.
+
+Under the planned policy, each version remains supported for one calendar year after its immediate successor becomes active (`Feb 29` maps to `Feb 28` the following year). Preview access does not start the clock, later releases do not extend it, and the newest version has no automatic retirement date until replaced.
+
+A transition period will be announced before automatic sunset is enabled. Always use the published `Sunset` header as the authoritative cutoff.
+
+## Test and roll back upgrades
+
+Test a newer version without changing an existing key's saved pin:
+
+1. Keep your existing API key pinned to its current supported version.
+2. Send the target date in `X-Phala-Version` from a staging script or `curl -i`.
+3. Verify `X-Phala-Version`, `X-Phala-Schema-Version`, and your JSON parser against the response payload.
+4. Update your client configuration or click **Upgrade** on the key under **Tokens** in the dashboard after validation passes.
+
+To roll back, send the previous supported date in `X-Phala-Version` or configure it in your SDK. If the key is still pinned to the earlier version, remove the header override (verify the outgoing header, as SDKs supply their own default).
+
+## Client versioning guides
+
+- [JavaScript SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning)
+- [Python SDK overview](/phala-cloud/references/cloud-python-sdk/overview#api-versions)
+- [Go SDK authentication](/phala-cloud/references/cloud-go-sdk/authentication#api-versioning)
+- [Phala Cloud CLI overview](/phala-cloud/phala-cloud-cli/overview#api-versioning)
+- [Terraform Provider overview](/phala-cloud/references/terraform-provider/overview#provider-configuration)

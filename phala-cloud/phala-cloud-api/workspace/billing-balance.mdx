@@ -1,0 +1,177 @@
+---
+title: Billing balance API
+sidebarTitle: Billing balance
+description: Reference for GET /api/v1/billing/balance, balance modes, authentication, and billing field removal on identity endpoints.
+---
+
+Use `GET /api/v1/billing/balance` to read a workspace's billing balance. Do not rely on billing fields from `/auth/me` or `/auth/authenticated`: on One Balance workspaces those routes only report the workspace ledger, and API version `2027-01-25` omits billing fields from identity responses altogether.
+
+For version selection rules, see [API versioning](/phala-cloud/phala-cloud-api/versioning/overview). For release dates and contract changes, see the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog).
+
+## Balance modes
+
+A workspace operates in one of two billing balance modes, indicated by `balance_mode`:
+
+- **`standard` (billing v1)**: Legacy separate-billing model still used by some older workspaces, where workspace (CVM) and Confidential Inference balances are tracked and billed separately. In this mode, `balance` equals `workspace_balance`.
+- **`one_balance` (billing v2)**: Simplified unified-billing model that combines workspace and Confidential Inference balances under one Balance on the Billing page (workspace ledger plus Confidential Inference balance, minus any unrecovered advances). For example, a workspace with a `$10.00` workspace ledger, a `$5.00` Confidential Inference balance, and `$2.00` in unrecovered advances reports `workspace_balance: "10.000000"` and `balance: "13.000000"`.
+
+Use `balance` for monitoring and alerts that should match the Billing page. Use `workspace_balance` for accounting against the workspace ledger.
+
+## Authentication
+
+`GET /api/v1/billing/balance` requires a workspace API key (`X-API-Key`). Create workspace keys under **Tokens** in the Phala Cloud dashboard.
+
+- Confidential Inference API keys cannot read workspace billing data.
+- `/billing/state` requires a dashboard session and does not accept API keys.
+- Never treat an HTTP `401` or `403` error as a zero balance.
+
+## GET /api/v1/billing/balance
+
+Returns the workspace's current billing balance and tier. Monetary values are decimal strings in USD.
+
+### From `2026-12-25` (current default)
+
+API version `2026-12-25` is live and is the active platform default (effective 00:00 UTC on 2026-12-25).
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+Check `balance_status` and `balance_mode` before using `balance`. If `balance_status` is absent, the request resolved to a legacy API version (`<= 2026-11-11`). When `balance` is `null`, the amount is unavailable and must not be treated as zero.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `balance` | `string \| null` | Dashboard display balance in USD. Equals `workspace_balance` in `standard` mode, or combines workspace ledger and Confidential Inference balance (minus unrecovered advances) in `one_balance` mode. `null` when `balance_status` is `"unavailable"`. |
+| `balance_status` | `"available" \| "unavailable"` | `"available"` when the balance reading is usable; `"unavailable"` if a required upstream balance lookup failed and no fallback cache within 15 minutes exists. |
+| `balance_mode` | `"standard" \| "one_balance"` | `"standard"` for legacy v1 separate workspace and Confidential Inference billing; `"one_balance"` for v2 simplified unified billing. |
+| `currency` | `"USD"` | Currency code for all monetary fields. |
+| `workspace_balance` | `string` | Workspace ledger balance in USD. |
+| `granted_balance` | `string` | Gifted credits in USD, separate from `balance`. |
+| `billing_mode` | `"prepaid" \| "prepaid_auto_topup" \| "post_paid"` | Active CVM billing mode. Replaces `is_post_paid`. |
+| `outstanding_debt` | `string \| null` | Amount owed in USD for `prepaid` and `prepaid_auto_topup`; `null` for `post_paid`. |
+| `unbilled_amount` | `string \| null` | Unbilled usage in USD for `post_paid`; `null` for `prepaid` and `prepaid_auto_topup`. |
+| `tier` | `"LEVEL_1" \| "LEVEL_2" \| "PRO" \| "ENTERPRISE"` | Workspace tier. |
+| `is_stale` | `boolean` | `true` when an upstream lookup failed in `one_balance` mode and `balance` fell back to cached data up to 15 minutes old; `false` otherwise. |
+| `read_at` | `string` | ISO 8601 UTC timestamp when this snapshot response was generated (not the upstream provider's internal sample time). |
+
+In `standard` mode, `outstanding_debt` and `unbilled_amount` reflect the workspace's cached net debt. In `one_balance` mode, they cover CVM usage only and exclude Confidential Inference debt.
+
+Report `balance` as returned without adding or subtracting `granted_balance`, `outstanding_debt`, or `unbilled_amount`. The displayed balance does not guarantee that a specific payment will be approved.
+
+<CodeGroup>
+
+```json Standard Prepaid
+{
+  "balance": "24.500000",
+  "balance_status": "available",
+  "balance_mode": "standard",
+  "currency": "USD",
+  "workspace_balance": "24.500000",
+  "granted_balance": "10.000000",
+  "billing_mode": "prepaid",
+  "outstanding_debt": "0.000000",
+  "unbilled_amount": null,
+  "tier": "LEVEL_2",
+  "is_stale": false,
+  "read_at": "2026-12-29T10:15:30Z"
+}
+```
+
+```json Post-paid (Stale Cache)
+{
+  "balance": "12.400000",
+  "balance_status": "available",
+  "balance_mode": "one_balance",
+  "currency": "USD",
+  "workspace_balance": "10.000000",
+  "granted_balance": "5.000000",
+  "billing_mode": "post_paid",
+  "outstanding_debt": null,
+  "unbilled_amount": "4.250000",
+  "tier": "LEVEL_2",
+  "is_stale": true,
+  "read_at": "2026-12-29T10:18:45Z"
+}
+```
+
+```json Unavailable
+{
+  "balance": null,
+  "balance_status": "unavailable",
+  "balance_mode": "one_balance",
+  "currency": "USD",
+  "workspace_balance": "1.000000",
+  "granted_balance": "0.000000",
+  "billing_mode": "prepaid",
+  "outstanding_debt": "0.000000",
+  "unbilled_amount": null,
+  "tier": "LEVEL_1",
+  "is_stale": false,
+  "read_at": "2026-12-29T10:20:00Z"
+}
+```
+
+</CodeGroup>
+
+### Through `2026-11-11` (legacy)
+
+Earlier API versions return a 5-field response with no `balance_status` field:
+
+```bash
+curl --fail-with-body -sS "https://cloud-api.phala.com/api/v1/billing/balance" \
+  -H "X-API-Key: $PHALA_CLOUD_API_KEY" \
+  -H "X-Phala-Version: 2026-11-11"
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `balance` | `string` | Workspace ledger balance only (excludes One Balance Confidential Inference balance). |
+| `granted_balance` | `string` | Gifted credits, shown separately. |
+| `is_post_paid` | `boolean` | Whether CVM usage beyond available credits is billed post-paid. |
+| `outstanding_amount` | `string` | Net debt calculated from the live workspace ledger in USD. |
+| `tier` | `string` | Workspace tier: `LEVEL_1`, `LEVEL_2`, `PRO`, or `ENTERPRISE`. |
+
+```json
+{
+  "balance": "24.500000",
+  "granted_balance": "10.000000",
+  "is_post_paid": false,
+  "outstanding_amount": "0.000000",
+  "tier": "LEVEL_2"
+}
+```
+
+Clients that used the legacy `balance` field for ledger accounting should read `workspace_balance` on `2026-12-25`. Clients monitoring the Billing page amount should read `balance`.
+
+## Error responses
+
+Never treat an HTTP error as a zero balance.
+
+| HTTP Status | Cause | Recommended Action |
+|-------------|-------|--------------------|
+| `401 Unauthorized` | Missing, expired, or invalid `X-API-Key` | Verify credentials and retain previous alert state. |
+| `403 Forbidden` | Key is not authorized to access this workspace's billing data | Verify you are using a workspace API key with access to this workspace and retain previous alert state. |
+| `404 Not Found` | Billing is not configured for the workspace | Verify workspace billing setup in the dashboard. |
+| `429 Too Many Requests` | Rate limit exceeded | Wait `Retry-After` seconds and retry with backoff. See [Rate limits](/phala-cloud/phala-cloud-api/overview#rate-limits). |
+| `5xx` | Temporary server error | Retry with backoff and retain previous alert state until recovered. |
+
+## Identity endpoints (`/auth/me` and `/auth/authenticated`)
+
+`/auth/me` and `/auth/authenticated` return identity and workspace metadata and are not balance monitoring endpoints.
+
+API version `2026-12-25` retains billing fields on both routes. API version `2027-01-25` (scheduled for 00:00 UTC on 2027-01-25) omits all billing fields completely (the keys are removed rather than returned as `null` or zero).
+
+| API Version | Billing fields on `/auth/me` and `/auth/authenticated` |
+|-------------|--------------------------------------------------------|
+| Before `2026-01-21` (legacy) | Flat numeric `credits` and `granted_credits` on `/auth/me` (and under `user` on `/auth/authenticated`), plus `is_post_paid` and `outstanding_amount` on `/auth/me`. Workspace ledger values only. |
+| `2026-01-21` through `2026-12-25` | Nested `credits` object with `balance` and `granted_balance` strings, boolean `is_post_paid`, and nullable `outstanding_amount` string (`null` on `/auth/authenticated`). |
+| `2027-01-25` (upcoming) | All billing fields omitted (`credits`, `granted_credits`, `is_post_paid`, and `outstanding_amount` are absent). |
+
+Do not rely on billing fields from `/auth/me` or `/auth/authenticated` for balance monitoring: on One Balance workspaces they report only the workspace ledger, and API version `2027-01-25` removes them completely. Move all balance checks to `GET /api/v1/billing/balance`.
+
+## Related
+
+- [API versioning](/phala-cloud/phala-cloud-api/versioning/overview)
+- [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog)
+- [Rate limits](/phala-cloud/phala-cloud-api/overview#rate-limits)
+- [Error codes reference](/phala-cloud/references/error-codes)
