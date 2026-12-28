@@ -1,9 +1,9 @@
 ---
 title: Cloud JS SDK
-description: JavaScript/TypeScript SDK for Phala Cloud API — manage CVMs, deployments, and resources programmatically.
+description: JavaScript and TypeScript client for the Phala Cloud API.
 ---
 
-The `@phala/cloud` SDK provides a type-safe JavaScript/TypeScript client for the Phala Cloud API. It includes built-in API versioning, Zod schema validation, and comprehensive error handling.
+`@phala/cloud` is the JavaScript and TypeScript client for the Phala Cloud API. Use it to create and manage CVMs, apps, and related resources.
 
 ## Installation
 
@@ -35,16 +35,16 @@ const cvms = await client.getCvmList();
 console.log(cvms.items);
 ```
 
-## Client Creation
+## How do I create a client?
 
 ### `createClient(config?)`
 
-Creates a full-featured client with all action methods.
+Creates a client with every built-in action as a method.
 
 ```typescript
 import { createClient } from "@phala/cloud";
 
-// Minimal — reads API key from PHALA_CLOUD_API_KEY env var
+// Minimal. Reads the API key from PHALA_CLOUD_API_KEY.
 const client = createClient();
 ```
 
@@ -64,15 +64,15 @@ const client = createClient({
 |--------|------|---------|-------------|
 | `apiKey` | `string` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `baseURL` | `string` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `2026-12-25` in the next release | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to use |
+| `version` | `ApiVersion` | `2026-12-25` in the next release | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to send |
 | `timeout` | `number` | `60000` | Request timeout in milliseconds |
 | `useCookieAuth` | `boolean` | `false` | Use cookie-based auth instead of API key |
-| `headers` | `Record<string, string>` | — | Additional request headers |
-| `onResponseError` | `function` | — | Custom response error handler |
+| `headers` | `Record<string, string>` | | Additional request headers |
+| `onResponseError` | `function` | | Custom response error handler |
 
 ### User-Agent
 
-In Node.js, Bun, Deno, and Cloudflare Workers, the client sends `User-Agent: phala-cloud-sdk-js/<version> <runtime>/<v>`, where the runtime token is `node/<v>`, `bun/<v>`, `deno/<v>`, or `workerd`. In browsers it sends no `User-Agent`. To use your own value, pass a `User-Agent` entry in `headers`. A header you supply overrides the default.
+In Node.js, Bun, Deno, and Cloudflare Workers, the client sends `User-Agent: phala-cloud-sdk-js/<version> <runtime>/<v>`. The runtime token is `node/<v>`, `bun/<v>`, `deno/<v>`, or `workerd`. Browsers send no `User-Agent`. Pass your own `User-Agent` in `headers` to override the default.
 
 ```typescript
 const client = createClient({
@@ -81,9 +81,17 @@ const client = createClient({
 });
 ```
 
-### Tree-Shaking with `createBaseClient`
+## What version does the SDK send?
 
-For smaller bundles, use `createBaseClient` with individual action imports:
+The API server already defaults to `2026-12-25`. The next `@phala/cloud` release will default to `2026-12-25`, add `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and add `getBillingBalance()`. Until you upgrade, already-installed versions still send an older default and fall back to it for unlisted dates.
+
+Set `version` on the client, or pin one balance request with `getBillingBalance({ version: "2026-12-25" })` once released. See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning).
+
+Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance).
+
+## How do I keep the bundle small?
+
+Use `createBaseClient` and import only the actions you need:
 
 ```typescript
 import { createBaseClient, getCurrentUser, getCvmList } from "@phala/cloud";
@@ -95,9 +103,7 @@ const user = await getCurrentUser(client);
 const cvms = await getCvmList(client);
 ```
 
-### Extending the Base Client
-
-`createClient` already includes all built-in actions as methods. The `.extend()` method on `createBaseClient` is useful when you want to selectively include actions (for tree-shaking) or add your own custom actions:
+`createClient` already includes all built-in actions as methods. Use `.extend()` on `createBaseClient` when you want selected methods, or your own actions:
 
 ```typescript
 import { createBaseClient, getCurrentUser, getCvmList } from "@phala/cloud";
@@ -119,15 +125,15 @@ Actions marked with **V** return different response types depending on the clien
 
 | Method | Description |
 |--------|-------------|
-| `getCurrentUser()` **V** | Get the current identity and workspace. [Migrate balance checks](/phala-cloud/references/balance-api-migration) before upgrading. |
-| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`) |
+| `getCurrentUser()` **V** | Get the current identity and workspace. [Move balance checks](/phala-cloud/references/balance-api-migration) before you upgrade. |
+| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`). Pin one request with `{ version: "2026-12-25" }`. |
 
 ### CVM Query
 
 | Method | Description |
 |--------|-------------|
 | `getCvmList(request?)` **V** | List all CVMs (paginated) |
-| `getCvmInfo(request)` **V** | Get single CVM details |
+| `getCvmInfo(request)` **V** | Get single CVM details. On `2026-11-11` and later, pass `include_compose: true` if you need `compose_file`. |
 | `getCvmStats(request)` | Get CVM system stats |
 | `getCvmNetwork(request)` | Get CVM network info |
 | `getCvmState(request)` | Get CVM current state |
@@ -235,7 +241,7 @@ To read CVM logs, use the standalone `fetchCvmLogs` and `followCvmLogs` function
 
 ### On-Chain Contract Actions
 
-These functions interact directly with the blockchain, not the Phala Cloud API. They require ETH for gas (write operations) or a public client (read operations).
+These functions talk to the blockchain, not the Phala Cloud API. Writes need ETH for gas. Reads need a public client.
 
 | Method | Description |
 |--------|-------------|
@@ -261,7 +267,7 @@ Import measurement helpers from `@phala/cloud`:
 
 See [KMS](/phala-cloud/references/cloud-js-sdk/kms) for examples.
 
-## Safe Methods
+## How do I handle errors without throwing?
 
 Every action has a `safe` variant that returns a `SafeResult` instead of throwing:
 
@@ -283,9 +289,11 @@ type SafeResult<T, E = SafeError> =
   | { success: false; data?: never; error: E };
 ```
 
-## Custom Schema Validation
+See [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling) for the error classes.
 
-Every action accepts an optional `schema` parameter for custom response validation.
+## How do I change response validation?
+
+Every action accepts an optional `schema` parameter.
 
 For actions **without** required request parameters, pass `schema` as the first argument:
 
@@ -340,16 +348,16 @@ DEBUG=phala::api-client node your-script.js
 | `PHALA_CLOUD_API_KEY` | API key for authentication |
 | `PHALA_CLOUD_API_PREFIX` | Base URL for the API |
 
-## Webhook Signature Verification
+## How do I verify webhook signatures?
 
-The SDK provides utilities for verifying webhook signatures, exported from a separate subpath to avoid bundling `node:crypto` into browser builds:
+Webhook helpers are exported from a separate subpath so browser builds do not pull in `node:crypto`:
 
 ```typescript
 import { verifyWebhookSignature, parseWebhookEvent } from "@phala/cloud/webhook";
 
 // Verify a single signature
 const isValid = verifyWebhookSignature({
-  secret: "whsec_...",
+  secret: "whsec_your_webhook_secret",
   timestamp: req.headers["x-webhook-timestamp"],
   body: rawBody,
   signature: req.headers["x-webhook-signature"],
@@ -359,16 +367,18 @@ const isValid = verifyWebhookSignature({
 const event = parseWebhookEvent({
   headers: req.headers,
   body: rawBody,
-  secret: "whsec_...",
+  secret: "whsec_your_webhook_secret",
 });
 ```
 
-See [Webhooks](/phala-cloud/references/webhooks) for full payload format and delivery behavior.
+See [Webhooks](/phala-cloud/references/webhooks) for payload format and delivery behavior.
 
 ## Related
 
-- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) — version management and migration
-- [Schema Reference](/phala-cloud/references/cloud-js-sdk/schema-reference) — response schema details per version
-- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling) — error classes and safe methods
-- [Webhooks](/phala-cloud/references/webhooks) — webhook events, signatures, and delivery
-- [Cloud API Reference](/phala-cloud/phala-cloud-api/overview) — full REST API docs
+- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning)
+- [Schema Reference](/phala-cloud/references/cloud-js-sdk/schema-reference)
+- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling)
+- [Webhooks](/phala-cloud/references/webhooks)
+- [Cloud API Reference](/phala-cloud/phala-cloud-api/overview)
+- [Billing Balance](/phala-cloud/phala-cloud-api/balance)
+- [Balance API Migration Guide](/phala-cloud/references/balance-api-migration)

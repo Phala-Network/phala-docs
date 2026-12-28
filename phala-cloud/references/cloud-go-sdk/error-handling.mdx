@@ -133,7 +133,7 @@ if apiErr.IsStructured() {
 
 ## Retry-After Header
 
-When the API returns a 429 (Too Many Requests) or 503 (Service Unavailable), it may include a `Retry-After` header. The `RetryAfter()` method parses this into a `time.Duration`.
+When the API returns a 429 or 503, it may include a `Retry-After` header. The `RetryAfter()` method parses this into a `time.Duration`. HTTP 429 means you hit a rate limit. See [Rate limits](/phala-cloud/phala-cloud-api/overview#rate-limits).
 
 ```go
 if apiErr.IsRetryable() {

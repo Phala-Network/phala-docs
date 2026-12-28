@@ -3,7 +3,7 @@ title: CLI Overview
 description: Deploy and manage Confidential VMs (CVMs) from your terminal
 ---
 
-The Phala Cloud CLI (`phala`) is a command-line tool for deploying and managing Confidential VMs (CVMs) on Phala Cloud. It is also available as the `pha` alias.
+The Phala Cloud CLI (`phala`, also `pha`) deploys and manages Confidential VMs (CVMs) on Phala Cloud.
 
 ## Install
 
@@ -15,29 +15,25 @@ Or run without installing: `npx phala` / `bunx phala`
 
 ## Get Started
 
-Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud-cli) tutorial to deploy a Jupyter notebook and test TEE functions in under 10 minutes.
+Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud-cli) tutorial to deploy a Jupyter notebook and test TEE functions.
 
 ## API Versioning
 
-The next CLI release will default to API version `2026-12-25`. Your installed CLI may send an earlier date.
+The API server already defaults to `2026-12-25`. The next CLI release will default to `2026-12-25`, add `2026-12-25` and `2027-01-25` to `--api-version`, and add `phala billing balance` (which accepts any `YYYY-MM-DD` date).
 
-The CLI sends an `X-Phala-Version` header with every request. This determines the response format returned by the server. See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning), the [API Version Changelog](/phala-cloud/phala-cloud-api/api-version-changelog), and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration) for version rules and upcoming `phala billing balance --json` support.
-
-| Version | Status |
-|---------|--------|
-| `2027-01-25` | Upcoming |
-| `2026-12-25` | Default in the next CLI release |
-| `2026-11-11` | Supported |
-| `2026-06-23` | Supported |
-| `2026-05-22` | Supported |
-| `2026-01-21` | Supported |
-| `2025-10-28` | Legacy |
-
-You can override the API version with the `--api-version` global flag:
+Every request sends `X-Phala-Version`. Pass a date supported by your installed CLI with `--api-version`:
 
 ```bash
-phala apps --api-version 2025-10-28
+phala apps --api-version 2026-12-25
 ```
+
+If your installed CLI does not list `2026-12-25` or `2027-01-25` yet, pass the header directly with `phala api`:
+
+```bash
+phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+```
+
+API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25. It omits billing fields from `GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated`. Use `GET /api/v1/billing/balance` for balance checks. See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 
 ## Authentication
 

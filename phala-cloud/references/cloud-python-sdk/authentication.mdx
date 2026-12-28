@@ -3,13 +3,13 @@ title: Authentication
 description: Configure API key, bearer, and workspace authentication for the Phala Cloud Python SDK.
 ---
 
-Authenticate with an API key or a bearer token. Configure credentials directly or through environment variables.
+Authenticate with an API key or a bearer token. Set credentials in code or in environment variables.
 
 ## API Key
 
-### Environment Variable (Recommended)
+### Environment variable
 
-Set `PHALA_CLOUD_API_KEY` in your environment and the SDK picks it up automatically:
+Set `PHALA_CLOUD_API_KEY`. The SDK reads it when you omit `api_key`:
 
 ```bash
 export PHALA_CLOUD_API_KEY="phak_your_api_key"
@@ -23,11 +23,11 @@ client = create_client()
 me = client.get_current_user()
 ```
 
-This is the recommended approach for production deployments and CI/CD pipelines. It keeps credentials out of your source code.
+Keep the key out of source.
 
-### Explicit API Key
+### Explicit API key
 
-Pass the key directly when creating the client:
+Pass the key when you create the client:
 
 ```python
 from phala_cloud import create_client
@@ -35,7 +35,7 @@ from phala_cloud import create_client
 client = create_client(api_key="phak_your_api_key")
 ```
 
-The explicit `api_key` parameter takes precedence over the environment variable.
+An explicit `api_key` wins over the environment variable.
 
 ## Bearer token and workspace
 
@@ -51,7 +51,7 @@ client = create_client(
 )
 ```
 
-A nonempty explicit value takes precedence over its environment variable. If both an API key and a bearer token are configured, the API key is used. Workspace names are stripped of surrounding whitespace.
+A nonempty explicit value wins over its environment variable. If both an API key and a bearer token are set, the API key is used. Workspace names are stripped of surrounding whitespace.
 
 ## Environment Variables
 
@@ -62,29 +62,27 @@ A nonempty explicit value takes precedence over its environment variable. If bot
 | `PHALA_CLOUD_WORKSPACE` | Workspace slug |
 | `PHALA_CLOUD_API_PREFIX` | Base URL override (defaults to `https://cloud-api.phala.com/api/v1`) |
 
-These variables are read at client creation time. Changing them after the client is created has no effect.
+These variables are read when the client is created. Changing them later has no effect.
 
 ## Cookie-Based Auth
 
-For browser-like environments, the SDK supports cookie-based authentication instead of API keys. When enabled, the SDK does not add an API key or bearer authorization header. Authentication relies on cookies managed by the HTTP client.
+For browser-like environments, the SDK can use cookies instead of API keys. When enabled, the SDK does not add an API key or bearer authorization header. Authentication relies on cookies managed by the HTTP client.
 
 ```python
 client = create_client(use_cookie_auth=True)
 ```
 
-<Note>
-Cookie-based auth is primarily for internal use. Most users should stick with API key authentication.
-</Note>
+Cookie auth is for internal use. Use an API key.
 
 ## revoke_current_api_token
 
 `DELETE /tokens/self`
 
-Call `client.revoke_current_api_token()` to revoke the API token used for the request. It returns `None`. The token stops working immediately and cannot be restored. The async client supports `await client.revoke_current_api_token()`; a `safe_revoke_current_api_token` variant is also available.
+Call `client.revoke_current_api_token()` to revoke the API token used for the request. It returns `None`. The token stops working immediately and cannot be restored. The async client supports `await client.revoke_current_api_token()`. A `safe_revoke_current_api_token` variant is also available.
 
 ## Custom Headers
 
-You can add extra headers to every request. This is useful for tracing, debugging, or passing custom metadata.
+Add extra headers to every request:
 
 ```python
 client = create_client(
@@ -95,11 +93,9 @@ client = create_client(
 
 ## Verifying Authentication
 
-Call `get_current_user()` to verify your credentials are valid:
+Call `get_current_user()` to check that the credentials work.
 
-<Note>
-A key without `usage:read` or a service account key can get a placeholder zero in `credits`. API version `2027-01-25` will omit billing fields from `/auth/me`. [Move balance checks to the billing API](/phala-cloud/references/balance-api-migration).
-</Note>
+Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits those fields completely. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 
 <CodeGroup>
 
@@ -131,7 +127,7 @@ except AuthError as e:
 
 ## Bring Your Own HTTP Client
 
-If you need full control over transport settings (proxies, certificates, connection pooling), pass a pre-configured `httpx` client:
+To control proxies, certificates, or connection pooling, pass a pre-configured `httpx` client:
 
 ```python
 import httpx

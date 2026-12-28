@@ -1,13 +1,15 @@
 ---
 title: Authentication
-description: User authentication functions in the Cloud JS SDK
+description: Check the current identity and revoke the API key in use with the Cloud JS SDK.
 ---
 
-## getCurrentUser
+Use `getCurrentUser()` to confirm the key and read the signed-in user and workspace. Do not use it for the amount on the Billing page.
+
+## How do I check who I am?
 
 `GET /auth/me`
 
-Returns the current identity and workspace. The fields below describe the `2026-11-11` response.
+Returns the current identity and workspace. The fields below describe the `2026-01-21` through `2026-12-25` response.
 
 **Parameters:** None
 
@@ -17,9 +19,7 @@ Returns the current identity and workspace. The fields below describe the `2026-
 |-------|------|-------------|
 | `user` | `object` | User info (username, email, avatar) |
 | `workspace` | `object` | Active workspace (name, slug, tier) |
-| `credits` | `object` | Workspace ledger information, not the combined amount on the Billing page. |
-
-**Example:**
+| `credits` | `object` | Present through `2026-12-25`. Do not use this for the Billing page amount. |
 
 ```typescript
 import { createClient } from "@phala/cloud";
@@ -29,17 +29,27 @@ const me = await client.getCurrentUser();
 console.log(me.user.username, me.workspace.slug);
 ```
 
-<Note>
-The `2025-10-28` response uses flat fields. Versions `2026-01-21` through `2026-12-25` use a nested `credits` object. A key without `usage:read` or a service account key can get a placeholder zero.
+The `2025-10-28` response is flat. Versions `2026-01-21` through `2026-12-25` nest `credits`. Version `2027-01-25` omits `credits` from identity responses.
 
-API version `2027-01-25` will omit billing fields. [Move balance checks to the billing API](/phala-cloud/references/balance-api-migration).
-</Note>
+See the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference) for the typed shapes.
 
-## revokeCurrentApiToken
+## Where do I read the balance?
+
+Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
+
+The API server already defaults to `2026-12-25`. The next `@phala/cloud` release will default to `2026-12-25` and add `getBillingBalance()`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`.
+
+```typescript
+const result = await client.getBillingBalance({ version: "2026-12-25" });
+```
+
+Use a workspace API key with `usage:read`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+
+## How do I revoke this API key?
 
 `DELETE /tokens/self`
 
-Revokes the API token used for this request. This cannot be undone, and the token stops working immediately.
+Revokes the API token used for this request. This cannot be undone. The token stops working immediately.
 
 ```typescript
 import { createClient, revokeCurrentApiToken } from "@phala/cloud";

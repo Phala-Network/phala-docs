@@ -1,15 +1,13 @@
 ---
 title: Terraform Provider
-description: Deploy confidential apps on Phala Cloud with Terraform — install, configure, and deploy your first CVM in minutes.
+description: Install the Phala Cloud Terraform provider and deploy a CVM.
 ---
 
 <Note>
 The Terraform Provider is currently in **beta**. The resource schema may change between releases.
 </Note>
 
-The Phala Cloud Terraform provider lets you manage Confidential VMs (CVMs) using standard Terraform workflows. It follows an app-first model where `phala_app` is the primary resource, managing one application identity with shared Docker Compose configuration, shared environment variables, and one or more CVM replicas.
-
-If you have used providers like DigitalOcean or AWS, the patterns here will feel familiar: catalog data sources for discovery, declarative compute resources, explicit power control, and SSH key management.
+The Phala Cloud Terraform provider manages Confidential VMs (CVMs). `phala_app` is the primary resource: one application identity, shared Docker Compose and environment variables, and one or more CVM replicas.
 
 ## Installation
 
@@ -30,7 +28,7 @@ terraform {
 provider "phala" {}
 ```
 
-Run `terraform init` to download the provider binary. Terraform handles the rest automatically.
+Run `terraform init` to download the provider binary.
 
 ## Authentication
 
@@ -44,7 +42,7 @@ The provider authenticates with a Phala Cloud API key. You can get one from the 
 export PHALA_CLOUD_API_KEY="phak_xxx"
 ```
 
-The provider reads `PHALA_CLOUD_API_KEY` automatically. You can also set it explicitly in the provider block, though environment variables are recommended for security.
+The provider reads `PHALA_CLOUD_API_KEY` automatically. You can also set `api_key` in the provider block. Prefer the environment variable so the key is not in source.
 
 ## Provider Configuration
 
@@ -52,20 +50,21 @@ The provider reads `PHALA_CLOUD_API_KEY` automatically. You can also set it expl
 |-----------|------|-------------|
 | `api_key` | String, Sensitive | Phala Cloud API key. Falls back to `PHALA_CLOUD_API_KEY` env var. |
 | `api_prefix` | String | API base URL. Falls back to `PHALA_CLOUD_API_PREFIX`. Most users do not need this. |
-| `api_version` | String | [API version](/phala-cloud/phala-cloud-api/api-versioning) sent in `X-Phala-Version` header. |
+| `api_version` | String | Exact date sent as `X-Phala-Version` for all provider requests. The API server already defaults to `2026-12-25`; set this to opt in explicitly or preview `2027-01-25`. |
 | `timeout_seconds` | Number | HTTP timeout in seconds. |
 
 ```hcl
 # Explicit configuration (usually not needed)
 provider "phala" {
   api_key         = var.phala_api_key
+  api_version     = "2026-12-25"
   timeout_seconds = 60
 }
 ```
 
 ## Quick Start
 
-This deploys a single nginx CVM and outputs the app ID and public endpoint. The values below (`tdx.medium`, `US-WEST-1`, 40 GB disk) are tested defaults that work out of the box.
+This deploys a single nginx CVM and outputs the app ID and public endpoint. The values below (`tdx.medium`, `US-WEST-1`, 40 GB disk) are known-good defaults.
 
 ```hcl
 terraform {
@@ -128,21 +127,22 @@ terraform destroy -auto-approve
 
 ## What's in the Provider
 
-The provider includes three resources and seven data sources:
+The provider includes three resources and seven data sources, plus an upcoming billing data source.
 
 **Resources:**
-- [`phala_app`](/phala-cloud/references/terraform-provider/app-resource) — the primary lifecycle resource for deploying apps with CVM replicas
-- [`phala_cvm_power`](/phala-cloud/references/terraform-provider/cvm-power) — start/stop power control for existing CVMs
-- [`phala_ssh_key`](/phala-cloud/references/terraform-provider/ssh-key) — manage account-level SSH keys
+- [`phala_app`](/phala-cloud/references/terraform-provider/app-resource): primary lifecycle resource for deploying apps with CVM replicas
+- [`phala_cvm_power`](/phala-cloud/references/terraform-provider/cvm-power): start and stop power control for existing CVMs
+- [`phala_ssh_key`](/phala-cloud/references/terraform-provider/ssh-key): account-level SSH keys
 
 **Data Sources:**
-- [`phala_account`](/phala-cloud/references/terraform-provider/data-sources) — current user and workspace info
-- [`phala_workspace`](/phala-cloud/references/terraform-provider/data-sources) — active workspace metadata
-- [`phala_sizes`](/phala-cloud/references/terraform-provider/data-sources) — available instance types
-- [`phala_regions`](/phala-cloud/references/terraform-provider/data-sources) — available deployment regions
-- [`phala_images`](/phala-cloud/references/terraform-provider/data-sources) — available OS images
-- [`phala_nodes`](/phala-cloud/references/terraform-provider/data-sources) — worker nodes for placement pinning
-- [`phala_attestation`](/phala-cloud/references/terraform-provider/data-sources) — TEE attestation data for a CVM
+- [`phala_account`](/phala-cloud/references/terraform-provider/data-sources): current user and workspace. Do not read credits here.
+- [`phala_billing_balance`](/phala-cloud/references/terraform-provider/data-sources#phala_billing_balance-upcoming) *(upcoming)*: Billing page balance. Use this instead of `phala_account` credits.
+- [`phala_workspace`](/phala-cloud/references/terraform-provider/data-sources): active workspace metadata
+- [`phala_sizes`](/phala-cloud/references/terraform-provider/data-sources): available instance types
+- [`phala_regions`](/phala-cloud/references/terraform-provider/data-sources): available deployment regions
+- [`phala_images`](/phala-cloud/references/terraform-provider/data-sources): available OS images
+- [`phala_nodes`](/phala-cloud/references/terraform-provider/data-sources): worker nodes for placement pinning
+- [`phala_attestation`](/phala-cloud/references/terraform-provider/data-sources): TEE attestation data for a CVM
 
 ## Common Workflow
 

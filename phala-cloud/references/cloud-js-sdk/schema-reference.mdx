@@ -1,13 +1,15 @@
 ---
 title: Schema Reference
-description: Zod schema definitions for Phala Cloud API responses — CVM info, user info, and pagination schemas across API versions.
+description: Zod schemas for Phala Cloud API responses in the JavaScript SDK, by API version.
 ---
 
-The `@phala/cloud` SDK uses [Zod](https://zod.dev) to validate API responses. For API version `2026-11-11`, the CVM detail type is `CvmInfoDetailV20261111`, which omits `compose_file` by default. See [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior.
+The SDK validates each response with a Zod schema for the client's API version. On `2026-11-11` and later, CVM detail is `CvmInfoDetailV20261111` and omits `compose_file` unless you pass `include_compose: true`.
 
-## Schema Validation
+See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior. For identity `credits` and billing fields, see [Billing Balance](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 
-By default, every action validates the API response against the version-specific Zod schema. You can customize this:
+## How do I change response validation?
+
+By default, every action validates against the version-specific schema. You can pass your own:
 
 ```typescript
 import { z } from "zod";
@@ -23,15 +25,34 @@ const user = await client.getCurrentUser({ schema: MySchema });
 const raw = await client.getCurrentUser({ schema: false });
 ```
 
+## Why is compose_file missing?
+
+On API version `2026-11-11` and later, `getCvmInfo` omits `compose_file` unless you pass `include_compose: true`:
+
+```typescript
+const cvm = await client.getCvmInfo({
+  id: "cvm-abc123",
+  include_compose: true,
+});
+```
+
+The typed detail is `CvmInfoDetailV20261111`. It matches the `2026-05-22` nested CVM detail, with `compose_file` absent by default.
+
+## Where are the balance fields?
+
+Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
+
+API version `2026-12-25` is already live and is the active platform default. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits `credits` from identity responses.
+
+The next `@phala/cloud` release adds `BillingBalanceSnapshotSchema` and `CurrentUserV20270125Schema`, and defaults to `2026-12-25`. Until you upgrade, already-installed versions still send an older default and fall back to it for unlisted dates.
+
+See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+
 ## Version `2026-01-21`
 
 ### CurrentUserV20260121
 
-Three-layer user response with separate user, workspace, and credits objects.
-
-<Note>
-Scoped API keys without `usage:read` and service account keys receive placeholder `"0"` values in `credits`. API version `2027-01-25` will remove `credits` from `/auth/me` and `/auth/authenticated`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
-</Note>
+Three-layer user response with separate `user`, `workspace`, and `credits` objects. Do not use `credits` for the amount on the Billing page.
 
 ```typescript
 {
@@ -54,10 +75,10 @@ Scoped API keys without `usage:read` and service account keys receive placeholde
     avatar?: string | null;
   };
   credits: {
-    balance: string | number;            // Balance: pays for CVMs, GPU instances, and Confidential Inference
-    granted_balance: string | number;    // Gifted credits: CVMs and GPU instances only, used first
-    is_post_paid: boolean;               // CVM usage beyond Balance is charged to the card
-    outstanding_amount: string | number | null; // what the workspace owes
+    balance: string | number;
+    granted_balance: string | number;
+    is_post_paid: boolean;
+    outstanding_amount: string | number | null;
   };
 }
 ```
@@ -359,12 +380,19 @@ Legacy CVM detail for single-CVM endpoints.
 }
 ```
 
-## Importing Schemas
+## How do I import schemas?
 
 All Zod schemas are exported from `@phala/cloud`:
 
 ```typescript
 import {
+  // Upcoming in the next SDK release
+  BillingBalanceSnapshotSchema,
+  CurrentUserV20270125Schema,
+
+  // v2026-11-11
+  CvmInfoDetailV20261111Schema,
+
   // v2026-01-21
   CvmInfoV20260121Schema,
   CvmInfoDetailV20260121Schema,
@@ -397,5 +425,7 @@ const cvm = await client.getCvmInfo({ id: "cvm-abc123" }, { schema: MyCvmSchema 
 
 ## Related
 
-- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) — how versions affect response types
-- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling) — error schemas and handling
+- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning)
+- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling)
+- [Billing Balance](/phala-cloud/phala-cloud-api/balance)
+- [Balance API Migration Guide](/phala-cloud/references/balance-api-migration)

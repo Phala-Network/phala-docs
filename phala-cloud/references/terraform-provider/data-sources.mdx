@@ -1,27 +1,31 @@
 ---
 title: Data Sources
-description: Reference for all Phala Cloud Terraform data sources — discover account info, sizes, regions, images, nodes, and attestation data.
+description: Read-only Terraform data sources for account, sizes, regions, images, nodes, and attestation.
 ---
 
-The Phala Cloud provider includes seven read-only data sources. Use them to discover valid configuration values (sizes, regions, images, nodes) and to inspect account or attestation state. Data sources are refreshed on every `terraform plan` and `terraform apply`.
+The Phala Cloud provider includes seven read-only data sources, plus upcoming `phala_billing_balance`. Use them to discover valid sizes, regions, images, and nodes, and to inspect account or attestation state. Data sources refresh on every `terraform plan` and `terraform apply`.
+
+## phala_billing_balance (upcoming)
+
+Use `phala_billing_balance` for balance checks instead of `phala_account` credits. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
+
+The API server already defaults to `2026-12-25`. The next Terraform provider release will default to `2026-12-25` and add `phala_billing_balance`. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits billing fields from identity responses completely.
+
+```hcl
+data "phala_billing_balance" "current" {}
+```
+
+Requires a workspace API key with `usage:read`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
 
 ## phala_account
 
-Returns current account info including user profile, Balance, and active workspace linkage.
-
-<Note>
-API version `2027-01-25` will remove billing fields from `/auth/me`. Use the upcoming `data "phala_billing_balance" "current" {}` data source instead of reading credit attributes from `phala_account`. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
-</Note>
+Returns the current user and active workspace. Credit attributes below still return values on `2026-12-25` and earlier versions, and return `null` on `2027-01-25`. Do not use them for balance checks.
 
 ```hcl
 data "phala_account" "current" {}
 
 output "username" {
   value = data.phala_account.current.username
-}
-
-output "credit_balance" {
-  value = data.phala_account.current.credit_balance
 }
 ```
 
@@ -38,10 +42,10 @@ output "credit_balance" {
 | `has_password` | Boolean | Whether a password is set. |
 | `totp_enabled` | Boolean | Whether TOTP 2FA is enabled. |
 | `has_backup_codes` | Boolean | Whether backup codes exist. |
-| `credit_balance` | String | Current Balance. |
-| `credit_granted_balance` | String | Gifted credits balance. |
-| `credit_outstanding_amount` | String | Amount the workspace owes. |
-| `credit_is_post_paid` | Boolean | Whether the account is post-paid. |
+| `credit_balance` | String | Workspace ledger balance on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. Use `phala_billing_balance`. |
+| `credit_granted_balance` | String | Gifted credits on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
+| `credit_outstanding_amount` | String | Amount the workspace owes on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
+| `credit_is_post_paid` | Boolean | Whether the account is post-paid on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
 | `workspace_id` | String | Active workspace ID. |
 | `workspace_name` | String | Active workspace name. |
 | `workspace_slug` | String | Active workspace slug. |
