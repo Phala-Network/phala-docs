@@ -144,11 +144,11 @@ if apiErr.IsRetryable() {
 }
 ```
 
-The method handles both numeric seconds and HTTP date formats. Returns `0` if the header is absent or unparseable.
+The method handles both numeric seconds and HTTP date formats, capped at 5 minutes. Returns `0` if the header is absent, unparseable, zero, negative, or in the past.
 
 ## Automatic Retries
 
-The SDK automatically retries requests that fail with retryable status codes (409, 429, 503). Retries use exponential backoff starting at 1 second with a 20-second cap. Configure the maximum number of retries when creating the client.
+When a retryable response includes a valid `Retry-After` header, the SDK waits that duration (capped at 5 minutes). Otherwise, it uses exponential backoff starting at 1 second with a 20-second cap. Configure the maximum number of retries when creating the client:
 
 ```go
 client, err := phala.NewClient(
@@ -157,9 +157,11 @@ client, err := phala.NewClient(
 )
 ```
 
-<Warning>
-Not all methods use automatic retries. Read-only `GET` requests and non-idempotent operations like `CommitCVMProvision` do not retry automatically. Lifecycle operations (`StartCVM`, `StopCVM`, `RestartCVM`, etc.) and configuration updates do retry.
-</Warning>
+Retry behavior depends on the operation type:
+
+- **Read-only `GET` requests**: Automatically retry on `429` and `503` (not `409`). If the next retry wait would exceed the `ctx` deadline, the call returns immediately with an error wrapping both `*APIError` and `context.DeadlineExceeded`.
+- **Lifecycle and configuration updates** (`StartCVM`, `StopCVM`, `RestartCVM`, etc.): Automatically retry on `409` (only without a structured `ErrorCode`), `429`, and `503`.
+- **Non-idempotent operations** (such as `CommitCVMProvision`): Do not retry automatically.
 
 ## Validation Error Details
 

@@ -20,7 +20,7 @@ terraform {
   required_providers {
     phala = {
       source  = "phala-network/phala"
-      version = "0.2.0-beta.1"
+      version = "0.3.2"
     }
   }
 }
@@ -73,7 +73,7 @@ terraform {
   required_providers {
     phala = {
       source  = "phala-network/phala"
-      version = "0.2.0-beta.1"
+      version = "0.3.2"
     }
   }
 }
@@ -127,11 +127,14 @@ terraform destroy -auto-approve
 
 ## What's in the Provider
 
-The provider includes three resources and seven data sources, plus an upcoming billing data source.
+The provider includes six resources and eight data sources, plus an upcoming billing data source in the next release.
 
 **Resources:**
 - [`phala_app`](/phala-cloud/references/terraform-provider/app-resource): primary lifecycle resource for deploying apps with CVM replicas
+- `phala_app_instance`: individual CVM replica instance under an app
+- `phala_app_preflight`: preflight checks for app deployment
 - [`phala_cvm_power`](/phala-cloud/references/terraform-provider/cvm-power): start and stop power control for existing CVMs
+- `phala_cvm_env`: sealed environment variables for a CVM
 - [`phala_ssh_key`](/phala-cloud/references/terraform-provider/ssh-key): account-level SSH keys
 
 **Data Sources:**
@@ -143,6 +146,7 @@ The provider includes three resources and seven data sources, plus an upcoming b
 - [`phala_images`](/phala-cloud/references/terraform-provider/data-sources): available OS images
 - [`phala_nodes`](/phala-cloud/references/terraform-provider/data-sources): worker nodes for placement pinning
 - [`phala_attestation`](/phala-cloud/references/terraform-provider/data-sources): TEE attestation data for a CVM
+- `phala_app_preflight`: read-only preflight validation for an app deployment
 
 ## Common Workflow
 
