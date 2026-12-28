@@ -1,8 +1,9 @@
 // One drawing kit for every diagram in the docs: the site's line-art rules (white nodes, graphite lines, a mint TEE
-// with a lock, green only for what is proven), in a light and a dark version. Canvas units are CSS px.
+// with a lock, green only for what is proven), in a light and a dark version. Canvas units are CSS px. The colours are
+// the website's: src/styles/theme/colors.css, and scripts/engineered/palette.mjs with src/styles/theme/art.css.
 export const themes = {
-  light: { ink: '#292e29', muted: '#5d655e', line: '#7b827c', node: '#ffffff', edge: '#a9b0aa', field: '#f4f6f3', fieldEdge: '#cfd4cd', tee: '#f0f9dc', teeEdge: '#7ea32a', proof: '#527a08', tag: '#cdfa50', tagInk: '#292e29', bad: '#b3261e' },
-  dark: { ink: '#f2f5ee', muted: '#b0b7b0', line: '#8b928c', node: '#0a0c0a', edge: '#59605a', field: '#1c201c', fieldEdge: '#3a413b', tee: '#1d2611', teeEdge: '#8fb52f', proof: '#cdfa50', tag: '#cdfa50', tagInk: '#292e29', bad: '#ff8a7a' },
+  light: { ink: '#292e29', muted: '#515552', line: '#707471', node: '#ffffff', edge: '#a9b0aa', field: '#f4f6f3', fieldEdge: '#cfd4cd', tee: '#f0f9dc', teeEdge: '#7ea32a', proof: '#4d7a00', tag: '#c5ff2e', tagInk: '#292e29', bad: '#dd000e' },
+  dark: { ink: '#f2f5ee', muted: '#b0b7b0', line: '#8b928c', node: '#0a0c0a', edge: '#59605a', field: '#1c201c', fieldEdge: '#3a413b', tee: '#1d2611', teeEdge: '#8fb52f', proof: '#a9d63a', tag: '#c5ff2e', tagInk: '#292e29', bad: '#ff6467' },
 }
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export class Diagram {
@@ -16,7 +17,7 @@ export class Diagram {
   // A white box with one or more centred lines; the first is the name, the rest are notes.
   node(id, x, y, w, h, lines, { dash = false, tee = false, color = 'ink', mono = false, round = false } = {}) {
     this.n[id] = { x, y, w, h }
-    this.mid.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round ? h / 2 : 3}" fill="var(--${tee ? 'tee' : 'node'})" stroke="var(--${tee ? 'teeEdge' : 'edge'})" stroke-width="1.25"${dash ? ' stroke-dasharray="4 3"' : ''}/>`)
+    this.mid.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round ? h / 2 : 0}" fill="var(--${tee ? 'tee' : 'node'})" stroke="var(--${tee ? 'teeEdge' : 'edge'})" stroke-width="1.25"${dash ? ' stroke-dasharray="4 3"' : ''}/>`)
     const L = [].concat(lines); const step = 17; const y0 = y + h / 2 - ((L.length - 1) * step) / 2 + 4.6
     L.forEach((s, i) => this.text(x + w / 2, y0 + i * step, s, i ? { size: 12, fill: 'muted', mono } : { size: 13.5, weight: 500, fill: color }))
     return this
@@ -24,14 +25,14 @@ export class Diagram {
   // A labelled area. `tee` draws the glass box: mint, a green edge and the lock tag.
   area(id, x, y, w, h, label, { tee = false, open = false, at = 'top' } = {}) {
     this.n[id] = { x, y, w, h }
-    this.back.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${open ? 'none' : `var(--${tee ? 'tee' : 'field'})`}" stroke="var(--${tee ? 'teeEdge' : 'fieldEdge'})" stroke-width="1.25"${open ? ' stroke-dasharray="5 4"' : ''}/>`)
+    this.back.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${open ? 'none' : `var(--${tee ? 'tee' : 'field'})`}" stroke="var(--${tee ? 'teeEdge' : 'fieldEdge'})" stroke-width="1.25"${open ? ' stroke-dasharray="5 4"' : ''}/>`)
     const ty = at === 'top' ? y + 20 : y + h - 11
     if (tee) { this.lock(x + 11, ty - 11); this.text(x + 45, ty, label, { size: 12.5, weight: 500, anchor: 'start' }) }
     else if (label) this.text(x + 12, ty, label, { size: 12.5, anchor: 'start', fill: 'muted' })
     return this
   }
   lock(x, y) {
-    this.front.push(`<g transform="translate(${x} ${y - 2})"><rect width="28" height="16" rx="2" fill="var(--tag)" stroke="var(--tagInk)" stroke-width=".9"/><path d="M4.4 7.6V6a1.9 1.9 0 0 1 3.8 0v1.6" fill="none" stroke="var(--tagInk)" stroke-width="1"/><rect x="3.4" y="7.4" width="5.8" height="4.6" rx=".6" fill="var(--tagInk)"/><text x="18.8" y="11.4" font-size="8.2" font-weight="700" text-anchor="middle" fill="var(--tagInk)">TEE</text></g>`)
+    this.front.push(`<g transform="translate(${x} ${y - 2})"><rect width="28" height="16" fill="var(--tag)" stroke="var(--tagInk)" stroke-width=".9"/><path d="M4.4 7.6V6a1.9 1.9 0 0 1 3.8 0v1.6" fill="none" stroke="var(--tagInk)" stroke-width="1"/><rect x="3.4" y="7.4" width="5.8" height="4.6" rx=".6" fill="var(--tagInk)"/><text x="18.8" y="11.4" font-size="8.2" font-weight="700" text-anchor="middle" fill="var(--tagInk)">TEE</text></g>`)
     return this
   }
   // 'id.side' or 'id.side+offset' (side l r t b), or [x, y].
