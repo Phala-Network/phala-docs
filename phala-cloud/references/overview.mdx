@@ -1,31 +1,29 @@
 ---
-title: Overview
-description: Reference documentation for Phala Cloud — Cloud JS SDK, CLI, API error codes, and performance benchmarks.
+title: API and integrations overview
+sidebarTitle: Overview
+description: REST API, official SDKs, Terraform provider, CLI, webhooks, and error code references for Phala Cloud.
 ---
 
-Welcome to the Phala Cloud References section. This comprehensive documentation provides detailed information about Phala Cloud's tools, performance characteristics, and technical specifications to help you effectively deploy and manage confidential applications.
+Choose the interface that fits your stack to deploy, configure, and monitor Confidential VMs (CVMs), apps, KMS contracts, and workspaces on Phala Cloud.
 
-## What's Included
+## REST API
 
-### Cloud JS SDK
+The [Phala Cloud API](/phala-cloud/phala-cloud-api/overview) exposes all platform endpoints over HTTPS (`https://cloud-api.phala.com/api/v1`) with `X-API-Key` authentication and an interactive try-it console in the sidebar.
 
-The [`@phala/cloud`](/phala-cloud/references/cloud-js-sdk/overview) package is a type-safe JavaScript/TypeScript SDK for the Phala Cloud API. It features built-in [API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning), [Zod schema validation](/phala-cloud/references/cloud-js-sdk/schema-reference), and a structured [error handling](/phala-cloud/references/cloud-js-sdk/error-handling) system.
+- [API versioning](/phala-cloud/phala-cloud-api/versioning/overview): Date-based `X-Phala-Version` contracts, per-key pins, previews, and deprecation and sunset headers.
+- [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog): Release history, lifecycle status, and contract changes by version date.
 
-### Command Line Interface (CLI)
+## SDKs and tooling
 
-The [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) (`phala`) is your primary tool for managing deployments and interacting with the platform from the command line.
+| Tool | Package / Source | Highlights |
+|------|------------------|------------|
+| [JavaScript SDK](/phala-cloud/references/cloud-js-sdk/overview) | `@phala/cloud` | TypeScript types per API version, Zod validation, `safe*` methods, on-chain helpers |
+| [Python SDK](/phala-cloud/references/cloud-python-sdk/overview) | `phala-cloud` | Sync and async clients, Pydantic models, `safe_*` methods, log streaming |
+| [Go SDK](/phala-cloud/references/cloud-go-sdk/overview) | `github.com/Phala-Network/phala-cloud/go` | Typed Go client, retries with backoff, structured `*APIError`, log streaming |
+| [Terraform Provider](/phala-cloud/references/terraform-provider/overview) | `phala-network/phala` | Declarative `phala_app`, power control, SSH keys, and discovery data sources |
+| [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) | `phala` | Terminal deploys, logs, SSH/SCP, raw `phala api` calls, and local TEE simulator |
 
-### Error Codes
+## Shared references
 
-The [Error Codes Reference](/phala-cloud/references/error-codes) documents all API error codes with their meanings. Useful for debugging deployment failures and API integration issues.
-
-### Performance Reports
-
-Comprehensive performance analysis of Phala Cloud's TEE infrastructure, including:
-
-#### Key Performance Metrics
-
-- **Compute Performance**: CPU efficiency, GPU acceleration, and scaling characteristics
-- **Storage I/O**: Random and sequential read/write performance in TEE environments
-- **Network Gateway**: Throughput and latency under various load conditions
-- **Security Overhead**: Impact of zero-knowledge proofs and cryptographic operations
+- [Error codes](/phala-cloud/references/error-codes): Catalog of structured `ERR-{MODULE}-{CODE}` API errors.
+- [Webhooks](/phala-cloud/references/webhooks): Event payloads, delivery retries, and HMAC-SHA256 signature verification.

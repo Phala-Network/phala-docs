@@ -35,7 +35,7 @@ const cvms = await client.getCvmList();
 console.log(cvms.items);
 ```
 
-## How do I create a client?
+## Client creation
 
 ### `createClient(config?)`
 
@@ -64,7 +64,7 @@ const client = createClient({
 |--------|------|---------|-------------|
 | `apiKey` | `string` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `baseURL` | `string` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `2026-12-25` in the next release | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to send |
+| `version` | `ApiVersion` | `2026-11-11` (`2026-12-25` next release) | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to send |
 | `timeout` | `number` | `60000` | Request timeout in milliseconds |
 | `useCookieAuth` | `boolean` | `false` | Use cookie-based auth instead of API key |
 | `headers` | `Record<string, string>` | | Additional request headers |
@@ -81,15 +81,13 @@ const client = createClient({
 });
 ```
 
-## What version does the SDK send?
+## API versioning
 
-The API server already defaults to `2026-12-25`. The next `@phala/cloud` release will default to `2026-12-25`, add `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and add `getBillingBalance()`. Until you upgrade, already-installed versions still send an older default and fall back to it for unlisted dates.
+Current `@phala/cloud` releases default to `2026-11-11`. The next release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `getBillingBalance()`.
 
-Set `version` on the client, or pin one balance request with `getBillingBalance({ version: "2026-12-25" })` once released. See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning).
+Configure `version` on the client, or override a single balance call with `getBillingBalance({ version: "2026-12-25" })` once released. See [JavaScript SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
-Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance).
-
-## How do I keep the bundle small?
+## Tree-shaking with `createBaseClient`
 
 Use `createBaseClient` and import only the actions you need:
 
@@ -125,8 +123,8 @@ Actions marked with **V** return different response types depending on the clien
 
 | Method | Description |
 |--------|-------------|
-| `getCurrentUser()` **V** | Get the current identity and workspace. [Move balance checks](/phala-cloud/references/balance-api-migration) before you upgrade. |
-| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`). Pin one request with `{ version: "2026-12-25" }`. |
+| `getCurrentUser()` **V** | Get the current identity and workspace. Do not read balance here; see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance). |
+| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`). Pin one request with `{ version: "2026-12-25" }`. |
 
 ### CVM Query
 
@@ -267,7 +265,7 @@ Import measurement helpers from `@phala/cloud`:
 
 See [KMS](/phala-cloud/references/cloud-js-sdk/kms) for examples.
 
-## How do I handle errors without throwing?
+## Safe methods
 
 Every action has a `safe` variant that returns a `SafeResult` instead of throwing:
 
@@ -291,7 +289,7 @@ type SafeResult<T, E = SafeError> =
 
 See [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling) for the error classes.
 
-## How do I change response validation?
+## Custom response validation
 
 Every action accepts an optional `schema` parameter.
 
@@ -348,7 +346,7 @@ DEBUG=phala::api-client node your-script.js
 | `PHALA_CLOUD_API_KEY` | API key for authentication |
 | `PHALA_CLOUD_API_PREFIX` | Base URL for the API |
 
-## How do I verify webhook signatures?
+## Webhook verification
 
 Webhook helpers are exported from a separate subpath so browser builds do not pull in `node:crypto`:
 
@@ -380,5 +378,4 @@ See [Webhooks](/phala-cloud/references/webhooks) for payload format and delivery
 - [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling)
 - [Webhooks](/phala-cloud/references/webhooks)
 - [Cloud API Reference](/phala-cloud/phala-cloud-api/overview)
-- [Billing Balance](/phala-cloud/phala-cloud-api/balance)
-- [Balance API Migration Guide](/phala-cloud/references/balance-api-migration)
+- [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance)

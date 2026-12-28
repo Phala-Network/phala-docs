@@ -93,9 +93,7 @@ client = create_client(
 
 ## Verifying Authentication
 
-Call `get_current_user()` to check that the credentials work.
-
-Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits those fields completely. See the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Call `get_current_user()` to verify credentials. Do not read workspace balances from `get_current_user()` (version `2027-01-25` omits billing fields from identity responses). See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 <CodeGroup>
 

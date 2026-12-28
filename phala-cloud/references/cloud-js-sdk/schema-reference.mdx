@@ -5,9 +5,9 @@ description: Zod schemas for Phala Cloud API responses in the JavaScript SDK, by
 
 The SDK validates each response with a Zod schema for the client's API version. On `2026-11-11` and later, CVM detail is `CvmInfoDetailV20261111` and omits `compose_file` unless you pass `include_compose: true`.
 
-See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior. For identity `credits` and billing fields, see [Billing Balance](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior. For identity `credits` and billing fields, see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
-## How do I change response validation?
+## Schema validation
 
 By default, every action validates against the version-specific schema. You can pass your own:
 
@@ -25,7 +25,7 @@ const user = await client.getCurrentUser({ schema: MySchema });
 const raw = await client.getCurrentUser({ schema: false });
 ```
 
-## Why is compose_file missing?
+## CVM compose file behavior (`2026-11-11`+)
 
 On API version `2026-11-11` and later, `getCvmInfo` omits `compose_file` unless you pass `include_compose: true`:
 
@@ -38,15 +38,11 @@ const cvm = await client.getCvmInfo({
 
 The typed detail is `CvmInfoDetailV20261111`. It matches the `2026-05-22` nested CVM detail, with `compose_file` absent by default.
 
-## Where are the balance fields?
+## Billing balance and identity schemas
 
-Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
+The next `@phala/cloud` release adds `BillingBalanceSnapshotSchema` (for `GET /api/v1/billing/balance` on `2026-12-25`+) and `CurrentUserV20270125Schema` (identity responses without `credits` on `2027-01-25`+).
 
-API version `2026-12-25` is already live and is the active platform default. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits `credits` from identity responses.
-
-The next `@phala/cloud` release adds `BillingBalanceSnapshotSchema` and `CurrentUserV20270125Schema`, and defaults to `2026-12-25`. Until you upgrade, already-installed versions still send an older default and fall back to it for unlisted dates.
-
-See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Do not read workspace balances from `CurrentUserV20260121.credits`. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ## Version `2026-01-21`
 
@@ -380,7 +376,7 @@ Legacy CVM detail for single-CVM endpoints.
 }
 ```
 
-## How do I import schemas?
+## Import schemas
 
 All Zod schemas are exported from `@phala/cloud`:
 
@@ -427,5 +423,4 @@ const cvm = await client.getCvmInfo({ id: "cvm-abc123" }, { schema: MyCvmSchema 
 
 - [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning)
 - [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling)
-- [Billing Balance](/phala-cloud/phala-cloud-api/balance)
-- [Balance API Migration Guide](/phala-cloud/references/balance-api-migration)
+- [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance)

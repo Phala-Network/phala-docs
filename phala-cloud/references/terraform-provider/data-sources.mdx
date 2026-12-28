@@ -7,15 +7,13 @@ The Phala Cloud provider includes seven read-only data sources, plus upcoming `p
 
 ## phala_billing_balance (upcoming)
 
-Use `phala_billing_balance` for balance checks instead of `phala_account` credits. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
-
-The API server already defaults to `2026-12-25`. The next Terraform provider release will default to `2026-12-25` and add `phala_billing_balance`. API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25 and omits billing fields from identity responses completely.
+Added in the next Terraform provider release (which also updates the provider default `api_version` to `2026-12-25`). Use `phala_billing_balance` instead of reading `credit_*` attributes on `phala_account`.
 
 ```hcl
 data "phala_billing_balance" "current" {}
 ```
 
-Requires a workspace API key with `usage:read`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Requires a workspace API key. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ## phala_account
 

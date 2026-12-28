@@ -5,7 +5,7 @@ description: Check the current identity and revoke the API key in use with the C
 
 Use `getCurrentUser()` to confirm the key and read the signed-in user and workspace. Do not use it for the amount on the Billing page.
 
-## How do I check who I am?
+## getCurrentUser
 
 `GET /auth/me`
 
@@ -33,19 +33,17 @@ The `2025-10-28` response is flat. Versions `2026-01-21` through `2026-12-25` ne
 
 See the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference) for the typed shapes.
 
-## Where do I read the balance?
+## getBillingBalance (upcoming)
 
-Use `GET /api/v1/billing/balance` for balance checks. Do not read billing fields from `/auth/me` or `/auth/authenticated`.
-
-The API server already defaults to `2026-12-25`. The next `@phala/cloud` release will default to `2026-12-25` and add `getBillingBalance()`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`.
+Use `getBillingBalance()` in the next `@phala/cloud` release for workspace balance checks instead of `getCurrentUser()`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`.
 
 ```typescript
 const result = await client.getBillingBalance({ version: "2026-12-25" });
 ```
 
-Use a workspace API key with `usage:read`. See [Billing Balance & Auth API](/phala-cloud/phala-cloud-api/balance) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Requires a workspace API key. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
-## How do I revoke this API key?
+## revokeCurrentApiToken
 
 `DELETE /tokens/self`
 

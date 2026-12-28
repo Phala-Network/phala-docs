@@ -85,7 +85,7 @@ client = create_client(
 | `bearer_token` | `str` | `PHALA_OIDC_TOKEN` env var | Bearer token; API key takes precedence |
 | `workspace` | `str` | `PHALA_CLOUD_WORKSPACE` env var | Workspace slug |
 | `base_url` | `str` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `2026-12-25` in the next release | Exact `X-Phala-Version` date. Your installed SDK may send an earlier default. |
+| `version` | `ApiVersion` | `2026-11-11` (`2026-12-25` next release) | `X-Phala-Version` date from `SUPPORTED_API_VERSIONS`. |
 | `timeout` | `float` | `60.0` | Request timeout in seconds |
 | `use_cookie_auth` | `bool` | `False` | Use cookie-based auth instead of API key |
 | `headers` | `dict[str, str]` | `None` | Additional request headers |
@@ -104,11 +104,9 @@ client = create_client(
 
 ### API Versions
 
-The API server already defaults to `2026-12-25`. The next Python SDK release will default to `2026-12-25`, add `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and add `get_billing_balance(version=...)`.
+Current `phala-cloud` releases default to `2026-11-11`. The next release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `get_billing_balance(version=...)`.
 
-The SDK sends `X-Phala-Version` on every request. Pass a date in your installed package's `SUPPORTED_API_VERSIONS` as `version`, or call `with_version()` on an existing client. Dates not in `SUPPORTED_API_VERSIONS` fall back to the installed `DEFAULT_API_VERSION`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`.
-
-API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25. It omits billing fields from `GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated`. Use `GET /api/v1/billing/balance` for balance checks. See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+Pass a date in `SUPPORTED_API_VERSIONS` via `version` or `with_version()`; unlisted dates fall back to the installed package's `DEFAULT_API_VERSION`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`. See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ```python
 from phala_cloud import SUPPORTED_API_VERSIONS, DEFAULT_API_VERSION
@@ -179,8 +177,8 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 
 | Method | Description |
 |--------|-------------|
-| `get_current_user()` | Get the current identity and workspace. Do not read balance here. [Migrate balance checks](/phala-cloud/references/balance-api-migration) before upgrading. |
-| `get_billing_balance()` / `safe_get_billing_balance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`; requires `usage:read`) |
+| `get_current_user()` | Get the current identity and workspace. Do not read balance here; see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance). |
+| `get_billing_balance()` / `safe_get_billing_balance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`) |
 | `revoke_current_api_token()` | Revoke the token used for the request |
 
 ### CVM Query

@@ -87,9 +87,9 @@ Each call to `WithHeader` adds one header. You can call it multiple times to set
 
 ## API Versioning
 
-The API server already defaults to `2026-12-25`. The next Go SDK release will default to `2026-12-25` and add `GetBillingBalance(ctx)`. Until you upgrade, already-installed versions still send an older default unless you pass the version explicitly.
+Current Go SDK releases default to `2026-11-11`; the next release defaults to `2026-12-25` and adds `GetBillingBalance(ctx)`.
 
-The client sends `X-Phala-Version` on every request, except methods pinned to a specific version (such as KMS contract methods, `*V20260121` methods, and log helpers). `WithAPIVersion` forwards any valid `YYYY-MM-DD` date as-is, so you can select `2026-12-25` now or preview `2027-01-25`:
+`WithAPIVersion` forwards any valid `YYYY-MM-DD` date as `X-Phala-Version` on every request, except methods pinned to a specific version (such as KMS contract methods, `*V20260121` methods, and log helpers):
 
 ```go
 client, err := phala.NewClient(
@@ -98,7 +98,7 @@ client, err := phala.NewClient(
 )
 ```
 
-API version `2027-01-25` is scheduled to become the platform default at 00:00 UTC on 2027-01-25. It omits billing fields from `GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated`. Use `GET /api/v1/billing/balance` for balance checks. See [API Versioning](/phala-cloud/phala-cloud-api/api-versioning) and the [Balance API Migration Guide](/phala-cloud/references/balance-api-migration).
+See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) for platform release rules and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for workspace balance checks.
 
 ## Custom HTTP Client
 

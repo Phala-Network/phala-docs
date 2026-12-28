@@ -35,7 +35,7 @@ Run `terraform init` to download the provider binary.
 The provider authenticates with a Phala Cloud API key. You can get one from the dashboard:
 
 1. Sign in at [cloud.phala.com](https://cloud.phala.com).
-2. Go to **Settings** then **API Keys**.
+2. Open **Tokens** in your workspace.
 3. Create a key and export it in your shell:
 
 ```bash
@@ -50,8 +50,8 @@ The provider reads `PHALA_CLOUD_API_KEY` automatically. You can also set `api_ke
 |-----------|------|-------------|
 | `api_key` | String, Sensitive | Phala Cloud API key. Falls back to `PHALA_CLOUD_API_KEY` env var. |
 | `api_prefix` | String | API base URL. Falls back to `PHALA_CLOUD_API_PREFIX`. Most users do not need this. |
-| `api_version` | String | Exact date sent as `X-Phala-Version` for all provider requests. The API server already defaults to `2026-12-25`; set this to opt in explicitly or preview `2027-01-25`. |
-| `timeout_seconds` | Number | HTTP timeout in seconds. |
+| `api_version` | String | Exact `YYYY-MM-DD` date sent as `X-Phala-Version` for all provider requests (defaults to `2026-11-11`; `2026-12-25` in the next release). |
+| `timeout_seconds` | Number | HTTP timeout in seconds (default: `30`). |
 
 ```hcl
 # Explicit configuration (usually not needed)
