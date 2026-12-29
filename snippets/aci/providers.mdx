@@ -76,8 +76,9 @@ Notes:
   by `privatemode-proxy/co-deployed-contrast/v1`, based on its co-deployed proxy and channel binding.
 - **`no_unattested_accelerators`** is hardware-proven for Phala when the attested VM configuration
   passes in no NVSwitches and turns hotplug off, and dstack OS attested every GPU at boot in per-GPU
-  confidential-computing mode (or the CVM has no GPUs). Protected PCIe mode, NVSwitches passed in,
-  or hotplug on leave it `Unknown`. Tinfoil's claim is verifier-derived: its verified router has
+  confidential-computing mode (or the CVM has no GPUs). The gateway's Rapid channel also asserts it
+  when dstack OS attested all 8 GPUs and 4 NVSwitches of a machine in Protected PCIe mode; the Stable
+  channel does not yet. Any other NVSwitches passed in, or hotplug on, leave it `Unknown`. Tinfoil's claim is verifier-derived: its verified router has
   no GPU and debug off, and its signed code forwards only to enclaves it verifies, which attest
   every GPU at boot. Chutes never asserts it: the claim is refuted when the GPUs'
   signed reports show Protected PCIe mode, because NVLink traffic is then unencrypted and passes
