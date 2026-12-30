@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 80bf168881d1a064802a1c7ebb631f50b2ec7787. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at 3eb8f5146b34a68d885a0d642e3d22a7562b7ec1. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -3930,6 +3930,40 @@ components:
           description: >-
             Providers to skip for this request. A name that does not serve the model has no
             effect. `phala` cannot be ignored; ignoring it returns `404`.
+        quantizations:
+          type: array
+          items:
+            type: string
+            enum: [int4, int8, fp4, mxfp4, nvfp4, fp6, fp8, mxfp8, fp16, bf16, fp32, unknown]
+          example: [nvfp4, fp8]
+          description: >-
+            Quantization levels allowed for this request, as in the `quantization` of
+            [the model's endpoints](/api-reference/endpoints/list-all-endpoints-for-a-model).
+            `unknown` selects the providers whose `quantization` is `null`. Returns `404` if no
+            provider is left, or if `phala` serves the model at another level.
+        max_price:
+          type: object
+          example: { prompt: 2, completion: 5 }
+          description: >-
+            The highest price you accept. Returns `404` if no provider is within every limit, or
+            if `phala` serves the model above one. Cache rates are not limited.
+          properties:
+            prompt:
+              type: [number, string]
+              description: Input price in USD per million tokens.
+            completion:
+              type: [number, string]
+              description: Output price in USD per million tokens.
+            image:
+              type: [number, string]
+              description: Price in USD per image.
+        sort:
+          type: [string, object]
+          example: price
+          description: >-
+            `price`, or `{"by": "price"}`, tries the cheapest provider first, after `phala` when it
+            serves the model. The `:floor` suffix on the model name does the same. Other values
+            have no effect.
         zdr:
           type: boolean
           default: false
