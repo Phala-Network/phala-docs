@@ -14,11 +14,11 @@ Who knows the ticket:
 
 You never see it. The dashboard and the API show only its hash. On Onchain KMS, your app contract stores only the hash.
 
-Launch tickets are a dstack feature, added in dstack 0.6.5. To start using them on Phala Cloud, your CVMs need dstack OS 0.6.7 or newer.
+Launch tickets are a dstack feature, added in dstack 0.6.5. The dstack OS version you need depends on your KMS. See [Which dstack versions support launch tickets?](#which-dstack-versions-support-launch-tickets)
 
 ## Do I need to do anything?
 
-On Phala KMS, no. Phala Cloud decides whether a ticket is required, and your app starts using one at a later boot on dstack OS 0.6.7 or newer. See [How do I start using a launch ticket on Phala KMS?](#how-do-i-start-using-a-launch-ticket-on-phala-kms)
+On Phala KMS, no. Phala Cloud turns launch tickets on. A CVM that is running at that moment has no ticket until it restarts once. Phala Cloud starts checking tickets only after every running CVM of the app has restarted. See [How do I start using a launch ticket on Phala KMS?](#how-do-i-start-using-a-launch-ticket-on-phala-kms)
 
 On Onchain KMS, yes. Your app contract (DstackApp) decides whether a ticket is required, and it does not require one until you turn it on. To use one, create a ticket, add its hash to the contract and require it. See [How do I start using a launch ticket on Onchain KMS?](#how-do-i-start-using-a-launch-ticket-on-onchain-kms)
 
@@ -61,15 +61,23 @@ No. The ticket is not a key, and your app's keys do not depend on it, so a new t
 
 ### How do I start using a launch ticket on Phala KMS?
 
-Your app starts using one the next time one of its CVMs boots, if the boot can get a ticket. A boot is a create, start, restart, update, OS upgrade or recovery after a node failure. Moving a CVM to another node or KMS is not a boot. The CVM gets a ticket at its next start.
+You do not have to start it yourself. Phala Cloud is turning on launch tickets for existing Phala KMS apps. An app qualifies when all its CVMs run dstack OS 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line, on nodes that support launch tickets.
 
-A running CVM only reads a ticket when it boots. If another CVM of the app were still running without one, it would lose access to keys. So a boot starts your app on launch tickets only when all of these are true:
+A running CVM only reads a ticket when it boots. So after Phala Cloud turns it on:
+
+- Restart each running CVM once. Until then it has no ticket.
+- A stopped CVM gets the ticket at its next start.
+- Phala Cloud starts checking tickets only after every running CVM of the app has restarted.
+
+Once launch tickets are on, you cannot turn them off, and the app cannot move to another KMS.
+
+An app that does not use launch tickets yet can also start by itself. This happens at a boot on dstack OS 0.6.7 or newer. A boot is a create, start, restart, update, OS upgrade or recovery after a node failure. Moving a CVM to another node or KMS is not a boot. All of these must be true:
 
 - The CVM uses Phala KMS.
-- The CVM runs dstack OS 0.6.7 or newer, on a node that supports launch tickets.
-- Every other CVM of the app is stopped, and each of them also runs dstack OS 0.6.7 or newer on such a node.
+- The booting CVM runs dstack OS 0.6.7 or newer, on a node that supports launch tickets.
+- Every other CVM of the app is stopped. Each of them runs dstack OS 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line, on such a node.
 
-If a boot does not meet these rules, the app keeps working without a ticket, and the next boot checks again. To start using tickets, upgrade every CVM of the app to dstack OS 0.6.7 or newer, stop them all, then start them.
+If a boot does not meet these rules, the app keeps working without a ticket, and the next boot checks again.
 
 ### Is there one ticket per CVM on Phala KMS?
 
@@ -91,7 +99,7 @@ Open your app in the dashboard:
 
 ### What happens to a CVM on an older image on Phala KMS?
 
-Before your app uses launch tickets, a CVM on an image older than dstack OS 0.6.7 keeps the app from starting on them. See [How do I start using a launch ticket on Phala KMS?](#how-do-i-start-using-a-launch-ticket-on-phala-kms)
+It keeps working without a ticket. This applies to an image older than dstack OS 0.6.5, or older than 0.5.15 on the 0.5 line. While your app has such a CVM, the app does not start using launch tickets. To use them, upgrade that CVM.
 
 Once your app uses launch tickets, a deploy to an image or node without launch ticket support fails with `ERR-03-071`: "This app requires launch tickets. Select a compatible VMM, image, and KMS."
 
@@ -105,7 +113,7 @@ Starting or restarting the CVM does not bring the ticket back. To get a new tick
 
 ### Can I turn it off on Phala KMS?
 
-No. Once an app uses launch tickets, it always does. Every later deploy needs an image and node that support them.
+No. Once an app uses launch tickets, it always does. Every later deploy needs an image and node that support them. The app also cannot move to another KMS.
 
 ## How does it work on Onchain KMS?
 
@@ -171,7 +179,7 @@ On Onchain KMS, the CVM booted without the ticket. Upgrade it to dstack OS 0.6.7
 
 | | Phala KMS | Onchain KMS |
 | --- | --- | --- |
-| OS image to start using tickets | 0.6.7 or newer | 0.6.7 or newer |
+| OS image to start using tickets | Turned on by Phala Cloud: 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line. Started by a boot: 0.6.7 or newer | 0.6.7 or newer |
 | OS image once the app uses tickets | 0.6.5 or newer, or 0.5.15 or newer on the 0.5 line | 0.6.7 or newer |
 | App contract | Not used | Implementation from dstack 0.6.5 or newer |
 | Node and KMS | Phala Cloud keeps them up to date | Phala Cloud keeps the nodes up to date |
