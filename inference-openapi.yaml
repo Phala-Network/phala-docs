@@ -1,4 +1,4 @@
-# Synced from redpill-ai/redpill-docs openapi.yaml at 3eb8f5146b34a68d885a0d642e3d22a7562b7ec1. Edit it there.
+# Synced from redpill-ai/redpill-docs openapi.yaml at 3208f9038b9960865a0b7c95380b018d9341e237. Edit it there.
 openapi: 3.1.0
 info:
   title: RedPill AI API
@@ -148,8 +148,6 @@ paths:
           The providers, prices, and visibility are the ones the catalog gives the same caller:
           send a [subscription key](/get-started/subscriptions#create-a-subscription-key) as a
           bearer token to see the endpoints for that key, as on the model list.
-
-          Every endpoint of a model carries the model's own specs and price.
 
           ## Performance figures
 
@@ -2987,8 +2985,8 @@ components:
         pricing:
           type: object
           description: >-
-            Prices in USD per token, as in the model list. Omitted for a subscription key that
-            cannot use the balance.
+            Prices in USD per token at this provider, which can differ from the model list. Omitted
+            for a subscription key that cannot use the balance.
           properties:
             prompt: { type: string }
             completion: { type: string }
