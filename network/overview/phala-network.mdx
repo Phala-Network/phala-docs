@@ -9,7 +9,7 @@ Confidential AI inference stands as a cornerstone for safeguarding sensitive dat
 
 ## **What Sets Phala Apart:**
 
-* **We Don't Trust Any Provider**: Our **security model** goes beyond traditional cloud solutions (e.g., AWS, Azure, GCP). **Phala does not trust any cloud platform, hardware provider, or even its users,** ensuring true zero-trust.
+* **You Don't Have to Trust the Cloud**: Our **security model** goes beyond traditional cloud solutions (e.g., AWS, Azure, GCP). **You do not need to trust the cloud platform or its operator.** You do trust the vendor of the TEE hardware, such as Intel or NVIDIA.
 * **User-Friendly & Affordable**: With **easy integration**, developers can migrate their **Web2 software** into a zero-trust environment. By using TEE as part of our hybrid infrastructure, developers can select the **level of proof** they need based on their use case, making the system both flexible and affordable.
 * **Web3 Standard Compatibility**: Phala is fully **decentralized, privacy-focused**, and auditable. Our SDK enables your programs to **easily integrate with blockchains**, providing seamless co-processing and interaction with Web3 systems.
 
@@ -21,15 +21,15 @@ Confidential AI inference stands as a cornerstone for safeguarding sensitive dat
 </Frame>
 
 * Phala introduces a **new root-of-trust** beyond traditional hardware-based models.
-* We implement a combination of **TEE, MPC, ZKP (FHE)** and **blockchain game theory** to build this **new root-of-trust**.
+* It combines **TEE-based key management** with **on-chain governance**.
 * Our system offers **auditable computation**, ensuring that anyone can verify the integrity of execution results, creating a **tamper-proof** environment.
 
 ## **The Solution**
 
 Phala provides a comprehensive suite of tools and infrastructure to make zero-trust computing **easy to access**, **build**, and **verify**:
 
-* **Easy Access to Computers**: [Phala Cloud](https://cloud.phala.com/register?invite=PHALAWIKI) provides access to TEE hardware, including **Intel TDX**, **Intel SGX**, **AMD SEV**, and **NVIDIA H100/H200 (TEE)**, offering secure and verifiable computation at scale. Phala Cloud supports deployment of any Docker application into TEE environments, making it easy to migrate existing workloads to confidential computing.
-* **Easy to Build**: [dstack](/dstack/overview) is the TEE SDK developed by Phala and Flashbots jointly
+* **Easy Access to Computers**: [Phala Cloud](https://cloud.phala.com/register?invite=PHALAWIKI) provides access to TEE hardware, including **Intel TDX** CPUs and **NVIDIA H200, B200, and B300** GPUs in confidential computing mode, offering secure and verifiable computation at scale. Phala Cloud supports deployment of any Docker application into TEE environments, making it easy to migrate existing workloads to confidential computing.
+* **Easy to Build**: [dstack](/dstack/overview) is an open-source TEE SDK. Phala started it, with contributions from Flashbots and others
   * **Docker / VM migration into TEE**, allowing developers to move existing workloads into a zero-trust environment.
   * **Serverless edge functions**: Leverage pre-built templates to create **serverless, privacy-preserving functions** that run in secure TEEs.
 * **Easy to Prove**: Phala offers **on-chain attestation** for auditable logs of off-chain computations, ensuring integrity and transparency. Developers can prove the correctness of their computations in a verifiable, decentralized way.
