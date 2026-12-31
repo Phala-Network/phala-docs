@@ -41,6 +41,8 @@ The two clients derive different keys from the same name. Once a wallet or data 
 
 Python uses the same names in snake case, for example `get_key`.
 
+On dstack OS 0.6.0 or newer:
+
 <CodeGroup>
 
 ```javascript JavaScript
@@ -59,6 +61,26 @@ result = client.get_key('wallet/ethereum/v1', 'secp256k1')
 
 </CodeGroup>
 
+On dstack OS 0.5.x, with SDK 0.6:
+
+<CodeGroup>
+
+```javascript JavaScript
+import { DstackClientV0 } from '@phala/dstack-sdk';
+
+const client = new DstackClientV0();
+const { key } = await client.getKey('wallet/ethereum/v1');
+```
+
+```python Python
+from dstack_sdk import DstackClientV0
+
+client = DstackClientV0()
+key = client.get_key('wallet/ethereum/v1').decode_key()
+```
+
+</CodeGroup>
+
 `attest()` and `getQuote()` take at most 64 bytes and do not hash for you, unlike `tdxQuote(data, 'sha256')`. Hash longer data first. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation).
 
 ## Move your wallets
@@ -69,6 +91,42 @@ Older wallets made with `deriveKey()` are not safe. Move their funds first, and 
 
 1. Create the new wallet from `getKey()`. See [Create Crypto Wallets](/phala-cloud/key-management/create-crypto-wallet).
 2. Send a small test transfer to the new wallet, then send it on from there. This confirms that you control the new wallet.
-3. Transfer the rest of the funds with your old code. Keep its SDK version and the `tappd.sock` mount until you finish.
+3. Transfer the rest of the funds with your old code. See [Reach an old wallet](#reach-an-old-wallet).
 4. Update every reference to the old address.
 5. Remove the old code after you confirm that the old wallets are empty.
+
+### Reach an old wallet
+
+`getKey()` never returns the address of a v0.3 wallet, whichever client or helper you use. Only `deriveKey()` does:
+
+- Install SDK 0.5.x: `@phala/dstack-sdk@0.5.8` for JavaScript or `dstack-sdk==0.5.4` for Python. In SDK 0.6, the wallet helpers throw an error on `deriveKey()` keys.
+- Keep `/var/run/tappd.sock` mounted.
+- Use the same path, subject and helper as before. The old raw helper and the `Secure` helper turn the same `deriveKey()` key into two different addresses.
+
+<CodeGroup>
+
+```javascript JavaScript
+import { TappdClient } from '@phala/dstack-sdk';
+import { toViemAccount } from '@phala/dstack-sdk/viem';
+
+const client = new TappdClient();
+// Use toViemAccountSecure if your old code did.
+const account = toViemAccount(await client.deriveKey('wallet'));
+
+console.log('Old address:', account.address);
+```
+
+```python Python
+from dstack_sdk import TappdClient
+from dstack_sdk.ethereum import to_account
+
+client = TappdClient()
+# Use to_account_secure if your old code did.
+account = to_account(client.derive_key('wallet'))
+
+print(f'Old address: {account.address}')
+```
+
+</CodeGroup>
+
+For Solana, use `toKeypair` or `toKeypairSecure` (`to_keypair` or `to_keypair_secure` in Python). Check that the address matches your old wallet before you transfer anything.
