@@ -25,7 +25,7 @@ resource "phala_app" "hello" {
   name      = "hello-phala"
   size      = "tdx.medium"
   region    = "US-WEST-1"
-  image     = "dstack-0.6.7"
+  image     = "dstack-0.6.9"
   disk_size = 40
 
   docker_compose = <<-YAML
@@ -237,7 +237,7 @@ Pin a deployment to a specific worker node when you need deterministic hardware 
 
 ```hcl
 data "phala_nodes" "west" {
-  region = "us-west"
+  region = "US-WEST-1"
 }
 
 resource "phala_app" "pinned" {

@@ -156,7 +156,7 @@ output "image_slugs" {
 ```
 
 <Warning>
-Use the full image slug (e.g. `dstack-dev-0.5.7-9b6a5239`), not a shortened version like `dstack-dev` or `dstack-dev-0.5.7`. Shortened slugs are not accepted by the API.
+Use the full image slug (e.g. `dstack-0.6.9`), not a shortened version like `dstack`. Shortened slugs are not accepted by the API.
 </Warning>
 
 ### Input Attributes
@@ -186,7 +186,7 @@ Lists available worker nodes for CVM placement. Use this when you need to pin a 
 
 ```hcl
 data "phala_nodes" "west" {
-  region = "us-west"
+  region = "US-WEST-1"
 }
 
 output "node_names" {
@@ -198,7 +198,7 @@ output "node_names" {
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
-| `region` | String | Optional region filter. |
+| `region` | String | Optional region filter. Must match the full region slug, such as `US-WEST-1`. |
 | `support_onchain_kms` | Boolean | Optional filter for nodes that support on-chain KMS. |
 
 ### Output: `nodes` List

@@ -12,7 +12,7 @@ resource "phala_app" "web" {
   name      = "power-demo"
   size      = "tdx.medium"
   region    = "US-WEST-1"
-  image     = "dstack-0.6.7"
+  image     = "dstack-0.6.9"
   disk_size = 40
 
   docker_compose = <<-YAML
@@ -38,7 +38,7 @@ In this example, the app is created in a running state by default, then `phala_c
 `cvm_id` and `state` (`"running"` or `"stopped"`) are required. For every attribute, see the [registry reference](https://registry.terraform.io/providers/phala-network/phala/latest/docs/resources/cvm_power).
 
 <Note>
-Setting `wait_for_state = true` is recommended. Without it, Terraform marks the resource as converged immediately after issuing the start/stop API call, even if the CVM has not finished transitioning.
+`wait_for_state` is `true` by default. With `false`, Terraform marks the resource as converged immediately after issuing the start/stop API call, even if the CVM has not finished transitioning.
 </Note>
 
 ## Behavior

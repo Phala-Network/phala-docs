@@ -14,7 +14,7 @@ resource "phala_app" "web" {
   name      = "web-app"
   size      = "tdx.medium"
   region    = "US-WEST-1"
-  image     = "dstack-0.6.7"
+  image     = "dstack-0.6.9"
   disk_size = 40
 
   env = {
@@ -39,7 +39,7 @@ resource "phala_app" "web" {
 }
 ```
 
-`name`, `size` and `docker_compose` are required. Discover valid values for `size`, `region`, `image` and `node` with the [data sources](/phala-cloud/references/terraform-provider/data-sources). Set `wait_for_ready = true` for production: without it, Terraform returns right after the API call, and resources that use the endpoint may see incomplete values.
+`name`, `size` and `docker_compose` are required. Discover valid values for `size`, `region`, `image` and `node` with the [data sources](/phala-cloud/references/terraform-provider/data-sources). By default, Terraform waits until the CVM is running, for up to `wait_timeout_seconds` (600). With `wait_for_ready = false`, it returns right after the API call, and resources that use the endpoint may see incomplete values.
 
 ## Run several CVMs
 
