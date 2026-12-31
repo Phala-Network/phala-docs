@@ -20,7 +20,7 @@ and choose whether the reasoning text comes back. A model supports it when its
 `effort` is one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`. The OpenAI-style
 `reasoning_effort` field is accepted as an alias; if both are sent they must match.
 
-Each model lists the efforts it supports in `reasoning.supported_efforts` in the
+When a model states the efforts it supports, they are in `reasoning.supported_efforts` in the
 [catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models). When
 `reasoning.mandatory` is `true`, as on `z-ai/glm-5.3`, reasoning cannot be turned off, and `none`
 returns `400`.
