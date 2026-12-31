@@ -29,6 +29,7 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 | `init_scripts` | `string[]` | No | [Init scripts](/phala-cloud/cvm/advanced-settings#init-scripts) the CVM runs on every boot. The list is the whole set. `env_merge` has [requirements](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#env-merge-requirements). |
 | `launch_token` | `string` | No | Launch token, at least 32 bytes, that the CVM must have on every boot. See [Launch Token](/phala-cloud/cvm/launch-token). |
 | `generate_launch_token` | `boolean` | No | Have Phala Cloud generate the launch token for a new app, or use the app's existing token. A new token is returned once, as `launch_token` in the commit response. |
+| `gpu_rental` | `object` | No | GPU rental terms to use if no matching GPU is free for immediate creation. All fields are optional: `sku_price_id`, `plan` (`"on_demand"` or `"commitment"`), `commitment_days`, `auto_renew`, `requested_start_time`. Committing the result places a paid order. See [GPU rental orders](/phala-cloud/references/cloud-js-sdk/commit-cvm-provision#gpu-rental-orders). |
 | `annotations` | `Record<string, string>` | No | Host-side settings for tools on the node, not measured. Needs a feature flag (`ERR-03-049` without it) and dstack VMM 0.6.1 or newer on the node (`ERR-03-050`). See [Annotations](/phala-cloud/cvm/advanced-settings#annotations). |
 | `compose_file_raw` | `string` | No | A whole app-compose JSON file as one string, sent instead of `compose_file`. Needs a feature flag. Phala Cloud parses it with the same rules and writes it the same way, so the compose hash comes from that output, not from your bytes. See [Raw app-compose input](/phala-cloud/cvm/advanced-settings#raw-app-compose-input). |
 
@@ -58,6 +59,7 @@ Provisions a new CVM. This is the **first phase** of the two-phase deployment fl
 | `device_id` | `string?` | Device ID for on-chain KMS |
 | `fmspc` | `string?` | FMSPC of the selected node |
 | `os_image_hash` | `string?` | OS image hash |
+| `gpu_rental_quote` | `object?` | Present when the commit will place a GPU rental order: `hourly_rate`, `provisioning_fee`, `prepaid_usage`, `upfront_charge`, `available_balance` and `shortfall` in USD, plus the plan. |
 | `instance_type` | `string?` | Selected instance type |
 | `node_id` | `number?` | Selected node ID |
 

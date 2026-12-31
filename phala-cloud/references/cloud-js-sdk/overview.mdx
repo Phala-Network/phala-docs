@@ -53,7 +53,7 @@ const client = createClient();
 const client = createClient({
   apiKey: "phak_your_api_key",
   baseURL: "https://cloud-api.phala.com/api/v1",
-  version: "2026-11-11",
+  version: "2026-12-25",
   timeout: 60000,
 });
 ```
@@ -64,7 +64,7 @@ const client = createClient({
 |--------|------|---------|-------------|
 | `apiKey` | `string` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `baseURL` | `string` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `version` | `ApiVersion` | `2026-11-11` (`2026-12-25` next release) | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to send |
+| `version` | `ApiVersion` | `2026-12-25` | [API version](/phala-cloud/references/cloud-js-sdk/api-versioning) to send |
 | `timeout` | `number` | `60000` | Request timeout in milliseconds |
 | `useCookieAuth` | `boolean` | `false` | Use cookie-based auth instead of API key |
 | `headers` | `Record<string, string>` | | Additional request headers |
@@ -83,9 +83,9 @@ const client = createClient({
 
 ## API versioning
 
-Current `@phala/cloud` releases default to `2026-11-11`. The next release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `getBillingBalance()`.
+`@phala/cloud` 0.9.0 defaults to `2026-12-25` and accepts every date from `2025-10-28` to `2027-01-25`.
 
-Configure `version` on the client, or override a single balance call with `getBillingBalance({ version: "2026-12-25" })` once released. See [JavaScript SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
+Configure `version` on the client, or override a single balance call with `getBillingBalance({ version: "2026-11-11" })`. See [JavaScript SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ## Tree-shaking with `createBaseClient`
 
@@ -124,7 +124,7 @@ Actions marked with **V** return different response types depending on the clien
 | Method | Description |
 |--------|-------------|
 | `getCurrentUser()` **V** | Get the current identity and workspace. Do not read balance here; see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance). |
-| `getBillingBalance()` / `safeGetBillingBalance()` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`). Pin one request with `{ version: "2026-12-25" }`. |
+| `getBillingBalance()` / `safeGetBillingBalance()` | Get workspace billing balance (`GET /api/v1/billing/balance`). Needs the `usage:read` scope. Pin one request with `{ version: "2026-12-25" }`. |
 
 ### CVM Query
 

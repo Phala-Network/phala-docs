@@ -4,7 +4,7 @@ sidebarTitle: API Versioning
 description: How the JavaScript SDK selects an API version and types the response.
 ---
 
-The SDK sends `X-Phala-Version` on every request and types responses to match. Current published releases default to `2026-11-11`; the next `@phala/cloud` release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `SUPPORTED_API_VERSIONS`, and adds `getBillingBalance()`. Unlisted dates passed to `createClient({ version })` fall back to the installed package's default.
+The SDK sends `X-Phala-Version` on every request and types responses to match. `@phala/cloud` 0.9.0 defaults to `2026-12-25`. Unlisted dates passed to `createClient({ version })` fall back to the installed package's default.
 
 For header precedence, `LATEST`, response headers, previews, and sunset rules, see [API versioning](/phala-cloud/phala-cloud-api/versioning/overview). For what changed in each release, see the [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog).
 
@@ -15,7 +15,7 @@ For header precedence, `LATEST`, response headers, previews, and sunset rules, s
 | Version | Status | What the SDK types |
 |---------|--------|--------------------|
 | `2027-01-25` | Upcoming (preview open) | Identity responses omit `credits` (`CurrentUserV20270125Schema`). |
-| `2026-12-25` | Current platform default; next SDK default | `getBillingBalance()` returns the Billing page snapshot (`BillingBalanceSnapshotSchema`). |
+| `2026-12-25` | Current platform and SDK default | `getBillingBalance()` returns the Billing page snapshot (`BillingBalanceSnapshotSchema`). |
 | `2026-11-11` | Supported | `getCvmInfo` omits `compose_file` unless you pass `include_compose: true` (`CvmInfoDetailV20261111Schema`). |
 | `2026-06-23` | Supported | Contract-centric KMS API, with `V20260522` CVM and app schemas |
 | `2026-05-22` | Supported | Hashed CVM IDs and `V20260522` CVM and app schemas |
@@ -56,13 +56,13 @@ The client's `version` overrides any `X-Phala-Version` value in `config.headers`
 
 ## Override the version per request
 
-In the next SDK release, pass `version` on `getBillingBalance` to pin that single request (it accepts any valid `YYYY-MM-DD` date):
+Pass `version` on `getBillingBalance` to pin that single request (it accepts any valid `YYYY-MM-DD` date):
 
 ```typescript
 const result = await client.getBillingBalance({ version: "2026-12-25" });
 ```
 
-Until you upgrade, already-installed versions lack this method and only accept dates in their built-in `SUPPORTED_API_VERSIONS` list. Check `balance_status` in the response before reading `balance`.
+Check `balance_status` in the response before reading `balance`.
 
 A few methods pin a version themselves. See [Contract-centric KMS methods](#contract-centric-kms-methods).
 

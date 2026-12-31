@@ -213,7 +213,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-06-016` | This API key does not have the scope this request needs. `details` lists the `required_scopes`. |
 | `ERR-06-017` | This API key cannot be granted what the request asks for |
 | `ERR-06-018` | A service account cannot use this endpoint |
-| `ERR-06-019` | This operation needs a human's approval before it can run (HTTP 428). `details` has the `approval_url`. After a person approves it there, send the same request again with the `X-Phala-Approval` header set to the `approval_id`. |
+| `ERR-06-019` | This operation needs a human's approval before it can run (HTTP 428). `details` has the `approval_url`. After a person approves it there, send the same request again with the `X-Phala-Approval` header set to the `approval_id`. The CLI does not support approvals: make the change in the console, or use an API key that does not need approval. |
 | `ERR-06-020` | This approval does not match the request |
 | `ERR-06-021` | This approval cannot be used |
 | `ERR-06-022` | This approval was already used by an earlier request |

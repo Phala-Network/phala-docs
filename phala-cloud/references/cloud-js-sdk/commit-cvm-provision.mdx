@@ -29,7 +29,7 @@ Pass the `token` from the `provisionCvm` response. The `app_id` depends on the K
 | `transaction_hash` | `string` | No | Hash of the on-chain transaction (on-chain KMS only) |
 | `kms_id` | `string` | No | Deprecated. Use `kms_contract_id`. |
 
-**Returns:** `CommitCvmProvision`
+**Returns:** `CommitCvmProvision`: a CVM, or an order if the provision had a `gpu_rental_quote` (see [GPU rental orders](#gpu-rental-orders)).
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -76,6 +76,44 @@ const result = await client.commitCvmProvision({
   contract_address: deployedContract.appAuthAddress,
   deployer_address: deployedContract.deployer,
 });
+```
+
+## GPU rental orders
+
+<Warning>
+If the `provisionCvm` response has a `gpu_rental_quote`, committing it places a paid GPU rental order. Check `upfront_charge` before you commit.
+</Warning>
+
+The commit then returns an order instead of a CVM. Phala Cloud creates the CVM when it provisions the order.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `order_id` | `string` | Order ID |
+| `status` | `"pending"` | Order status |
+| `deployment_name` | `string` | Name of the deployment |
+| `requested_start_time` | `string?` | Requested start time |
+| `upfront_charge` | `string` | Upfront charge in USD |
+| `provisioning_fee` | `string` | Provisioning fee in USD |
+| `launch_token` | `string?` | A launch token generated for this app, returned once |
+
+If your Balance does not cover the upfront charge, the call throws `GpuRentalPaymentRequiredError`. Show `payment.payment_url` to the user, and check the order with `getGpuRentalStageStatus`:
+
+```typescript
+import { GpuRentalPaymentRequiredError, isCreatedGpuRentalOrder } from "@phala/cloud";
+
+try {
+  const result = await client.commitCvmProvision({ token: provision.token! });
+  if (isCreatedGpuRentalOrder(result)) {
+    console.log("Order:", result.order_id);
+  } else {
+    console.log("CVM:", result.vm_uuid);
+  }
+} catch (error) {
+  if (!(error instanceof GpuRentalPaymentRequiredError)) throw error;
+  console.log("Pay here:", error.payment.payment_url);
+  const { status } = await client.getGpuRentalStageStatus(error.payment.poll_url);
+  console.log("Status:", status);
+}
 ```
 
 ---
