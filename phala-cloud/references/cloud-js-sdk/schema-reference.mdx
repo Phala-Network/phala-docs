@@ -40,7 +40,7 @@ The typed detail is `CvmInfoDetailV20261111`. It matches the `2026-05-22` nested
 
 ## Billing balance and identity schemas
 
-The next `@phala/cloud` release adds `BillingBalanceSnapshotSchema` (for `GET /api/v1/billing/balance` on `2026-12-25`+) and `CurrentUserV20270125Schema` (identity responses without `credits` on `2027-01-25`+).
+`BillingBalanceSnapshotSchema` types `GET /api/v1/billing/balance` on `2026-12-25` and later. `CurrentUserV20270125Schema` types identity responses without `credits` on `2027-01-25`.
 
 Do not read workspace balances from `CurrentUserV20260121.credits`. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
@@ -382,9 +382,11 @@ All Zod schemas are exported from `@phala/cloud`:
 
 ```typescript
 import {
-  // Upcoming in the next SDK release
-  BillingBalanceSnapshotSchema,
+  // v2027-01-25
   CurrentUserV20270125Schema,
+
+  // v2026-12-25
+  BillingBalanceSnapshotSchema,
 
   // v2026-11-11
   CvmInfoDetailV20261111Schema,

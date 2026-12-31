@@ -19,7 +19,7 @@ Use `balance` for monitoring and alerts that should match the Billing page. Use 
 
 ## Authentication
 
-`GET /api/v1/billing/balance` requires a workspace API key (`X-API-Key`). Create workspace keys under **Tokens** in the Phala Cloud dashboard.
+`GET /api/v1/billing/balance` requires a workspace API key (`X-API-Key`). Create workspace keys under **Settings → API Tokens** in the Phala Cloud dashboard. The key needs the `usage:read` scope; otherwise the API returns `403`.
 
 - Confidential Inference API keys cannot read workspace billing data.
 - `/billing/state` requires a dashboard session and does not accept API keys.
@@ -150,7 +150,7 @@ Never treat an HTTP error as a zero balance.
 | HTTP Status | Cause | Recommended Action |
 |-------------|-------|--------------------|
 | `401 Unauthorized` | Missing, expired, or invalid `X-API-Key` | Verify credentials and retain previous alert state. |
-| `403 Forbidden` | Key is not authorized to access this workspace's billing data | Verify you are using a workspace API key with access to this workspace and retain previous alert state. |
+| `403 Forbidden` | Key lacks the `usage:read` scope or access to this workspace | Use a workspace API key with the `usage:read` scope and retain previous alert state. |
 | `404 Not Found` | Billing is not configured for the workspace | Verify workspace billing setup in the dashboard. |
 | `429 Too Many Requests` | Rate limit exceeded | Wait `Retry-After` seconds and retry with backoff. See [Rate limits](/phala-cloud/phala-cloud-api/overview#rate-limits). |
 | `5xx` | Temporary server error | Retry with backoff and retain previous alert state until recovered. |

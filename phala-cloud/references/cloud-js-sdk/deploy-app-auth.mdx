@@ -51,12 +51,19 @@ This function interacts directly with the blockchain (not the Phala Cloud API).
 
 ```typescript
 import { deployAppAuth } from "@phala/cloud";
+import { base, mainnet } from "viem/chains";
+
+// After provisionCvm with an on-chain KMS:
+const { kms_info, device_id } = provision;
+if (!kms_info || !device_id) throw new Error("Missing KMS info or device ID");
+const chain = [mainnet, base].find((c) => c.id === kms_info.chain_id);
+if (!chain) throw new Error("Unsupported KMS chain");
 
 const result = await deployAppAuth({
-  chain: kmsInfo.chain,
-  kmsContractAddress: kmsInfo.kms_contract_address,
+  chain,
+  kmsContractAddress: kms_info.kms_contract_address,
   privateKey: "0xabc123...",
-  deviceId: provision.device_id,
+  deviceId: device_id,
   composeHash: provision.compose_hash,
   onTransactionSubmitted: (hash) => {
     console.log(`Transaction submitted: ${hash}`);

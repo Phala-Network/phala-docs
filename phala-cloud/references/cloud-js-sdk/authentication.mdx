@@ -19,7 +19,7 @@ Returns the current identity and workspace. The fields below describe the `2026-
 |-------|------|-------------|
 | `user` | `object` | User info (username, email, avatar) |
 | `workspace` | `object` | Active workspace (name, slug, tier) |
-| `credits` | `object` | Present through `2026-12-25`. Do not use this for the Billing page amount. |
+| `credits` | `object?` | Present through `2026-12-25`. Do not use this for the Billing page amount. |
 
 ```typescript
 import { createClient } from "@phala/cloud";
@@ -33,15 +33,22 @@ The `2025-10-28` response is flat. Versions `2026-01-21` through `2026-12-25` ne
 
 See the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference) for the typed shapes.
 
-## getBillingBalance (upcoming)
+## getBillingBalance
 
-Use `getBillingBalance()` in the next `@phala/cloud` release for workspace balance checks instead of `getCurrentUser()`. Until you upgrade, call `GET /api/v1/billing/balance` over HTTP with `X-Phala-Version: 2026-12-25`.
+`GET /billing/balance`
+
+Returns the workspace balance shown on the Billing page. Use it for balance checks instead of `getCurrentUser()`.
 
 ```typescript
-const result = await client.getBillingBalance({ version: "2026-12-25" });
+const balance = await client.getBillingBalance();
+if (balance.balance_status === "available") {
+  console.log(balance.balance, balance.currency);
+}
 ```
 
-Requires a workspace API key. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
+To send another API version for this request only, pass `version`, for example `{ version: "2026-11-11" }`.
+
+Requires a workspace API key with the `usage:read` scope. Use `safeGetBillingBalance` to receive a safe result instead of an exception. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ## revokeCurrentApiToken
 

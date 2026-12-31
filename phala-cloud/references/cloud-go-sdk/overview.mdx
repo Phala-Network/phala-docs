@@ -167,6 +167,12 @@ The SDK automatically normalizes CVM identifiers before sending them to the API.
 | `PatchCVM(ctx, id, req)` | Multi-field update |
 | `ConfirmCVMPatch(ctx, id, req)` | Confirm patch with on-chain hash |
 | `UpdateCVMListed(ctx, id, listed)` | Update marketplace visibility in place |
+| `RedeployCVMRevision(ctx, id, revisionID, req)` | Redeploy a CVM revision |
+| `RefreshCVMInstanceID(ctx, id, opts)` | Refresh a CVM instance ID |
+| `RefreshCVMInstanceIDs(ctx, req)` | Batch refresh CVM instance IDs |
+| `GetManagedInitScripts(ctx)` | List the init scripts Phala Cloud provides |
+| `GetPreLaunchScriptUpgradeStatus(ctx, id)` | Check whether a newer official pre-launch script is available |
+| `UpgradePreLaunchScript(ctx, id, opts)` | Upgrade to the latest official pre-launch script |
 
 ### CVM Query
 
@@ -185,6 +191,14 @@ The SDK automatically normalizes CVM identifiers before sending them to the API.
 | `FetchCVMLogEntries(ctx, id, source, opts)` | Fetch container logs as entries |
 | `FollowCVMLogs(ctx, id, source, opts)` | Stream logs until the context ends |
 | `GetCVMStatusBatch(ctx, ids)` | Get typed status and resource usage for multiple CVMs |
+| `GetCVMInfoWithOptions(ctx, id, opts)` | Get CVM details, with `compose_file` if you set `IncludeCompose` |
+| `GetCVMComposeFile(ctx, id)` | Get the compose file |
+| `GetCVMDockerCompose(ctx, id)` | Get the Docker Compose YAML |
+| `GetCVMPreLaunchScript(ctx, id)` | Get the pre-launch script |
+| `GetCVMGPUStatus(ctx, id)` | Get observed GPU status. CPU-only CVMs return 404. |
+| `GetCVMOperations(ctx, id, opts)` | List the operations of a CVM, newest first |
+| `WaitForCVMFinality(ctx, id, correlationID, opts)` | Wait until the operation completes |
+| `CheckCvmIsAllowed(ctx, id, req)` | Check on-chain deployment allowance |
 
 ### Apps
 
@@ -198,6 +212,8 @@ The SDK automatically normalizes CVM identifiers before sending them to the API.
 | `RedeployAppRevision(ctx, appID, revisionID, req)` | Redeploy an app revision |
 | `GetAppAttestation(ctx, appID)` | Get app attestation |
 | `GetAppDeviceAllowlist(ctx, appID)` | Get device allowlist |
+| `CheckAppIsAllowed(ctx, appID, req)` | Check on-chain app allowance |
+| `CheckAppCvmsIsAllowed(ctx, appID)` | Batch check on-chain allowance for an app's CVMs |
 
 ### Workspaces
 
@@ -248,8 +264,16 @@ The SDK automatically normalizes CVM identifiers before sending them to the API.
 | `GetMrConfigIdHex(...)` | Compute V2 `mr_config_id` from hex inputs |
 | `GetMrConfigIdV1(composeHash)` | Compute the V1 compose-hash-only format |
 | `VerifyMrConfigId(...)` | Verify a V2 `mr_config_id` |
+| `VerifyMrConfigIdAnyVersion(...)` | Verify a V1, V2, or V3 `mr_config_id`. New TDX VMs use V3. |
 
 See [KMS](/phala-cloud/references/cloud-go-sdk/kms) for examples.
+
+### Environment Encryption
+
+| Function | Description |
+|----------|-------------|
+| `EncryptEnvVars(envs, publicKeyHex)` | Encrypt environment variables |
+| `VerifyEnvEncryptPublicKeyWithTimestamp(...)` | Verify the signature and timestamp of an env encryption public key |
 
 ### Webhook Verification
 

@@ -18,8 +18,8 @@ Under the planned support cycle, each superseded version remains supported for *
 | `2026-06-23` | Supported | `2026-11-11` | Not scheduled |
 | `2026-05-22` | Supported | `2026-06-23` | Not scheduled |
 | `2026-01-21` | Supported | `2026-05-22` | Not scheduled |
-| `2025-10-28` | Deprecated (sunset) | `2026-01-21` | Scheduled (see `Sunset` header) |
-| `2025-05-31` | Deprecated (sunset) | `2025-10-28` | Scheduled (see `Sunset` header) |
+| `2025-10-28` | Deprecated (sunset) | `2026-01-21` | 2027-01-21 00:00 UTC |
+| `2025-05-31` | Deprecated (sunset) | `2025-10-28` | 2027-01-21 00:00 UTC |
 
 ## Upcoming
 
@@ -59,7 +59,7 @@ CVM, app, and identity responses group related fields into nested objects. For e
 
 ## Deprecated and scheduled for sunset
 
-These 2025 versions are marked for sunset. Upgrade pinned API keys and clients to a supported 2026 version before retirement. Responses for deprecated versions emit `Deprecation` and `Sunset` headers; see [Deprecation and sunset](/phala-cloud/phala-cloud-api/versioning/overview#deprecation-and-sunset).
+These 2025 versions sunset on 2027-01-21 at 00:00 UTC. From then on, requests that select them return HTTP `410 Gone`. Upgrade pinned API keys and clients to a supported 2026 version before that date. Responses for deprecated versions emit `Deprecation` and `Sunset` headers; see [Deprecation and sunset](/phala-cloud/phala-cloud-api/versioning/overview#deprecation-and-sunset).
 
 ### `2025-10-28`
 

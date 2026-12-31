@@ -49,7 +49,7 @@ Returns detailed information about a specific app.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `app_id` | `string` | Yes | App identifier |
+| `appId` | `string` | Yes | App identifier |
 
 **Returns:** `AppInfo` — version-aware app details.
 
@@ -65,9 +65,43 @@ Returns the list of CVMs associated with an app.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `app_id` | `string` | Yes | App identifier |
+| `appId` | `string` | Yes | App identifier |
 
 **Returns:** Array of CVM objects.
+
+---
+
+## createAppInstance
+
+`POST /apps/{appId}/instances`
+
+Adds a CVM to an existing app. Without a compose file or compose hash, the new CVM uses the app's current configuration.
+
+**Parameters:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `appId` | `string` | Yes | App identifier |
+| `name` | `string` | No | Name of the new CVM |
+| `node` | `string` | No | Physical node name |
+| `docker_compose_file` | `string` | No | Docker Compose YAML for the new CVM |
+| `pre_launch_script` | `string` | No | Pre-launch script for the new CVM |
+| `compose_hash` | `string` | No | Compose hash of an existing revision of the app |
+| `encrypted_env` | `string` | No | Hex-encoded encrypted environment variables |
+| `os_image` | `string` | No | OS image name |
+| `token` | `string` | No | Commit token (on-chain KMS) |
+| `transaction_hash` | `string` | No | On-chain transaction hash (on-chain KMS) |
+
+**Returns:** The created CVM.
+
+**Example:**
+
+```typescript
+const cvm = await client.createAppInstance({
+  appId: "0123...cdef",
+  name: "my-app-2",
+});
+```
 
 ---
 
@@ -81,9 +115,18 @@ Returns the revision history for an app.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `app_id` | `string` | Yes | App identifier |
+| `appId` | `string` | Yes | App identifier |
+| `page` | `number` | No | Page number |
+| `page_size` | `number` | No | Items per page (max 1000) |
 
-**Returns:** Array of app revisions.
+**Returns:** `{ revisions, total, page, page_size, total_pages }`.
+
+**Example:**
+
+```typescript
+const { revisions } = await client.getAppRevisions({ appId: "0123...cdef" });
+revisions.forEach(r => console.log(r.revision_id, r.compose_hash));
+```
 
 ---
 
@@ -97,8 +140,9 @@ Returns details about a specific app revision.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `app_id` | `string` | Yes | App identifier |
-| `revision_id` | `string` | Yes | Revision identifier |
+| `appId` | `string` | Yes | App identifier |
+| `revisionId` | `string` | Yes | Revision identifier |
+| `rawComposeFile` | `boolean` | No | Return the compose file as a raw string |
 
 **Returns:** `AppRevisionDetail` — revision details including compose file and configuration.
 
@@ -112,7 +156,7 @@ Returns the available filter values for app list queries.
 
 **Parameters:** None
 
-**Returns:** `AppFilterOptions` — available values for status, base_image, instance_type, kms_slug, etc.
+**Returns:** `AppFilterOptions` with `statuses`, `image_versions`, `instance_types`, `kms_slugs`, `kms_types`, `regions`, and `nodes`.
 
 **Example:**
 
@@ -260,7 +304,7 @@ Batch-checks on-chain deployment allowance for all CVMs under an app. For on-cha
 | `allowed_count` | `number` | Number of allowed CVMs |
 | `denied_count` | `number` | Number of denied CVMs |
 | `error_count` | `number` | Number of errored checks |
-| `skipped_cvm_ids` | `number[]` | CVM IDs that were skipped |
+| `skipped_cvm_ids` | `string[]` | CVM IDs that were skipped |
 
 **Example:**
 

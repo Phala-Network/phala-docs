@@ -120,6 +120,8 @@ Creates a replica of an existing CVM. If you omit `node`, the replica inherits t
 | `id` | `string` | Yes | Source CVM identifier |
 | `node` | `string` | No | Physical node name for the replica |
 | `os_image` | `string` | No | OS image override |
+| `encrypted_env` | `string` | No | Hex-encoded encrypted environment variables. Required when the source CVM has managed environment variables. |
+| `compose_hash` | `string` | No | Compose hash to replicate when the app has more than one live CVM |
 
 **Returns:** Replicated CVM details.
 

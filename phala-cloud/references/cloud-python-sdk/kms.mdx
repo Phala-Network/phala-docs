@@ -3,7 +3,7 @@ title: KMS
 description: List KMS contracts, inspect their nodes and verification anchors, and retrieve app encryption keys.
 ---
 
-`phala-cloud` v0.2.0 models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
+The SDK models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
 
 Every example works with both `PhalaCloud` and `AsyncPhalaCloud`. Add `await` when you use the async client.
 
@@ -103,18 +103,7 @@ for node in nodes.items:
 
 ## Legacy node methods
 
-```python
-get_kms_list(
-    request: GetKmsListRequest | Mapping[str, Any] | None = None,
-) -> GetKmsListResponse
-get_kms_info(request: KmsInfoRequest | Mapping[str, Any]) -> KmsInfo
-```
-
-`get_kms_list()` accepts optional pagination and `is_onchain` filters. `get_kms_info()` requires `kms_id`. They return the earlier node-centric KMS shapes.
-
-Both methods are deprecated and remain pinned to API version `2026-05-22`.
-
-Use `list_kms_contracts()`, `get_kms_contract()`, and `list_kms_contract_nodes()` for new code.
+`get_kms_list()` and `get_kms_info()` are deprecated. Use `list_kms_contracts()`, `get_kms_contract()`, and `list_kms_contract_nodes()`.
 
 ## get_app_env_encrypt_pub_key
 
@@ -126,7 +115,7 @@ get_app_env_encrypt_pub_key(
 ) -> AppEnvPubkeyResponse
 ```
 
-**Parameters:** `kms` is a KMS node ID or slug, and `app_id` is a 20-byte app ID with or without the `0x` prefix.
+**Parameters:** `kms` is a KMS contract slug (`phala`, `eth`, `fast-eth`, or `base`) or a `kms_`-prefixed node ID, and `app_id` is a 20-byte app ID with or without the `0x` prefix.
 
 **Returns:** `AppEnvPubkeyResponse` with `public_key` and `signature`.
 
@@ -164,13 +153,13 @@ next_app_ids(
 
 **Parameters:** `counts` requests 1 to 20 IDs and defaults to `1`.
 
-**Returns:** `NextAppIdsResponse` with the reserved `app_id` and `nonce` pairs.
+**Returns:** `NextAppIdsResponse` with the predicted `app_id` and `nonce` pairs.
 
-Reserves app IDs from the Phala KMS for deterministic provisioning.
+Predicts the next app IDs of your workspace on the Phala KMS. Nothing is reserved: another deployment can take an ID first.
 
 ```python
-reserved = client.next_app_ids({"counts": 3})
-print(reserved.model_dump())
+predicted = client.next_app_ids({"counts": 3})
+print(predicted.model_dump())
 ```
 
 ## get_kms_on_chain_detail
@@ -198,53 +187,60 @@ for contract in detail.contracts:
 
 ## Compute and verify mr_config_id
 
-The SDK exports byte-oriented and hex-oriented helpers:
+New TDX VMs measure MrConfig V3. V1 and V2 exist only on VMs created by older VMMs.
 
 ```python
-get_mr_config_id(
-    compose_hash: bytes,
-    app_id: bytes,
-    key_provider_type: KeyProviderKind,
-    key_provider_id: bytes,
-) -> bytes
-get_mr_config_id_hex(
-    compose_hash_hex: str,
-    app_id_hex: str,
-    key_provider_type: KeyProviderKind,
-    key_provider_id_hex: str = "",
-) -> str
-get_mr_config_id_v1(compose_hash: bytes) -> bytes
 verify_mr_config_id(
     mr_config_id_hex: str,
     compose_hash_hex: str,
     app_id_hex: str,
     key_provider_type: KeyProviderKind,
     key_provider_id_hex: str = "",
+    instance_id_hex: str = "",
+    gpu_policy_hash_hex: str = "",
+    init_script_hashes_hex: list[str] | None = None,
 ) -> bool
+
+build_mr_config_v3_document(
+    compose_hash: str,
+    key_provider: KeyProviderKind,
+    app_id: str = "",
+    key_provider_id: str = "",
+    instance_id: str = "",
+    gpu_policy_hash: str = "",
+    init_script_hashes: list[str] | None = None,
+) -> MrConfigV3Document
+get_mr_config_id_v3(document: MrConfigV3Document) -> bytes
+get_mr_config_id_v3_hex(document: MrConfigV3Document) -> str
+get_snp_host_data_v3(document: MrConfigV3Document) -> bytes
 ```
 
-For `key_provider_type="kms"`, set `key_provider_id_hex` to the contract's `k256_pubkey`, not its `ca_pubkey`.
+`verify_mr_config_id` reads the version from the value and checks V1, V2, and V3. For `key_provider_type="kms"`, set `key_provider_id_hex` to the contract's `ca_pubkey`, not its `k256_pubkey`.
 
 ```python
-from phala_cloud import get_mr_config_id_hex, verify_mr_config_id
+from phala_cloud import verify_mr_config_id
 
-mr_config_id = get_mr_config_id_hex(
+matches = verify_mr_config_id(
+    "0x<mr-config-id-from-the-quote>",
     compose_hash_hex="0x<64-hex-characters>",
     app_id_hex="0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
     key_provider_type="kms",
-    key_provider_id_hex="0x<kms-key-provider-id>",
-)
-
-matches = verify_mr_config_id(
-    mr_config_id,
-    "0x<64-hex-characters>",
-    "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
-    "kms",
-    "0x<kms-key-provider-id>",
+    key_provider_id_hex="0x<kms-ca-pubkey>",
+    instance_id_hex="0x<40-hex-characters>",
 )
 ```
 
-Use `get_mr_config_id()` for byte inputs and `get_mr_config_id_v1()` for the V1 compose-hash-only format.
+These inputs apply to V3 only:
+
+| Argument | When to set it |
+|----------|----------------|
+| `instance_id_hex` | Always, unless the compose sets `no_instance_id` |
+| `gpu_policy_hash_hex` | The VM has GPUs attached |
+| `init_script_hashes_hex` | The compose has `manifest_version` 3 or later. Pass an empty list when there are no init scripts |
+
+To compute a V3 value yourself, build the document with `build_mr_config_v3_document`, then call `get_mr_config_id_v3_hex`. On AMD SEV-SNP, call `get_snp_host_data_v3` instead to get the expected `host_data`.
+
+For VMs on older VMMs, `get_mr_config_id` and `get_mr_config_id_hex` compute V2, and `get_mr_config_id_v1` computes V1.
 
 ## Related
 

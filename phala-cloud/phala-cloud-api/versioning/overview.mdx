@@ -39,9 +39,9 @@ Scheduled releases become the active platform default at `00:00 UTC` on their an
 
 Existing API keys keep their saved pin across platform rollouts. Newly created keys store the active default at creation time.
 
-To upgrade an existing key's saved pin in the dashboard, open **Tokens**. Any active key behind the active default displays an **Upgrade** button next to its pinned date in the **API Version** column. Clicking **Upgrade** moves the saved pin to the active platform default without changing the key secret.
+To upgrade an existing key's saved pin in the dashboard, open **Settings → API Tokens**. Any active key behind the active default displays an **Upgrade** button next to its pinned date in the **API Version** column. Clicking **Upgrade** moves the saved pin to the active platform default without changing the key secret.
 
-Official SDKs, the CLI, and the Terraform provider pin a fixed default `X-Phala-Version` in code (currently `2026-11-11`; next releases default to `2026-12-25`). Server rollouts do not change what already-installed clients send.
+Official SDKs, the CLI, and the Terraform provider pin a fixed default `X-Phala-Version` in code (`2026-12-25` in `@phala/cloud` 0.9.0 and CLI 1.4.0; `2026-11-11` in Python 0.6.0, Go 0.9.0 and Terraform 0.3.2). Server rollouts do not change what already-installed clients send.
 
 ## Response headers
 
@@ -82,7 +82,7 @@ Responses served under a deprecated version include:
 
 At `00:00 UTC` on the sunset date, requests that select the retired version return HTTP `410 Gone` with the `Sunset` header, whether selected explicitly or via a key's saved pin. If a key is pinned to a retired version and receives a malformed `X-Phala-Version` header, the request falls through to the retired pin and still returns `410 Gone`.
 
-Retiring a version does not expire the API key itself. Send a supported date or `LATEST` in `X-Phala-Version`, or click **Upgrade** on the key under **Tokens** in the dashboard.
+Retiring a version does not expire the API key itself. Send a supported date or `LATEST` in `X-Phala-Version`, or click **Upgrade** on the key under **Settings → API Tokens** in the dashboard.
 
 ### Automatic sunset policy
 
@@ -99,7 +99,7 @@ Test a newer version without changing an existing key's saved pin:
 1. Keep your existing API key pinned to its current supported version.
 2. Send the target date in `X-Phala-Version` from a staging script or `curl -i`.
 3. Verify `X-Phala-Version`, `X-Phala-Schema-Version`, and your JSON parser against the response payload.
-4. Update your client configuration or click **Upgrade** on the key under **Tokens** in the dashboard after validation passes.
+4. Update your client configuration or click **Upgrade** on the key under **Settings → API Tokens** in the dashboard after validation passes.
 
 To roll back, send the previous supported date in `X-Phala-Version` or configure it in your SDK. If the key is still pinned to the earlier version, remove the header override (verify the outgoing header, as SDKs supply their own default).
 

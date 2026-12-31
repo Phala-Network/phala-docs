@@ -4,7 +4,7 @@ description: Reference for Phala Cloud API error codes
 ---
 # Error Code Catalog
 
-This document lists all error codes used by Phala Cloud API.
+This page lists the error codes the Phala Cloud API returns. Words in `<angle brackets>` are filled in by the API. Match on the code, not on the message, which can change.
 
 Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 - **MODULE**: Two-digit module identifier (01, 02, 03, ...)
@@ -18,13 +18,17 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 - **Module 04** - Workspace
 - **Module 05** - Credentials
 - **Module 06** - Auth
+- **Module 08** - Core
 - **Module 09** - Billing
 - **Module 10** - GPU Rental
 - **Module 11** - Centralized KMS
 - **Module 12** - KMS
-- **Module 14** - Confidential AI
+- **Module 14** - Confidential Inference
 - **Module 16** - Trust Center
 - **Module 17** - Log Access
+- **Module 18** - Custom Domains
+- **Module 19** - Support Desk
+- **Module 21** - SSH Key Management
 - **Module 22** - Rate Limit
 
 ---
@@ -37,14 +41,15 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-01-001` | The requested node is not available |
 | `ERR-01-002` | The request contains invalid parameters |
 | `ERR-01-003` | The Docker Compose file contains errors |
-| `ERR-01-004` | (dynamic: A CVM with name '...) |
+| `ERR-01-004` | A CVM with name `<name>` already exists in this workspace |
 | `ERR-01-005` | Compose hash registration required on-chain |
 | `ERR-01-006` | The provided compose hash is invalid or has expired |
 | `ERR-01-007` | Transaction verification failed |
 | `ERR-01-008` | The compose hash is not allowed by the on-chain contract |
 | `ERR-01-009` | VM creation failed on the target node |
 | `ERR-01-010` | The deployment violates the terms of use |
-| `ERR-01-011` | node_id and teepod_id are not supported for node selection |
+| `ERR-01-011` | `node_id` and `teepod_id` are not supported for node selection. Select a node by name with `node`, or upgrade the Phala CLI to 1.2.0 or later and use `--node`. |
+| `ERR-01-012` | The commit token is no longer valid. Prepare the deployment again to get a new one. |
 
 
 ## Module 02: Inventory
@@ -75,15 +80,12 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-02-021` | The requested KMS was not found |
 | `ERR-02-022` | The requested KMS node was not found |
 | `ERR-02-023` | The KMS node did not respond |
-| `ERR-02-024` | Invalid GPU product requirement |
 | `ERR-02-025` | GPU instance type has no configured GPU product requirement |
-| `ERR-02-026` | (dynamic: This CVM's active GPU allocation does not match th...) |
-| `ERR-02-027` | (dynamic: A GPU CVM cannot be resized into an instance type ...) |
-| `ERR-02-028` | (dynamic: Instance type '...) |
-| `ERR-02-029` | (dynamic: This instance type requires ...) |
+| `ERR-02-026` | This CVM's active GPU allocation does not match the GPU product required by its instance type (`<product>`). The allocation was left unchanged; contact support to resolve the hardware mismatch. |
+| `ERR-02-027` | A GPU CVM cannot be resized into an instance type with a different GPU product or count (current: `<current>`; target: `<target>`). |
+| `ERR-02-029` | This instance type requires `<count>` GPUs of product `<product>`, and the selected node does not expose GPU-layout support. Choose a node with GPU-layout support or use a single-GPU instance type. |
 | `ERR-02-030` | The requested KMS is disabled |
 | `ERR-02-031` | The requested KMS contract is disabled |
-| `ERR-02-032` | (dynamic message) |
 | `ERR-02-033` | Port mappings cannot be set at creation for an instance type that uses bridge networking. |
 
 
@@ -116,36 +118,51 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-03-026` | The container registry rejected the login when this CVM tried to pull an image from your compose file. |
 | `ERR-03-027` | KMS did not let this CVM boot. Its compose hash is not on your app's allow list. |
 | `ERR-03-028` | This CVM did not boot because one of its environment variables was rejected. A name or a value is empty, too long, or not valid. |
-| `ERR-03-029` | (dynamic: The ...) |
-| `ERR-03-030` | Guest agent access for this app is restricted to Phala Cloud. Relaxing the restriction requires Phala Cloud support. |
+| `ERR-03-029` | The `<name>` init script is not enabled for this account or workspace. |
+| `ERR-03-030` | Guest agent access for this app is restricted to Phala Cloud. Open it from the app's Domains page, then try again. |
 | `ERR-03-031` | Manifest version 3 is not supported by this legacy endpoint. Use app-compose.json instead. |
 | `ERR-03-032` | This CVM's configuration on our side is incomplete, so we cannot reach it right now. Please contact support. |
-| `ERR-03-033` | The CVM has no resumable in-progress operation |
-| `ERR-03-034` | The operation's task is still running |
-| `ERR-03-035` | The operation changed while it was being resumed |
 | `ERR-03-036` | This CVM is protected from deletion |
 | `ERR-03-037` | This CVM is protected from shutdown |
 | `ERR-03-038` | This CVM cannot start while its host is being decommissioned. |
 | `ERR-03-039` | This CVM is being deleted. |
-| `ERR-03-040` | (dynamic:  cannot be changed on an existing CVM....) |
+| `ERR-03-040` | `<field>` cannot be changed on an existing CVM. Send the current value or omit the field. |
 | `ERR-03-041` | tproxy_enabled cannot be set when creating a CVM. Use gateway_enabled instead. |
 | `ERR-03-043` | requirements.launch_token_hash does not match this app's launch token. |
 | `ERR-03-044` | This app already has a different launch token. |
-| `ERR-03-045` | (dynamic:  is not enabled for this account or workspace....) |
-| `ERR-03-046` | (dynamic: Runner ...) |
-| `ERR-03-047` | (dynamic: The ...) |
-| `ERR-03-048` | (dynamic: Turning on ...) |
+| `ERR-03-045` | `<field>` is not enabled for this account or workspace. Use the `docker-compose` runner and `compose_file`. |
+| `ERR-03-046` | Runner `<runner>` is not supported. Use `docker-compose`, `nerdctl-compose` or `bash`. |
+| `ERR-03-047` | The `<runner>` runner requires `<field>`. |
+| `ERR-03-048` | Turning on `<field>` erases data on every boot. Set `confirm_data_wipe` to `true` to apply it. |
 | `ERR-03-049` | CVM annotations are not enabled for this account or workspace. |
-| `ERR-03-050` | (dynamic: The node runs dstack VMM ...) |
-| `ERR-03-051` | (dynamic: The node could not read or update the CVM annotati...) |
+| `ERR-03-050` | The node runs dstack VMM `<version>`; CVM annotations require dstack VMM 0.6.1 or newer. |
+| `ERR-03-051` | The node could not read or update the CVM annotations: `<reason>` |
 | `ERR-03-052` | This CVM has no staged changes. |
 | `ERR-03-053` | The CVM changed after these changes were staged. |
 | `ERR-03-054` | The staged changes were changed by another request. Load them and try again. |
 | `ERR-03-056` | This app_id is reserved and cannot be deployed |
 | `ERR-03-057` | This CVM is not reachable via its node right now. Retry in a moment, or contact support if it persists. |
 | `ERR-03-058` | Send either init_script or init_scripts, not both. |
+| `ERR-03-059` | Only Phala Cloud admins can replace a CVM's raw init scripts. Use `init_scripts` instead. |
+| `ERR-03-060` | KMS did not return the encryption public key for this app's environment variables. |
+| `ERR-03-062` | The CVM cannot migrate to the selected KMS. |
+| `ERR-03-063` | This staged change does not exist. Load the draft and try again. |
+| `ERR-03-064` | Only the newest staged change can be undone. |
+| `ERR-03-065` | Send X-Compose-Hash and X-Transaction-Hash together to commit a draft. |
+| `ERR-03-066` | This CVM could not be created. You can delete it and try creating a new CVM. |
+| `ERR-03-067` | Confirm that you want to replace the pending CVM update. Another update still waits for on-chain finality; `details` has its `correlation_id` and `stage`. |
+| `ERR-03-068` | compose_file.key_provider tpm is not enabled for this workspace. |
+| `ERR-03-069` | Restrict mode without port 8090 makes container logs and attestation unavailable. |
+| `ERR-03-070` | Closing the guest agent requires a dstack OS image version 0.5.9 or later. |
+| `ERR-03-071` | This app requires launch tickets. Select a compatible VMM, image, and KMS. |
+| `ERR-03-072` | This app is locked to production OS images. Choose a production image. |
+| `ERR-03-073` | These staged changes are full. Apply them or undo the newest before staging more. |
+| `ERR-03-074` | This CVM runs dstack 0.6 or newer and cannot switch back to a dstack 0.5 OS image. |
 | `ERR-03-075` | requirements.gpu_policy needs a GPU instance type. |
+| `ERR-03-076` | The CVM's configuration changed since it was read. Read it again and retry. |
+| `ERR-03-077` | Prepare-only needs a CVM on on-chain KMS; nothing was created. |
 | `ERR-03-079` | This app has no launch token. |
+| `ERR-03-080` | Environment variable names may use only letters, digits, and underscores, and must not start with a digit. `<name>` is not valid. |
 
 
 ## Module 04: Workspace
@@ -157,12 +174,13 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-04-002` | Your account has reached the maximum number of instances |
 | `ERR-04-003` | The requested resources exceed your account limits |
 | `ERR-04-004` | Workspace billing is suspended. Please settle your outstanding balance before proceeding. |
-| `ERR-04-005` | This workspace has been closed. Contact support if you wish to recover it. |
+| `ERR-04-005` | This workspace is closed. Pay what it owes to reopen it. |
 | `ERR-04-006` | You have an unpaid workspace. Settle the balance before creating a new workspace. |
 | `ERR-04-007` | A webhook with this URL already exists in this workspace. |
 | `ERR-04-008` | This workspace already has 10 webhooks. Delete one before adding another. |
 | `ERR-04-009` | Add a payment method or create a CVM before adding a webhook. |
 | `ERR-04-010` | We could not check your payment methods. Try again later. |
+| `ERR-04-011` | An administrator disabled this webhook. Contact support to enable or change it. |
 
 
 ## Module 05: Credentials
@@ -170,8 +188,8 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 
 | Error Code | Message |
 |------------|---------|
-| `ERR-05-001` | (dynamic: You have reached the maximum of ...) |
-| `ERR-05-002` | (dynamic: Rate limit exceeded: maximum ...) |
+| `ERR-05-001` | You have reached the maximum of `<limit>` active API tokens for this workspace |
+| `ERR-05-002` | Rate limit exceeded: maximum `<limit>` tokens can be created per `<period>` |
 
 
 ## Module 06: Auth
@@ -187,9 +205,36 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-06-006` | You do not have permission to perform this action. |
 | `ERR-06-007` | Access denied |
 | `ERR-06-008` | Your workspace role does not grant this permission |
-| `ERR-06-009` | This API key is not allowed to use this permission |
-| `ERR-06-010` | API keys cannot access this user route |
-| `ERR-06-012` | API keys cannot access slug-resolved workspace routes |
+| `ERR-06-009` | This operation can only be done from the Phala Cloud web console while signed in. |
+| `ERR-06-010` | This operation can only be done from the Phala Cloud web console while signed in. |
+| `ERR-06-012` | This operation can only be done from the Phala Cloud web console while signed in. |
+| `ERR-06-014` | This operation can only be done from the Phala Cloud web console while signed in. |
+| `ERR-06-015` | This API key is limited to selected apps and is not allowed to do this |
+| `ERR-06-016` | This API key does not have the scope this request needs. `details` lists the `required_scopes`. |
+| `ERR-06-017` | This API key cannot be granted what the request asks for |
+| `ERR-06-018` | A service account cannot use this endpoint |
+| `ERR-06-019` | This operation needs a human's approval before it can run (HTTP 428). `details` has the `approval_url`. After a person approves it there, send the same request again with the `X-Phala-Approval` header set to the `approval_id`. The CLI does not support approvals: make the change in the console, or use an API key that does not need approval. |
+| `ERR-06-020` | This approval does not match the request |
+| `ERR-06-021` | This approval cannot be used |
+| `ERR-06-022` | This approval was already used by an earlier request |
+| `ERR-06-023` | This operation cannot be approved for an API key |
+| `ERR-06-025` | Approval not found |
+| `ERR-06-026` | This approval request is no longer waiting for a decision |
+| `ERR-06-027` | You cannot decide this approval request |
+| `ERR-06-028` | Enable two-factor authentication to decide approvals |
+| `ERR-06-029` | This API key cannot be used from this IP address |
+| `ERR-06-030` | Command-line HTTP tools cannot use a web login session. Use an API key in the X-API-Key header instead. |
+
+
+## Module 08: Core
+
+
+| Error Code | Message |
+|------------|---------|
+| `ERR-08-001` | Expected `<ID type>` |
+| `ERR-08-004` | Invalid request |
+| `ERR-08-005` | `<field>` is no longer accepted. Use `<replacement>` instead, or omit it. |
+| `ERR-08-006` | This endpoint is temporarily unavailable. Try again later. |
 
 
 ## Module 09: Billing
@@ -203,9 +248,11 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-09-011` | Too many payment attempts. |
 | `ERR-09-012` | Payments are temporarily unavailable. Try again shortly. |
 | `ERR-09-013` | This payment was declined. Try another card. |
-| `ERR-09-014` | Monthly invoice contains Private AI lines; One Balance cannot allocate this invoice as CVM-only |
-| `ERR-09-015` | One Balance was enabled while the monthly invoice was being generated |
 | `ERR-09-017` | App not found |
+| `ERR-09-018` | We could not find this ZIP code. Check it and try again. |
+| `ERR-09-019` | The total has changed. Reload the page to see the new total, then pay again. |
+| `ERR-09-020` | We need your country and ZIP code to work out sales tax. Reload the page, then pay again. |
+| `ERR-09-021` | Too many unpaid orders. Complete or wait for an existing order to expire. |
 
 
 ## Module 10: GPU Rental
@@ -215,6 +262,7 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 |------------|---------|
 | `ERR-10-020` | The GPU rental order is not active |
 | `ERR-10-021` | The GPU rental's machines changed during the request. |
+| `ERR-10-022` | This CVM belongs to an active on-demand GPU rental, so it cannot be stopped, shut down, or deleted directly. |
 
 
 ## Module 11: Centralized KMS
@@ -234,10 +282,23 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 |------------|---------|
 | `ERR-12-001` | The app ID is not a valid KMS app identifier |
 | `ERR-12-002` | The KMS did not return the environment encryption public key |
-| `ERR-12-003` | The KMS replica did not pass its health check |
+| `ERR-12-005` | This app is bound to KMS `<app KMS>`, so its environment encryption public key cannot come from `<requested KMS>` |
+| `ERR-12-006` | This app is epoch-aware, so KMS `<kms>` only issues its key through the sealed environment public key, not the legacy environment encryption one |
+| `ERR-12-007` | Phala Cloud could not check the current KMS policy. Try again in a moment. |
+| `ERR-12-008` | The app is registered, but its registration has not reached the KMS policy block yet. Wait and retry. |
+| `ERR-12-009` | The app is not registered with KMS `<kms>` on `<chain>` |
+| `ERR-12-016` | This URL cannot be probed: `<reason>` |
+| `ERR-12-017` | The KMS URL did not return KMS metadata: `<reason>` |
+| `ERR-12-020` | The domain is not a gateway base domain of Phala Cloud |
+| `ERR-12-021` | The certificate log has no certificate with this id |
+| `ERR-12-022` | The lookup service did not answer: `<reason>` |
+| `ERR-12-023` | Only apps on an on-chain KMS get a launch ticket from this endpoint |
+| `ERR-12-026` | Only apps with a contract on an on-chain KMS have a contract history |
+| `ERR-12-027` | The KMS replica returned an environment encryption public key that was not signed by this contract's root. |
+| `ERR-12-028` | The KMS cluster currently has no enabled endpoints. |
 
 
-## Module 14: Confidential AI
+## Module 14: Confidential Inference
 
 
 | Error Code | Message |
@@ -247,6 +308,23 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-14-004` | usage mapping missing |
 | `ERR-14-005` | Invalid usage time range |
 | `ERR-14-006` | Private AI is already being connected for this workspace. Try again in a moment. |
+| `ERR-14-007` | A usage export is already running for this workspace. Wait for it to finish. |
+| `ERR-14-008` | Too many usage exports are running right now. Try again in a moment. |
+| `ERR-14-009` | Usage export not found |
+| `ERR-14-010` | This export file is no longer available. Start a new export. |
+| `ERR-14-011` | The export is too large |
+| `ERR-14-012` | Connect to Private AI before starting a usage export. |
+| `ERR-14-013` | This export is already finished and cannot be cancelled. |
+| `ERR-14-014` | The export is not ready yet. |
+| `ERR-14-015` | The export download could not be prepared. Try again in a moment. |
+| `ERR-14-016` | Sign in with a verified email address to get export notifications. |
+| `ERR-14-017` | Some values cannot be stored in Excel because they contain unsupported characters or exceed the cell text limit. Choose CSV (.csv.gz) or JSON Lines. |
+| `ERR-14-018` | Only the person who created this workspace can use or manage its Private AI plan. |
+| `ERR-14-019` | This plan change is not available. Refresh and try again. |
+| `ERR-14-020` | Private AI plans are unavailable right now. Try again in a moment. |
+| `ERR-14-021` | This transfer would change a personal workspace linked to Private AI billing. That link persists after a plan ends. |
+| `ERR-14-022` | Another change to this workspace's API keys is in progress. Try again in a moment. |
+| `ERR-14-023` | Private AI plans are not available for your account. |
 
 
 ## Module 16: Trust Center
@@ -280,12 +358,47 @@ Error codes follow the format `ERR-{MODULE}-{CODE}` where:
 | `ERR-17-013` | VM no longer exists on the node |
 
 
+## Module 18: Custom Domains
+
+
+| Error Code | Message |
+|------------|---------|
+| `ERR-18-001` | This app has no compose file yet. Create or deploy an instance first. |
+| `ERR-18-002` | This app's compose file cannot be read. Fix its YAML, then try again. |
+| `ERR-18-003` | This app's compose file has no services yet. Add a service, then try again. |
+| `ERR-18-004` | A service named dstack-ingress already exists but does not use the dstack-ingress image. Rename or remove it, then try again. |
+| `ERR-18-005` | This app has no platform domain yet. Start it once, then try again. |
+
+
+## Module 19: Support Desk
+
+
+| Error Code | Message |
+|------------|---------|
+| `ERR-19-002` | Support conversation not found |
+| `ERR-19-003` | The support service did not answer correctly. Try again later. |
+| `ERR-19-004` | Workspace support is not configured. |
+| `ERR-19-005` | Invalid support request. Check the message, attachments, and Idempotency-Key. |
+| `ERR-19-006` | This Idempotency-Key is already bound to a different support request. |
+| `ERR-19-007` | Support delivery could not be confirmed. Check the workspace ticket list or thread. Do not send it again with a different Idempotency-Key. |
+
+
+## Module 21: SSH Key Management
+
+
+| Error Code | Message |
+|------------|---------|
+| `ERR-21-001` | SSH certificate issuance is unavailable |
+| `ERR-21-002` | The SSH public key is not currently authorized on this CVM |
+| `ERR-21-003` | Invalid SSH public key |
+
+
 ## Module 22: Rate Limit
 
 
 | Error Code | Message |
 |------------|---------|
-| `ERR-22-001` | Rate limit exceeded. Retry in N seconds. |
+| `ERR-22-001` | Rate limit exceeded. Retry in `<seconds>` seconds. |
 
 
 ---
@@ -299,4 +412,3 @@ Retired codes are never reused.
 | `ERR-03-021` | 2026-10-22 |
 
 ---
-

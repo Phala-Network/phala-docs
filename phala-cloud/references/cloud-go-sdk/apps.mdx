@@ -83,7 +83,7 @@ fmt.Printf("App: %s, KMS: %s, CVMs: %d\n", app.Name, app.KMSType, app.CVMCount)
 Returns all CVMs associated with an application. This is useful for apps that have replicas or multiple deployments.
 
 ```go
-func (c *Client) GetAppCVMs(ctx context.Context, appID string) ([]GenericObject, error)
+func (c *Client) GetAppCVMs(ctx context.Context, appID string) ([]CVMInfoV20260522, error)
 ```
 
 **Parameters:**
@@ -92,7 +92,7 @@ func (c *Client) GetAppCVMs(ctx context.Context, appID string) ([]GenericObject,
 |-------|------|----------|-------------|
 | `appID` | `string` | Yes | Application identifier |
 
-**Returns:** `[]GenericObject` — a slice of CVM data as generic maps.
+**Returns:** `[]CVMInfoV20260522`, one typed record per CVM.
 
 ```go
 cvms, err := client.GetAppCVMs(ctx, "app-abc123")
@@ -198,7 +198,7 @@ func (c *Client) GetAppAttestation(ctx context.Context, appID string) (*AppAttes
 |-------|------|----------|-------------|
 | `appID` | `string` | Yes | Application identifier |
 
-**Returns:** `*AppAttestationResponse` (generic map)
+**Returns:** `*AppAttestationResponse` with `AppID`, `ContractAddress`, `KMSInfo`, `Instances`, `KMSGuestAgentInfo`, `GatewayGuestAgentInfo`, and `QEMUVersion`.
 
 ```go
 attestation, err := client.GetAppAttestation(ctx, "app-abc123")

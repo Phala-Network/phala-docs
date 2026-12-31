@@ -3,7 +3,7 @@ title: KMS
 description: List KMS contracts, inspect their nodes and verification anchors, and retrieve app encryption keys.
 ---
 
-`@phala/cloud` v0.4.0 models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
+The SDK models KMS resources by contract. A KMS contract groups equivalent KMS node replicas that share one root key.
 
 ## listKmsContracts
 
@@ -87,41 +87,11 @@ for (const node of nodes.items) {
 
 ## Legacy node methods
 
-```typescript
-client.getKmsList(request?: GetKmsListRequest): Promise<GetKmsListResponse>
-client.getKmsInfo(request: GetKmsInfoRequest): Promise<KmsInfo>
-```
-
-`getKmsList()` accepts optional pagination and `is_onchain` filters. `getKmsInfo()` requires `request.kms_id`. They return the earlier node-centric KMS shapes.
-
-Both methods are deprecated and remain pinned to API version `2026-05-22`.
-
-Use `listKmsContracts()`, `getKmsContract()`, and `listKmsContractNodes()` for new code.
+`getKmsList()` and `getKmsInfo()` are deprecated. Use `listKmsContracts()`, `getKmsContract()`, and `listKmsContractNodes()`.
 
 ## getAppEnvEncryptPubKey
 
-`GET /kms/{kms}/pubkey/{appId}`
-
-```typescript
-client.getAppEnvEncryptPubKey(
-  request: GetAppEnvEncryptPubKeyRequest,
-): Promise<GetAppEnvEncryptPubKey>
-```
-
-**Parameters:** `request.kms` is a KMS node ID or slug, and `request.app_id` is a 20-byte app ID with or without the `0x` prefix.
-
-**Returns:** `GetAppEnvEncryptPubKey` with `public_key` and `signature`.
-
-Returns the public key used to encrypt environment variables for an app. Fetch and verify this key before encrypting secrets.
-
-```typescript
-const key = await client.getAppEnvEncryptPubKey({
-  kms: "phala",
-  app_id: "ff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
-});
-
-console.log(key.public_key, key.signature);
-```
+Returns the public key that encrypts an app's environment variables. See [Get App Env Encrypt Public Key](/phala-cloud/references/cloud-js-sdk/get-app-env-encrypt-pubkey).
 
 ## nextAppIds
 
@@ -133,13 +103,13 @@ client.nextAppIds(request?: NextAppIdsRequest): Promise<NextAppIds>
 
 **Parameters:** `request.counts` requests 1 to 20 IDs and defaults to `1`.
 
-**Returns:** `NextAppIds` with the reserved `app_id` and `nonce` pairs.
+**Returns:** `NextAppIds` with the predicted `app_id` and `nonce` pairs.
 
-Reserves app IDs from the Phala KMS for deterministic provisioning.
+Predicts the next app IDs of your workspace on the Phala KMS. Nothing is reserved: another deployment can take an ID first.
 
 ```typescript
-const reserved = await client.nextAppIds({ counts: 3 });
-console.log(reserved.app_ids);
+const predicted = await client.nextAppIds({ counts: 3 });
+console.log(predicted.app_ids);
 ```
 
 ## getKmsOnChainDetail
@@ -169,31 +139,43 @@ for (const contract of detail.contracts) {
 
 ## Compute and verify mr_config_id
 
-Import the measurement helpers from `@phala/cloud`:
+Import the measurement helpers from `@phala/cloud`. New TDX VMs measure MrConfig V3. V1 and V2 exist only on VMs created by older VMMs.
 
 ```typescript
+verifyMrConfigId(mrConfigId: Hex, input): boolean
+
+buildMrConfigV3Document(input: MrConfigV3Input): MrConfigV3Document
+getMrConfigIdV3(document: MrConfigV3Document): Hex
+getSnpHostDataV3(document: MrConfigV3Document): Hex
+
+// Older VMMs only
 getMrConfigId(input: MrConfigIdInput): Hex
 getMrConfigIdV1(composeHash: Hex): Hex
-verifyMrConfigId(mrConfigId: Hex, input: MrConfigIdInput): boolean
 ```
 
-For `key_provider_type: "kms"`, set `key_provider_id` to the contract's `k256_pubkey`, not its `ca_pubkey`.
+`verifyMrConfigId` reads the version from the value and checks V1, V2, and V3. For `key_provider_type: "kms"`, set `key_provider_id` to the contract's `ca_pubkey`, not its `k256_pubkey`.
 
 ```typescript
-import { getMrConfigId, verifyMrConfigId } from "@phala/cloud";
+import { verifyMrConfigId } from "@phala/cloud";
 
-const input = {
+const matches = verifyMrConfigId("0x<mr-config-id-from-the-quote>", {
   compose_hash: "0x<64-hex-characters>",
   app_id: "0xff22c67f5d3b4c8a9e1f0a2b3c4d5e6f7a8b9c0d",
-  key_provider_type: "kms" as const,
-  key_provider_id: "0x<kms-key-provider-id>",
-};
-
-const mrConfigId = getMrConfigId(input);
-const matches = verifyMrConfigId(mrConfigId, input);
+  key_provider_type: "kms",
+  key_provider_id: "0x<kms-ca-pubkey>",
+  instance_id: "0x<40-hex-characters>",
+});
 ```
 
-`getMrConfigIdV1(composeHash)` remains available for the V1 compose-hash-only format.
+These inputs apply to V3 only:
+
+| Field | When to set it |
+|-------|----------------|
+| `instance_id` | Always, unless the compose sets `no_instance_id` |
+| `gpu_policy_hash` | The VM has GPUs attached |
+| `init_script_hashes` | The compose has `manifest_version` 3 or later. Pass an empty array when there are no init scripts |
+
+To compute a V3 value yourself, build the document with `buildMrConfigV3Document`, then call `getMrConfigIdV3`. On AMD SEV-SNP, call `getSnpHostDataV3` instead to get the expected `host_data`.
 
 ## Related
 

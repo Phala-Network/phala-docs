@@ -17,7 +17,9 @@ PhalaCloudError (base)
 ├── ValidationError       — 422 validation errors (Pydantic)
 ├── AuthError             — 401/403 authentication errors
 ├── BusinessError         — 400/409 business logic errors
-│   └── ResourceError     — Structured errors with ERR-xxxx codes
+│   ├── ResourceError     — Structured errors with ERR-xxxx codes
+│   │   └── ApprovalRequiredError — 428, the API key needs approval for changes
+│   └── GpuRentalPaymentRequiredError — 402, pay before the GPU rental order is placed
 ├── ServerError           — 500+ server errors
 └── UnknownError          — Network issues, unexpected errors
 ```
@@ -143,6 +145,18 @@ Extends `BusinessError`. Thrown for structured errors with `ERR-xxxx` codes.
 | `suggestions` | `string[]` | Suggested fixes |
 | `links` | `ErrorLink[]` | Links to documentation |
 
+### ApprovalRequiredError
+
+Extends `ResourceError`. Thrown on HTTP 428 with `ERR-06-019` when the API key needs a person to approve changes. The SDK does not wait for or send approvals: make the change in the console, or use an API key that does not need approval.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `isApprovalRequiredError` | `true` | Discriminator |
+
+### GpuRentalPaymentRequiredError
+
+Extends `BusinessError`. Thrown on HTTP 402 when a GPU rental order needs payment first. Show `payment.payment_url` to the user. See [GPU rental orders](/phala-cloud/references/cloud-js-sdk/commit-cvm-provision#gpu-rental-orders).
+
 ### ServerError
 
 Thrown on HTTP 500+.
@@ -161,7 +175,7 @@ Thrown for network issues or unexpected errors.
 
 ## Safe Methods
 
-Every action has a `safe` variant that returns `SafeResult` instead of throwing:
+Every action except [`watchCvmState`](/phala-cloud/references/cloud-js-sdk/watch-cvm-state) has a `safe` variant that returns `SafeResult` instead of throwing:
 
 ```typescript
 const result = await client.safeProvisionCvm(payload);

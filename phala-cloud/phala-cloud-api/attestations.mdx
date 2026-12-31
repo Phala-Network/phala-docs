@@ -3,7 +3,7 @@ description: Complete API reference for Phala Cloud's remote attestation service
 title: Attestation API Reference
 ---
 
-Looking to get started quickly? Check out our [5-minute quickstart guide](/phala-cloud/attestation/api-quickstart) first.
+Looking to get started quickly? Check out our [5-minute quickstart guide](/phala-cloud/attestation/quickstart) first.
 
 ## API Endpoints
 
@@ -91,39 +91,20 @@ print(f"Checksum: {result['checksum']}")
 ```json
 {
   "success": true,
-  "quote": {
-    "header": {
-      "version": 4,
-      "ak_type": "ECDSA_P256", 
-      "tee_type": "TEE_TDX",
-      "qe_vendor": "0x939a7233f79c4ca9940a0db3957f0607",
-      "user_data": "0x65004f4410967df7fc6a1faf0d9b6fc000000000"
-    },
-    "body": {
-      "tee_tcb_svn": "06010300000000000000000000000000",
-      "mrseam": "0x5b38e33a6487958b72c3c12a938eaa5e3fd4510c51aeeab58c7d5ecee41d7c436489d6c8e4f92f160b7cad34207b00c1",
-      "mrtd": "0xc68518a0ebb42136c12b2275164f8c72f25fa9a34392228687ed6e9caeb9c0f1dbd895e9cf475121c029dc47e70e91fd",
-      "rtmr0": "0x0bb3d6375f94482cdd24b767e4a0d720348527c4f2ab433d77f842b9394fa1638bb6df83fb0a1301f29c71bf60da48bb",
-      "rtmr1": "0x154e08f5c1f7b1fce4cbfe1c14f3ba67b70044ede2751487279cd1f2e4239dee99a6d45e24ebde6b6a6f5ae49878e0e6",
-      "rtmr2": "0x9edcd363660e85b71c318324996dda756c372d9f6960edbfa863b1e684822eb48dd95e218ae2b78e51ef97f3b8f5c9dc",
-      "rtmr3": "0x56491496510e698faad85d0dc444636174789195f272899ab5b1fc8f83531375fb9077cb32e7dac16667470f854ba5d0",
-      "reportdata": "0x00000000000000000000000000000000000000000000000000000000000000006ab141daaabe33787711861c8aa66ad3c95c49cebfd9525c85911b90233408ed"
-    },
-    "cert_data": "-----BEGIN CERTIFICATE-----\nMIIE8TCCBJegAwIBAgIVANOAucofjgQfe1LTb4vrnuUCYTTrMAoGCCqGSM49BAMC...",
-    "verified": true
-  },
   "verified": true,
   "verified_at": "2025-08-15T16:01:28+00:00",
   "proof_of_cloud": true,
+  "quote": {
+    "header": { "...": "..." },
+    "body": { "...": "..." },
+    "cert_data": "-----BEGIN CERTIFICATE-----...",
+    "verified": true
+  },
   "checksum": "9aa049fb9049d4f582ca316206f7cf34ee185c2b5b63370a518921432385b81a",
   "raw_sha256": "c476df6129d435c77e14aedf7ddafebc54b2b22eb82fa230009b0814074b4f7f",
   "can_download": true,
   "uploaded_at": "2025-08-15T16:01:28+00:00",
-  "quote_collateral": {
-    "pck_crl_issuer_chain": "-----BEGIN CERTIFICATE-----...",
-    "tcb_info": "{\"id\":\"TDX\",\"version\":3,...}",
-    "qe_identity": "{\"id\":\"TD_QE\",\"version\":2,...}"
-  }
+  "quote_collateral": { "...": "..." }
 }
 ```
 
@@ -189,33 +170,18 @@ print(f"Uploaded: {quote['uploaded_at']}")
 
 </CodeGroup>
 
-**Response:** Full Quote object with additional metadata
+**Response:** The [Quote](#quote) object, plus these fields:
 
-```json
-{
-  "header": {
-    "version": 4,
-    "ak_type": "ECDSA_P256",
-    "tee_type": "TEE_TDX",
-    "qe_vendor": "0x939a7233f79c4ca9940a0db3957f0607",
-    "user_data": "0x65004f4410967df7fc6a1faf0d9b6fc000000000"
-  },
-  "body": {
-    "tee_tcb_svn": "06010300000000000000000000000000",
-    "mrtd": "0xc68518a0ebb42136c12b2275164f8c72f25fa9a34392228687ed6e9caeb9c0f1dbd895e9cf475121c029dc47e70e91fd",
-    "rtmr0": "0x0bb3d6375f94482cdd24b767e4a0d720348527c4f2ab433d77f842b9394fa1638bb6df83fb0a1301f29c71bf60da48bb",
-    "rtmr1": "0x154e08f5c1f7b1fce4cbfe1c14f3ba67b70044ede2751487279cd1f2e4239dee99a6d45e24ebde6b6a6f5ae49878e0e6",
-    "reportdata": "0x00000000000000000000000000000000000000000000000000000000000000001d7ce0146d345b6e3e28b5605db5bbd7502507092f8f1e8f48c5e8f2d0e750f3"
-  },
-  "cert_data": "-----BEGIN CERTIFICATE-----\\nMIIE8TCCBJegAwIBAgIVANOAucofjgQfe1LTb4vrnuUCYTTrMAoGCCqGSM49BAMC\\nMHAxIjAgBgNVBAMMGUludGVsIFNHWCBQQ0sgUGxhdGZvcm0gQ0ExGjAYBgNVBAoM\\nEUludGVsIENvcnBvcmF0aW9uMRQwEgYDVQQHDAtTYW50YSBDbGFyYTELMAkGA1UE\\nCAwCQ0ExCzAJBgNVBAYTAlVTMB4XDTI1MDEwNDAxMDQwNloXDTMyMDEwNDAxMDQw\\nNlowcDEiMCAGA1UEAwwZSW50ZWwgU0dYIFBDSyBDZXJ0aWZpY2F0ZTEaMBgGA1UE\\n...",
-  "verified": true,
-  "verified_at": "2025-08-15T16:01:28+00:00",
-  "uploaded_at": "2025-08-15T16:01:28+00:00",
-  "checksum": "9540fda5e6416c9d02bae726b146be58bee3caccfe7f874dbc68c808a13b1139",
-  "raw_sha256": "c476df6129d435c77e14aedf7ddafebc54b2b22eb82fa230009b0814074b4f7f",
-  "can_download": true
-}
-```
+| Field | Type | Description |
+|-------|------|-------------|
+| `verified_at` | string | ISO 8601 timestamp of the recorded verdict |
+| `uploaded_at` | string | ISO 8601 timestamp of the first upload |
+| `checksum` | string | Report identifier |
+| `raw_sha256` | string | SHA-256 of the stored quote bytes |
+| `can_download` | boolean | Whether the raw quote can be downloaded |
+| `proof_of_cloud` | boolean | The quote comes from a known cloud TEE platform |
+| `ppid` | string | Platform ID from the quote's PCK certificate |
+| `node_provider` | object | `{ proof_of_cloud, provider, ppid }`. `provider` is `null` when it is not known. |
 
 `verified` is the verdict recorded at `verified_at`, not a fresh verification. `raw_sha256` identifies the stored quote bytes.
 
@@ -227,10 +193,6 @@ print(f"Uploaded: {quote['uploaded_at']}")
 ### GET /attestations/collateral/{checksum}
 
 Get cryptographic collateral (certificates, CRLs, TCB info) used for verification.
-
-**Response Headers:**
-- `Cache-Control: public, max-age=86400` (24 hour cache)
-- `ETag: "{checksum}"` (for conditional requests)
 
 <CodeGroup>
 
@@ -377,7 +339,8 @@ Returns array of quote summaries:
   {
     "checksum": "9540fda5e6416c9d02bae726b146be58bee3caccfe7f874dbc68c808a13b1139",
     "verified": 1,
-    "created_at": "2025-08-15T16:01:28+00:00"
+    "created_at": "2025-08-15T16:01:28+00:00",
+    "verified_at": "2025-08-15T16:01:28+00:00"
   }
 ]
 ```
@@ -387,6 +350,7 @@ Returns array of quote summaries:
 | `checksum` | string | Quote report checksum |
 | `verified` | integer | 1 = verified, 0 = failed |
 | `created_at` | string | Upload timestamp (ISO 8601) |
+| `verified_at` | string | Verification timestamp (ISO 8601) |
 
 ---
 
@@ -425,77 +389,13 @@ Returns array of quote summaries:
 
 ### QuoteBody
 
-Core attestation measurements and platform data.
+The measurements and attributes of the quote, as hex strings: `tee_tcb_svn`, `mrseam`, `mrsignerseam`, `seamattributes`, `tdattributes`, `xfam`, `mrtd`, `mr_config_id`, `mrowner`, `mrownerconfig`, `rtmr0` to `rtmr3`, and `reportdata`. `mrconfig` repeats `mr_config_id`.
 
-<Accordion title="Complete Sample Data">
-```json
-{
-  "tee_tcb_svn": "06010300000000000000000000000000",
-  "mrseam": "0x5b38e33a6487958b72c3c12a938eaa5e3fd4510c51aeeab58c7d5ecee41d7c436489d6c8e4f92f160b7cad34207b00c1",
-  "mrsignerseam": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-  "seamattributes": "0x0000000000000000",
-  "tdattributes": "0x0000001000000000",
-  "xfam": "0xe702060000000000",
-  "mrtd": "0xc68518a0ebb42136c12b2275164f8c72f25fa9a34392228687ed6e9caeb9c0f1dbd895e9cf475121c029dc47e70e91fd",
-  "mrconfig": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-  "mrowner": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-  "mrownerconfig": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-  "rtmr0": "0x0bb3d6375f94482cdd24b767e4a0d720348527c4f2ab433d77f842b9394fa1638bb6df83fb0a1301f29c71bf60da48bb",
-  "rtmr1": "0x154e08f5c1f7b1fce4cbfe1c14f3ba67b70044ede2751487279cd1f2e4239dee99a6d45e24ebde6b6a6f5ae49878e0e6",
-  "rtmr2": "0x9edcd363660e85b71c318324996dda756c372d9f6960edbfa863b1e684822eb48dd95e218ae2b78e51ef97f3b8f5c9dc",
-  "rtmr3": "0x6485726f70094502412a81dc0097b3bd67181f6eb8c647fe6ddb47c8efa38e6f35b88bd99a4ece93c9f3d44be45c58a0",
-  "reportdata": "0x00000000000000000000000000000000000000000000000000000000000000001d7ce0146d345b6e3e28b5605db5bbd7502507092f8f1e8f48c5e8f2d0e750f3"
-}
-```
-</Accordion>
-
-**Complete Field Reference:**
-
-| Field | Type | Description | Size |
-|-------|------|-------------|------|
-| `tee_tcb_svn` | string | TCB Security Version Number (platform firmware version) | 16 bytes |
-| `mrseam` | string | Measurement of SEAM module (Intel TDX hypervisor component) | SHA384 |
-| `mrsignerseam` | string | SEAM signer measurement (hash of entity that signed SEAM) | SHA384 |
-| `seamattributes` | string | SEAM module attributes and capabilities | 8 bytes |
-| `tdattributes` | string | Trust Domain attributes and configuration flags | 8 bytes |
-| `xfam` | string | Extended Features Available Mask (CPU features accessible to TD) | 8 bytes |
-| `mrtd` | string | **Measurement Root of Trust Domain** (TD fingerprint/initial state) | SHA384 |
-| `mrconfig` | string | Configuration measurement | SHA384 |
-| `mrowner` | string | TD owner measurement | SHA384 |
-| `mrownerconfig` | string | Owner configuration measurement | SHA384 |
-| `rtmr0` | string | **Runtime Measurement Register 0** (virtual hardware environment) | SHA384 |
-| `rtmr1` | string | **Runtime Measurement Register 1** (Linux kernel) | SHA384 |
-| `rtmr2` | string | **Runtime Measurement Register 2** (kernel cmdline and initrd) | SHA384 |
-| `rtmr3` | string | **Runtime Measurement Register 3** (application-specific measurements) | SHA384 |
-| `reportdata` | string | **User-defined data** (nonces, challenges, application state) | 64 bytes |
-
-**Critical Fields for Verification:**
-- **`mrtd`**: Trust domain fingerprint - must match expected value
-- **`rtmr0-3`**: Software measurements - verify boot chain and application integrity  
-- **`reportdata`**: Challenge-response data - must contain expected nonce/response
-- **`tee_tcb_svn`**: Platform security level - check against known vulnerabilities
-
-
+See [Attestation Fields](/phala-cloud/attestation/attestation-fields) for what each one means and which ones to check.
 
 ### QuoteCollateralV3
 
 Cryptographic verification data from Intel PCS.
-
-<Accordion title="Sample Data">
-```json
-{
-  "pck_crl_issuer_chain": "-----BEGIN CERTIFICATE-----...",
-  "root_ca_crl": "deadbeef1234...",
-  "pck_crl": "cafebabe5678...",
-  "tcb_info_issuer_chain": "-----BEGIN CERTIFICATE-----...",
-  "tcb_info": "{\"version\":3,\"issueDate\":\"2025-01-01T00:00:00Z\",...}",
-  "tcb_info_signature": "3045022100abc123...",
-  "qe_identity_issuer_chain": "-----BEGIN CERTIFICATE-----...",
-  "qe_identity": "{\"version\":2,\"issueDate\":\"2025-01-01T00:00:00Z\",...}",
-  "qe_identity_signature": "3046022100def456..."
-}
-```
-</Accordion>
 
 **Complete Field Reference:**
 
@@ -532,6 +432,8 @@ Cryptographic verification data from Intel PCS.
 
 **Binary File Upload:**
 ```bash
+API_BASE="https://cloud-api.phala.com/api/v1/attestations"
+
 # 1. Upload quote file
 checksum=$(curl -s -X POST "$API_BASE/verify" -F "file=@quote.bin" | jq -r .checksum)
 
@@ -548,6 +450,8 @@ import crypto from 'crypto';
 import { decode } from '@msgpack/msgpack';
 import { DstackClient } from '@phala/dstack-sdk';
 
+const API_BASE = 'https://cloud-api.phala.com/api/v1/attestations';
+
 // 1. Generate and upload quote
 const client = new DstackClient(endpoint);
 // Report data is 1 to 64 bytes. Hash longer data first.
@@ -557,7 +461,7 @@ const { attestation } = await client.attest(hash);
 // The quote sits inside the attestation, as a list of byte values
 const doc = decode(attestation);
 const quote = Buffer.from(doc.platform.data.quote);
-const response = await fetch('$API_BASE/verify', {
+const response = await fetch(`${API_BASE}/verify`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ hex: quote.toString('hex') })
@@ -573,6 +477,8 @@ The SDK 0.6 `attest()` call needs dstack OS 0.6.0 or newer. See [Get CPU Attesta
 
 **Hex String Conversion:**
 ```bash
+API_BASE="https://cloud-api.phala.com/api/v1/attestations"
+
 # Convert hex file to binary
 xxd -r -p quote.hex > quote.bin
 
@@ -609,4 +515,4 @@ curl -X POST "$API_BASE/verify" \
 
 ---
 
-**Need help getting started?** Check out our [quick start guide](/phala-cloud/attestation/api-quickstart) for a 5-minute walkthrough.
+**Need help getting started?** Check out our [quick start guide](/phala-cloud/attestation/quickstart) for a 5-minute walkthrough.

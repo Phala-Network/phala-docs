@@ -9,20 +9,20 @@ description: Retrieve the KMS-managed encryption public key for encrypting envir
 
 Retrieves the encryption public key managed by a KMS instance for a specific app. This key is used to encrypt environment variables before sending them to the Phala Cloud API.
 
-For **PHALA KMS**, the public key is returned directly in the [`provisionCvm`](/phala-cloud/references/cloud-js-sdk/provision-cvm) response as `app_env_encrypt_pubkey`. You only need to call this function explicitly when using **on-chain KMS** (ETHEREUM/BASE), where the app ID comes from deploying a contract.
+For **PHALA KMS**, the public key is returned directly in the [`provisionCvm`](/phala-cloud/references/cloud-js-sdk/provision-cvm) response as `app_env_encrypt_pubkey`. You only need to call this function explicitly when using **on-chain KMS** (Ethereum or Base), where the app ID comes from deploying a contract.
 
 **Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `kms` | `string` | Yes | KMS ID or slug |
+| `kms` | `string` | Yes | KMS contract slug (`phala`, `eth`, `fast-eth`, or `base`) or `kms_`-prefixed node ID |
 | `app_id` | `string` | Yes | App ID (40 hex chars, optional `0x` prefix) |
 
 **Returns:** `GetAppEnvEncryptPubKey`
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `public_key` | `string` | RSA public key for encrypting env vars |
+| `public_key` | `string` | X25519 public key (hex) for encrypting env vars |
 | `signature` | `string` | KMS signature over the public key |
 
 **Example:**
@@ -32,7 +32,7 @@ import { encryptEnvVars, parseEnvVars } from "@phala/cloud";
 
 // Get the encryption key from KMS
 const { public_key } = await client.getAppEnvEncryptPubKey({
-  kms: "ethereum-mainnet",
+  kms: "eth",
   app_id: "0x1234abcd...",
 });
 
@@ -42,12 +42,30 @@ const encrypted = await encryptEnvVars(envVars, public_key);
 
 // Use the encrypted env in commitCvmProvision or updateCvmEnvs
 await client.commitCvmProvision({
+  token: provision.token!,
   app_id: "0x1234abcd...",
   compose_hash: provision.compose_hash,
   encrypted_env: encrypted,
   env_keys: ["API_KEY", "DB_URL"],
 });
 ```
+
+---
+
+## waitForAppEnvEncryptPubKey
+
+Right after you deploy an app contract, the KMS answers `ERR-12-008` until the deployment is final on-chain. `waitForAppEnvEncryptPubKey` retries until the key is available. It throws if the app is not registered on-chain (`ERR-12-009`).
+
+```typescript
+import { waitForAppEnvEncryptPubKey } from "@phala/cloud";
+
+const { public_key } = await waitForAppEnvEncryptPubKey(client, {
+  kms: "eth",
+  app_id: "0x1234abcd...",
+});
+```
+
+Pass `{ signal }` as the third argument to cancel the wait.
 
 ---
 

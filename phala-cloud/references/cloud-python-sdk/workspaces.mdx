@@ -13,7 +13,7 @@ Lists all workspaces the authenticated user has access to.
 
 **Parameters:** Optional dictionary of query parameters.
 
-**Returns:** List of workspace summaries.
+**Returns:** Response with `data`, the workspaces, and `pagination`.
 
 **Example:**
 
@@ -21,13 +21,13 @@ Lists all workspaces the authenticated user has access to.
 
 ```python Sync
 workspaces = client.list_workspaces()
-for ws in workspaces.items:
+for ws in workspaces.data:
     print(ws.slug, ws.name)
 ```
 
 ```python Async
 workspaces = await client.list_workspaces()
-for ws in workspaces.items:
+for ws in workspaces.data:
     print(ws.slug, ws.name)
 ```
 
