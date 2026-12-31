@@ -197,6 +197,10 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 | `get_cvm_pre_launch_script(request)` | Get pre-launch script |
 | `get_cvm_user_config(request)` | Get user config |
 | `get_cvm_status_batch(request)` | Get typed status and resource usage for multiple CVMs |
+| `get_cvm_gpu_status(request)` | Get observed GPU status |
+| `get_cvm_operations(request)` | List the operations of a CVM |
+| `wait_for_cvm_finality(cvm_id, correlation_id, ...)` | Wait until the operation completes |
+| `check_cvm_is_allowed(request)` | Check on-chain deployment allowance |
 | `fetch_cvm_logs(cvm_id, source, ...)` | Fetch serial, node, or container logs |
 | `follow_cvm_logs(cvm_id, source, ...)` | Stream logs as an iterator (an async iterator on the async client) |
 
@@ -226,6 +230,11 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 | `get_available_os_images(request)` | List available OS images |
 | `patch_cvm(request)` | Patch multiple CVM fields at once |
 | `commit_cvm_update(request)` | Commit a prepared CVM update |
+| `refresh_cvm_instance_id(request)` | Refresh a CVM instance ID |
+| `refresh_cvm_instance_ids(request)` | Batch refresh CVM instance IDs |
+| `get_managed_init_scripts()` | List the init scripts Phala Cloud provides |
+| `get_pre_launch_script_upgrade_status(request)` | Check whether a newer official pre-launch script is available |
+| `upgrade_pre_launch_script(request)` | Upgrade to the latest official pre-launch script |
 
 ### Apps
 
@@ -282,6 +291,7 @@ Read more in [Error Handling](/phala-cloud/references/cloud-python-sdk/error-han
 | `get_available_nodes()` | List available TEE nodes |
 | `list_all_instance_type_families()` | List all instance type families |
 | `list_family_instance_types(request)` | List instance types in a family |
+| `get_os_images(request?)` | List public OS images |
 
 ## CVM Logs
 
@@ -496,7 +506,8 @@ from phala_cloud import (
 | `get_mr_config_id(...)` | Compute V2 `mr_config_id` from byte inputs |
 | `get_mr_config_id_hex(...)` | Compute V2 `mr_config_id` from hex inputs |
 | `get_mr_config_id_v1(...)` | Compute the V1 compose-hash-only format |
-| `verify_mr_config_id(...)` | Verify a V2 `mr_config_id` |
+| `build_mr_config_v3_document(...)` | Build the V3 document for `get_mr_config_id_v3_hex` |
+| `verify_mr_config_id(...)` | Verify a V1, V2, or V3 `mr_config_id`. Pass the CA public key as the KMS key provider ID, and the instance ID for V3. See [KMS](/phala-cloud/references/cloud-python-sdk/kms#compute-and-verify-mr_config_id). |
 | `verify_env_encrypt_public_key(...)` | Verify KMS encryption public key |
 | `parse_env(path)` | Parse a `.env` file into key-value pairs |
 | `parse_env_vars(content)` | Parse dotenv content string into key-value pairs |
