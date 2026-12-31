@@ -35,7 +35,8 @@ Copy files to/from a CVM via SCP
 | `-g, --gateway <value>` | Gateway domain (priority: CLI > phala.toml > API) |
 | `-r, --recursive` | Recursively copy directories |
 | `-v, --verbose` | Show verbose SCP details |
-| `--dry-run` | Print SCP command without executing |
+| `--certificate` | Require certificate authentication (also enables certificate mode with `--gateway`) |
+| `--dry-run` | Print SCP command without copying files; certificate mode may issue and cache a certificate |
 
 This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
@@ -77,8 +78,14 @@ phala cp -r ./local_dir app_123:/root/remote_dir
 phala cp -i ~/.ssh/custom_key app_123:/root/file.txt ./file.txt
 ```
 
-* Print the SCP command without executing
+* Print the SCP command without copying files
 
 ```bash
 phala cp ./local.txt app_123:/root/remote.txt --dry-run
+```
+
+* Require a certificate with a custom gateway
+
+```bash
+phala cp --certificate --gateway <gateway-name>.phala.network ./file.txt app_123:/root/
 ```

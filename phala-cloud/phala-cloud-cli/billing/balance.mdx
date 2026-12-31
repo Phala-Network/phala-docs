@@ -1,0 +1,28 @@
+---
+title: "billing balance"
+description: "Show the workspace balance"
+---
+
+## Command: `phala billing balance`
+
+### Syntax
+
+```
+phala billing balance [options]
+```
+
+### Description
+
+Show the workspace balance. The API key needs the `usage:read` scope.
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags). Here, `--api-version` also accepts a published version that your CLI does not list yet.
+
+### Examples
+
+* Read the balance as JSON
+
+```bash
+phala billing balance --json
+```
+
+See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for the JSON fields.

@@ -22,10 +22,12 @@ Deploy new CVM or update existing one
 | `-n, --name <value>` | CVM name (defaults to directory name) |
 | `-c, --compose <value>` | Path to Docker Compose file (default: docker-compose.yml). For a CVM that uses the `bash` runner, the file is sent as its `bash_script`. |
 | `-t, --instance-type <value>` | Instance type (e.g., tdx.small, auto-selected if omitted) |
+| `--gpu-rental, --no-gpu-rental` | Deploy a GPU instance type as a GPU rental order with default terms unless the workspace has reserved GPUs. On by default for GPU instance types; `--no-gpu-rental` deploys without an order. Create only. |
+| `-y, --yes` | Place a GPU rental order without asking for confirmation. Only an interactive terminal asks. |
 | `-r, --region <value>` | Preferred region (e.g., us-west, auto-selected if omitted) |
 | `-e, --env <value>` | Environment variable (KEY=VALUE) or env file path (repeatable) |
 | `--kms <value>` | KMS contract slug (default: phala; e.g. phala, eth, fast-eth, base). Run `phala kms list` to see available contracts. |
-| `--wait` | Wait for the deployment to finish, including on-chain finality when required, and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update. With --commit, requires an API key that can read the CVM |
+| `--wait` | Wait for the deployment to finish, including on-chain finality when required, and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update. With --commit, requires an API key that can read the CVM. Not supported for GPU rental orders |
 | `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, picks the newest dstack release. On dstack 0.6 and newer, adds a `dev-box` service and saves it to your local compose file before deploying (a diff is shown). On older releases (with `--image`), deploys the dev image. An update without the flag keeps it |
 | `--public-logs, --no-public-logs` | Make CVM logs publicly accessible (default: true) |
 | `--public-sysinfo, --no-public-sysinfo` | Make CVM system info publicly accessible (default: true) |
@@ -113,6 +115,20 @@ phala deploy -e .env
 ```bash
 phala deploy --instance-type tdx.medium
 ```
+
+* Deploy a GPU CVM as a GPU rental order
+
+```bash
+phala deploy --instance-type h200.small
+```
+
+<Warning>
+This places a **paid order** unless the workspace has reserved GPUs. An interactive terminal shows the upfront charge and asks first. Scripts, CI, `--json` and `--yes` place the order without asking. To deploy without an order, pass `--no-gpu-rental`.
+</Warning>
+
+The upfront charge comes from your Balance. If your Balance does not cover it, the CLI prints a payment link for the full charge, and nothing is ordered until you pay. With `--json`, it prints the link and exits with code 3. `--generate-launch-token` also turns the default order off.
+
+Phala Cloud creates the CVM after it provisions the order, so `--wait` does not wait for it. Check the order with `phala api /gpu-rental/orders/<order_id>`.
 
 * Deploy to a physical node
 

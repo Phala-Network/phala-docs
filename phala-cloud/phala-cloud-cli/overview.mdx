@@ -19,7 +19,7 @@ Follow the [Deploy Your First CVM](/phala-cloud/phala-cloud-cli/start-from-cloud
 
 ## API Versioning
 
-Every request sends `X-Phala-Version` (currently defaults to `2026-11-11`; the next CLI release defaults to `2026-12-25`, adds `2026-12-25` and `2027-01-25` to `--api-version`, and adds `phala billing balance`).
+Every request sends `X-Phala-Version`. CLI 1.4.0 defaults to `2026-12-25`.
 
 Override the version for any supported date with `--api-version`:
 
@@ -30,7 +30,7 @@ phala apps --api-version 2026-11-11
 To request an API version not yet listed by your installed CLI, pass the header directly with `phala api`:
 
 ```bash
-phala api /billing/balance -H 'x-phala-version: 2026-12-25' -i
+phala api /billing/balance -H 'x-phala-version: <YYYY-MM-DD>' -i
 ```
 
 See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) for platform release rules and [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for workspace balance fields.
@@ -45,6 +45,9 @@ See [API versioning](/phala-cloud/phala-cloud-api/versioning/overview) for platf
 | [`whoami`](/phala-cloud/phala-cloud-cli/whoami) | Print the current user |
 | [`profiles`](/phala-cloud/phala-cloud-cli/profiles) | List auth profiles |
 | [`switch`](/phala-cloud/phala-cloud-cli/switch) | Switch auth profiles |
+| [`billing balance`](/phala-cloud/phala-cloud-cli/billing/balance) | Show the workspace balance |
+
+An API key can need a person to approve changes. With such a key, commands that change something fail: the CLI does not support approvals. Make the change in the console, or use an API key that does not need approval.
 
 ## Deployment
 
