@@ -32,7 +32,8 @@ Connect to a CVM via SSH
 | `-p, --port <value>` | Gateway port (priority: CLI > phala.toml > 443) |
 | `-g, --gateway <value>` | Gateway domain (priority: CLI > phala.toml > API) |
 | `-v, --verbose` | Show verbose connection details |
-| `--dry-run` | Print SSH command without executing |
+| `--certificate` | Require certificate authentication (also enables certificate mode with --gateway) |
+| `--dry-run` | Print SSH command without connecting; certificate mode may issue and cache a certificate |
 | `-i, --interactive` | Enable interactive mode |
 | `-t, --timeout <value>` | Connection timeout in seconds (default: 30) |
 
@@ -92,8 +93,14 @@ phala ssh app_123 -- ls -la /app
 phala ssh app_123 -v
 ```
 
-* Print the SSH command without executing
+* Print the SSH command without connecting
 
 ```bash
 phala ssh app_123 --dry-run -- -L 8080:localhost:80
+```
+
+* Require certificate mode with an offline gateway override
+
+```bash
+phala ssh app_123 --certificate --gateway <gateway-name>.phala.network
 ```

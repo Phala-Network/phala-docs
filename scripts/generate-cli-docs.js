@@ -43,6 +43,9 @@ const PRESERVE_FILES = new Set([
   "nodes/list",
   "port-policy",
   "simulator/start",
+  "ssh-keys/add",
+  "ssh-keys/grant",
+  "ssh-keys/revoke",
 ]);
 
 // Commands whose subcommands are documented on the parent page
@@ -56,6 +59,7 @@ const GLOBAL_FLAGS_NOTE =
 const TEXT_REPLACEMENTS = [
   [/dstack-pha-prod\d+\.phala\.network/g, "<gateway-name>.phala.network"],
   [/\/admin\/changelog\/images/g, "/endpoint"],
+  [/<key-file>-cert\.pub/g, "`<key-file>-cert.pub`"],
   [
     /(Physical node name for the (?:replica|new instance))\./g,
     "$1, such as `usw5`. Run `phala nodes list` to list the nodes you can use.",

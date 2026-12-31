@@ -26,7 +26,9 @@ Deploy new CVM or update existing one
 | `-e, --env <value>` | Environment variable (KEY=VALUE) or env file path (repeatable) |
 | `--kms <value>` | KMS contract slug (default: phala; e.g. phala, eth, fast-eth, base). Run `phala kms list` to see available contracts. |
 | `--wait` | Wait for the deployment to finish, including on-chain finality when required, and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update. With --commit, requires an API key that can read the CVM |
-| `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, picks the newest dstack release. On dstack 0.6 and newer, adds a `dev-box` service and saves it to your local compose file before deploying (a diff is shown). On older releases (with `--image`), deploys the dev image. An update without the flag keeps it |
+| `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, a new CVM gets the newest dstack release and an update keeps the CVM's OS image, failing if that image cannot serve SSH. On dstack 0.6 and newer, adds a [`dev-box`](/phala-cloud/networking/dev-box/overview) service and saves it to your local compose file before deploying (a diff is shown). On older releases (with `--image`), deploys the dev image. An update without the flag keeps it |
+| `--upgrade-dev-box` | With `--dev` on an update, reset the dev box to the Phala Cloud template: replaces a [legacy dev box](/phala-cloud/networking/dev-box/legacy), goes back from your own SSH CA, and picks up a rotated Phala Cloud CA. Without it the deployed settings are kept |
+| `--ssh-ca <value>` | With `--dev`, make the dev box trust [your own SSH CA](/phala-cloud/networking/dev-box/own-ca) instead of the Phala Cloud one. Takes a file of `ssh-ed25519` CA public keys, or one key. On a CVM with the certificate dev box it replaces the CA without `--dev` |
 | `--public-logs, --no-public-logs` | Make CVM logs publicly accessible (default: true) |
 | `--public-sysinfo, --no-public-sysinfo` | Make CVM system info publicly accessible (default: true) |
 | `--public-tcbinfo, --no-public-tcbinfo` | Make attestation data publicly accessible (default: true) |
@@ -84,7 +86,7 @@ Deploy new CVM or update existing one
 | `--vcpu <value>` | Use --instance-type instead |
 | `--memory <value>` | Use --instance-type instead |
 | `--env-file <value>` | Use -e instead |
-| `--ssh-pubkey <value>` | [DEPRECATED] Inject a local public key via DSTACK_AUTHORIZED_KEYS. Prefer `phala ssh-keys add` and `phala ssh-keys grant`. |
+| `--ssh-pubkey <value>` | [DEPRECATED] Inject a local public key via DSTACK_AUTHORIZED_KEYS. Save your key on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys) and allow it with `phala ssh-keys grant` instead. A certificate dev box uses the keys saved on your account. |
 
 This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
