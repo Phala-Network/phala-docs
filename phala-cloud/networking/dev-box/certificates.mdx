@@ -1,0 +1,38 @@
+---
+title: Certificates and Access
+description: Why the dev box uses certificates, how long they last, and what removing a key or a member does
+---
+
+This page applies to certificate dev boxes. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview) to check yours.
+
+## Why certificates?
+
+A dev box used to trust any SSH key that reached it through runtime settings or environment variables. A compromised host node could add its own key and log in as root. Now the dev box accepts only certificates signed by the Phala Cloud SSH CA, so a key that a node inserts is useless.
+
+Your own SSH key does not change. A certificate is a short-lived pass for that key, and Phala Cloud issues it only when the key is allowed on the CVM. If you prefer not to trust the Phala Cloud CA, [use your own SSH CA](/phala-cloud/networking/dev-box/own-ca).
+
+## How long does a certificate last?
+
+One hour by default. A workspace owner or admin can set anything from 5 minutes to 24 hours. Open the workspace **Settings** and edit **SSH certificate lifetime**. A change applies to new certificates only. Existing ones keep their expiry.
+
+## What happens when I remove a key?
+
+Revoking a key's access stops new certificates right away, without restarting the CVM. A certificate that was already issued works until it expires, so a shorter lifetime narrows that window.
+
+## What happens when a member leaves?
+
+Removing a member from a team workspace removes their SSH access to every dev box in it. Certificates they already hold expire on their own. On a [legacy dev box](/phala-cloud/networking/dev-box/legacy) that reads keys at boot, their key goes away at the next restart.
+
+## What is recorded?
+
+The workspace audit log records:
+
+- SSH access changes on a CVM, with the key that was added or removed
+- SSH keys added to or deleted from an account
+- each certificate issued, with the key fingerprint, expiry and requesting IP address
+- refused certificate requests
+- changes to the certificate lifetime setting
+
+## What is the principal?
+
+Every certificate names one ID, called the principal. Phala Cloud uses the instance ID when the gateway confirms it, so the certificate works for one CVM only. Otherwise it uses the app ID, and the certificate works for every instance of the app. The CLI and the API response give it to you, so you rarely need to look it up.

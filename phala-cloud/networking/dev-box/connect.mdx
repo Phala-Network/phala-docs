@@ -1,0 +1,82 @@
+---
+title: Connect with the CLI
+description: Save an SSH key, deploy the dev box, and sign in with phala ssh
+---
+
+The Phala CLI asks Phala Cloud for a short-lived certificate for your SSH key, then connects through the gateway. You do not handle the certificate yourself.
+
+You need Phala CLI 1.4.1 or newer. Install or update it with one of these commands (the last one is for Vite+):
+
+<CodeGroup>
+
+```bash npm
+npm i -g phala@latest
+```
+
+```bash bun
+bun add -g phala@latest
+```
+
+```bash pnpm
+pnpm add -g phala@latest
+```
+
+```bash Vite+
+vp install -g phala@latest
+```
+
+</CodeGroup>
+
+## Step 1: Save your SSH key
+
+Add your public key on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys) of the dashboard. Do it there, because the API key that `phala login` saves cannot manage account keys.
+
+A new dev box needs at least one saved key that is allowed on the CVM. For a CVM that already exists, allow a key in the dashboard or with `phala ssh-keys grant`, and check the result with `phala ssh-keys show`.
+
+## Step 2: Deploy with the dev box
+
+Run `phala deploy --dev`, or turn on **SSH access** when you create the CVM in the dashboard. Phala Cloud adds the dev box to your compose and fills in the signing public key. It also turns on PROXY protocol for port `22` on the gateway, so you do not need to edit the port policy.
+
+A certificate dev box needs dstack 0.6 or newer. When you add one to a CVM on an older OS image, the CLI asks you to pass `--image`. It never changes your OS image on its own.
+
+## Step 3: Connect
+
+```bash
+phala ssh my-cvm
+```
+
+The CLI gets a certificate for your key, saves it under `~/.phala-cloud/ssh-certificates/`, and connects. It gets a new one when the old one is about to expire. `phala cp` works the same way. Your private key never leaves your computer.
+
+## Which key does the CLI use?
+
+It tries the keys in `~/.ssh` in this order: `id_rsa`, `id_ed25519`, `id_ecdsa`. It moves to the next key only when the CVM does not allow the previous one. DSA keys cannot get a certificate. To choose a key yourself, run:
+
+```bash
+phala ssh my-cvm -- -i ~/.ssh/custom_key
+```
+
+## What if I set the gateway myself?
+
+The CLI reads the deployed compose to decide whether to use a certificate. It skips that lookup when you set `--gateway`, or `gateway_domain` in `phala.toml`. Add `--certificate` then:
+
+```bash
+phala ssh my-cvm --certificate
+```
+
+## Can I use the system ssh instead?
+
+Yes. Export a certificate, then point OpenSSH at it as shown in [Use the API and plain ssh](/phala-cloud/networking/dev-box/api#step-3-connect-through-the-gateway):
+
+```bash
+phala ssh-keys certificate <cvm> --key-file <private key> --output <cert file>
+```
+
+If a certificate that is still valid is cached on your computer, the CLI tells you it reused it.
+
+## What does "Permission denied" mean?
+
+Usually the CVM does not allow your key, or your CLI is too old for certificates.
+
+1. Run `phala ssh-keys show my-cvm` to see which keys the CVM allows.
+2. If your key is missing, save it on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys), then allow it on the CVM.
+3. Update the Phala CLI.

@@ -1,0 +1,65 @@
+---
+title: Use Your Own SSH CA
+description: Make the dev box trust your CA instead of the Phala Cloud SSH CA
+---
+
+By default, Phala Cloud holds the CA key that issues certificates for your dev box. If you don't want to trust it, give the dev box your own CA.
+
+## Step 1: Create a CA and a login key
+
+Run these on your own machine. Keep `my_ca` private.
+
+```bash
+ssh-keygen -t ed25519 -f my_ca
+ssh-keygen -t ed25519 -f my_key
+```
+
+## Step 2: Deploy with your CA
+
+Pass your CA's public key to the CLI:
+
+```bash
+phala deploy --dev --ssh-ca my_ca.pub
+```
+
+Without the CLI, add this to the `dev-box` service instead. Write the public key literally, not as `${VAR}`.
+
+```yaml
+    environment:
+      - SSH_USER_CA_KEYS=<your CA public key>
+```
+
+## Step 3: Sign your login key
+
+The certificate must name the CVM's `app_id`. This writes `my_key-cert.pub`.
+
+```bash
+ssh-keygen -s my_ca -I alice -n <app_id> -V +1h my_key.pub
+```
+
+## Step 4: Connect
+
+```bash
+phala ssh <cvm> -- -i my_key
+```
+
+Or use plain `ssh` with this config. Replace `<app_id>` and `<gateway-domain>` with your CVM's values.
+
+```text
+Host my-cvm
+    HostName <app_id>-22.<gateway-domain>
+    Port 443
+    User root
+    IdentityFile ~/path/to/my_key
+    CertificateFile ~/path/to/my_key-cert.pub
+    IdentitiesOnly yes
+    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error 2>/dev/null
+```
+
+## What changes with your own CA?
+
+Only certificates signed by your CA can log in. The keys on your Phala Cloud account cannot log in to that CVM.
+
+Phala Cloud leaves your CA as written. It is part of the compose file, so the compose hash covers it and a host node cannot swap it. To also take Phala Cloud out of approving compose changes, use [on-chain KMS](/phala-cloud/key-management/cloud-vs-onchain-kms), where only your wallet can authorize a new compose hash.
+
+To go back to the Phala Cloud CA, run `phala deploy --cvm-id <cvm> --dev --upgrade-dev-box`.

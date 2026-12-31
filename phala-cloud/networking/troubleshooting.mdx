@@ -176,7 +176,9 @@ This shows detailed connection information including gateway resolution and SSH 
 
 ### Check SSH Keys
 
-SSH keys from Account Settings are only injected at CVM creation time. If you added keys after deployment, [add the key to the CVM](/phala-cloud/networking/enable-ssh-access#step-1-configure-ssh-keys).
+**Certificate dev box:** the key must be saved on your account and allowed on the CVM. Run `phala ssh-keys show` to see which keys the CVM allows, then `phala ssh-keys grant` for yours. Keys sent through `DSTACK_AUTHORIZED_KEYS` or `DSTACK_ROOT_PUBLIC_KEY` do nothing there. Use Phala CLI 1.4.1 or newer. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+
+**Legacy dev box or dev OS image:** keys are read when the CVM boots. If you added a key after deployment, [add the key to the CVM](/phala-cloud/networking/enable-ssh-access#step-1-configure-ssh-keys).
 
 ### macOS OpenSSL Issue
 
