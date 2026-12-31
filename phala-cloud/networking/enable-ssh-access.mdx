@@ -4,51 +4,52 @@ description: Connect to your CVM via SSH for debugging and management
 ---
 
 <Warning>
-SSH works only on development setups. On dstack 0.6.0 and newer, you add a [dev box](/phala-cloud/networking/dev-box/overview) container to your app. On dstack 0.5 and older, you select a "dstack-dev" OS image. Production images have SSH turned off for security. Passwords do not work on either path.
+SSH is off by default. Turn it on only for CVMs you use for development. You sign in with your own SSH key. Passwords do not work.
 </Warning>
 
-Which steps you follow depends on your dstack version:
+The Phala CLI connects you through the secure gateway tunnel in one command.
 
-- **dstack 0.6.0 and newer:** use a dev box. A dev box that runs the certificate image accepts short-lived SSH certificates. The image in your compose decides this. Start with the [Dev Box overview](/phala-cloud/networking/dev-box/overview).
-- **dstack 0.5 and older:** the dev OS image accepts the keys you saved in your account. Start with [SSH on dstack 0.5](#ssh-on-dstack-05-and-older).
+## Prerequisites
 
-The Phala CLI connects you through the secure gateway tunnel in one command on both paths.
-
-## SSH on dstack 0.6 and newer
-
-dstack 0.6 and newer have no dev OS image. SSH comes from a dev box container in your compose. A dev box that runs the certificate image accepts short-lived certificates instead of authorized keys, and one that runs the older image still uses keys. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview) to find out which dev box you have, and [Connect with the CLI](/phala-cloud/networking/dev-box/connect) to sign in.
-
-## SSH on dstack 0.5 and older
-
-Dev OS images keep the previous behavior. Keys you save in your account still reach the CVM as before, and certificates are not used.
-
-<Warning>
-Select "dstack-dev" when you create your CVM. Production images have SSH turned off for security. You sign in with an SSH key. Passwords do not work.
-</Warning>
-
-### Prerequisites
-
-- [Phala CLI](/phala-cloud/phala-cloud-cli/overview) (latest version)
+- [Phala CLI](/phala-cloud/phala-cloud-cli/overview) 1.4.1 or newer
 - An SSH key on your Phala Cloud account (Step 1)
 
-### Step 1: Configure SSH keys
+## Step 1: Configure SSH Keys
 
-Start by adding your SSH keys in **Account Settings > SSH Keys** on the [Phala Cloud dashboard](https://cloud.phala.com/account/settings/ssh-keys). You can add keys manually or sync them from GitHub. All saved keys are automatically added to every new CVM you deploy.
+Start by adding your SSH keys in **Account Settings > SSH Keys** on the [Phala Cloud dashboard](https://cloud.phala.com/account/settings). You can add keys manually or sync them from GitHub. All saved keys are automatically added to every new CVM you deploy.
 
 When creating a CVM, the SSH Authorization section lets you add one more public key just for that CVM. It is added alongside your account keys.
 
-Your keys are copied into the CVM when it starts for the first time. Adding a key to your account later does not reach a CVM that is already running. To add a key to a running CVM:
+How a key reaches a CVM depends on how the CVM provides SSH:
 
-- **dstack 0.6 and newer:** find the key ID with `phala ssh-keys list`, then run `phala ssh-keys grant <cvm> --id <key-id> --apply-now`. This restarts the CVM.
-- **dstack 0.5 and older:** use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
+- **Certificate dev box (dstack 0.6 and newer):** the CVM accepts short-lived SSH certificates only, and Phala Cloud issues one only for a key that is saved on an account and allowed on the CVM. A public key pasted into the launch form cannot get a certificate. To allow a key on a running CVM, find its ID with `phala ssh-keys list` and run `phala ssh-keys grant <cvm> --id <key-id>`. The change applies within seconds, without a restart.
+- **Legacy dev box:** the CVM reads keys when it boots. Run `phala ssh-keys grant <cvm> --id <key-id> --apply-now`. This restarts the CVM.
+- **dstack 0.5 and older:** keys are copied into the CVM when it starts for the first time. To add one to a running CVM, use **Code Update** and set the `DSTACK_ROOT_PUBLIC_KEY` environment variable.
 
 If you restrict the gateway to certain ports, keep port `22` in the policy. Closing it can cut off SSH through the gateway. See [Gateway Port Policy](/phala-cloud/networking/gateway-port-policy#ssh-port-22).
 
-#### Why can't I sign in with a password?
+### Why can't I sign in with a password?
 
 Since dstack 0.5.6, the SSH server rejects password logins. Only keys work. `DSTACK_ROOT_PASSWORD` still sets the Linux root password inside the CVM, but SSH will turn it down no matter what you set it to. Add a public key instead.
 
-### Step 2: Connect
+## Step 2: Turn On SSH
+
+Deploy with `--dev`, or turn on **SSH access** when you create the CVM in the dashboard:
+
+```bash
+phala deploy --dev
+```
+
+How SSH is provided depends on the dstack version:
+
+- **dstack 0.6 and newer:** there is no dev OS image. `--dev` adds a `dev-box` service to your compose file, saves the file, and prints the diff. Without `--image`, a new CVM gets the newest dstack release and an existing CVM keeps its OS image. See the [Dev Box overview](/phala-cloud/networking/dev-box/overview).
+- **dstack 0.5 and older:** SSH is part of the dev OS image. `phala deploy --dev --image <image>` deploys the dev variant of that release.
+
+<Warning>
+The `dev-box` container is privileged and can access the whole CVM. A CVM that has ever had SSH enabled is not classified as production.
+</Warning>
+
+## Step 3: Connect
 
 ```bash
 # Connect using phala.toml configuration
@@ -58,11 +59,11 @@ phala ssh
 phala ssh my-cvm
 ```
 
-That's it. The CLI handles the gateway tunnel and SSH configuration automatically.
+That's it. The CLI handles the gateway tunnel and SSH configuration. On a certificate dev box it also gets a certificate for your key. To use the system `ssh` or your own CA, see [Connect with the CLI](/phala-cloud/networking/dev-box/connect) and [Use your own SSH CA](/phala-cloud/networking/dev-box/own-ca).
 
 ## Useful Options
 
-These options work on both paths:
+The `phala ssh` command supports several options:
 
 ```bash
 # Preview the SSH command without connecting
@@ -95,7 +96,7 @@ Host my-cvm
     ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
 ```
 
-Replace `<app-id>` with your application ID and `<gateway-name>` with the gateway shown in your app's addresses. For a dev box that runs the certificate image, see [Use the API and plain ssh](/phala-cloud/networking/dev-box/api).
+Replace `<app-id>` with your application ID and `<gateway-name>` with the gateway shown in your app's addresses. A certificate dev box also needs a certificate file, see [Use the API and plain ssh](/phala-cloud/networking/dev-box/api).
 
 **macOS users:** If you encounter connection timeouts, you may have LibreSSL instead of OpenSSL. Install OpenSSL via Homebrew and use the full path: `/opt/homebrew/bin/openssl`.
 
@@ -122,16 +123,15 @@ netstat -tulpn
 ```
 
 <Tip>
-Remember to switch to a Production OS image when you're done debugging. On dstack 0.6, remove the dev box from your compose.
+When you're done debugging, deploy your production app as a new CVM. On dstack 0.6 and newer, first remove the `dev-box` service and its `ssh-host-keys` and `home` volumes from your compose file. If `phala.toml` links to the debug CVM, remove that link too, or the deploy updates the debug CVM.
 </Tip>
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Permission denied on a certificate dev box | The key is probably not allowed on the CVM, or your CLI is too old for certificates. Run `phala ssh-keys show` to see which keys the CVM allows. Save the key with `phala ssh-keys add`, allow it with `phala ssh-keys grant`, and update the CLI. |
-| Permission denied on dstack 0.5 | Check that Account Settings has the key you are using. Passwords are rejected. For a running CVM, use Code Update to add a key. |
-| Connection refused | Confirm you deployed with a dev OS image (dstack 0.5) or a dev box (dstack 0.6), not Production |
+| Permission denied | Check that Account Settings has the key you are using, and that the CVM allows it (`phala ssh-keys show`). Passwords are rejected. For a running CVM, [add the key](#step-1-configure-ssh-keys) to that CVM. On a certificate dev box, also update the CLI to 1.4.1 or newer. |
+| Connection refused | Confirm you deployed with `--dev` or turned on **SSH access** |
 | Connection timeout | Run `phala ssh -v` to see detailed connection info |
 
 For more detailed troubleshooting, see [Networking Troubleshooting](/phala-cloud/networking/troubleshooting#ssh-access-denied).
