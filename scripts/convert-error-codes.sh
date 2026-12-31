@@ -10,10 +10,14 @@ SOURCE_FILE="$REPO_ROOT/../../docs/error-codes.md"
 OUTPUT_FILE="$REPO_ROOT/phala-cloud/references/error-codes.mdx"
 
 # Modules used only by internal endpoints; keep them out of the public page.
-# 07 Admin, 08 Core/Runtime/DevOps, 13 Changelog Publication, 15 Catalog Pricing
-EXCLUDED_MODULES="07 08 13 15"
-# Single codes from public modules that are only returned to admins.
-EXCLUDED_CODES="ERR-03-011 ERR-03-012 ERR-03-013 ERR-03-059 ERR-04-011 ERR-06-011 ERR-06-013"
+# 07 Admin, 13 Changelog Publication, 15 Catalog Pricing, 20 Infrastructure
+EXCLUDED_MODULES="07 13 15 20"
+# Single codes from public modules that only admins, operators or background jobs meet.
+EXCLUDED_CODES="ERR-02-024 ERR-02-028 ERR-02-032 \
+ERR-03-011 ERR-03-012 ERR-03-013 ERR-03-033 ERR-03-034 ERR-03-035 ERR-03-078 \
+ERR-06-011 ERR-06-013 ERR-08-002 ERR-09-014 ERR-09-015 \
+ERR-12-003 ERR-12-004 ERR-12-010 ERR-12-011 ERR-12-012 ERR-12-013 ERR-12-014 ERR-12-015 \
+ERR-12-018 ERR-12-019 ERR-12-024 ERR-12-025 ERR-19-001"
 
 if [ ! -f "$SOURCE_FILE" ]; then
     echo "Error: Source file not found at $SOURCE_FILE"
