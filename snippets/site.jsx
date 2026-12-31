@@ -12,7 +12,6 @@ export const site = {
     attestation: "/phala-cloud/confidential-ai/verify/verify-attestation",
     receipts: "/phala-cloud/confidential-ai/confidential-model/receipts-and-sessions",
     upstreams: "/phala-cloud/confidential-ai/confidential-model/verified-upstreams",
-    providers: "/phala-cloud/confidential-ai/confidential-model/providers",
     e2ee: "/phala-cloud/confidential-ai/confidential-model/e2ee-encryption",
     e2eeGuide: "/phala-cloud/confidential-ai/confidential-model/e2ee-guide",
     trust: "/phala-cloud/confidential-ai/confidential-model/trust-boundary",

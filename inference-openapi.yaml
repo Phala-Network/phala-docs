@@ -197,7 +197,7 @@ paths:
           in: query
           required: false
           description: >-
-            Only sessions of this upstream. A service-chosen route label such as `chutes` or
+            Only sessions of this upstream. A service-chosen route label such as
             `phala-267`, rather than a catalog provider id.
           schema: { type: string }
         - name: model
@@ -219,14 +219,14 @@ paths:
                 sessions:
                   - session_id: ecda679a01d29724ccb12f24e5007f536a50668b544d9c87d04c5ef8a1bddd3a
                     api_version: aci/1
-                    upstream_name: near-ai
-                    endpoint: https://cloud-api.near.ai
-                    verifier_id: private-ai-verifier/near-ai-gateway/v1
+                    upstream_name: phala-267
+                    endpoint: https://kimi-k3-1-pro.usw2-fast.phala.com
+                    verifier_id: private-ai-verifier/phala-direct/v1
                     established_at: 1781588840
                     expires_at: 1781589140
                     channel_binding:
                       - type: tls_spki_sha256
-                        origin: https://cloud-api.near.ai
+                        origin: https://kimi-k3-1-pro.usw2-fast.phala.com
                         spki_sha256: …
                     claims:
                       tee_attested:
@@ -234,7 +234,9 @@ paths:
                         source: hardware_proven
                         reason: verified TDX quote
                       no_unattested_accelerators:
-                        status: unknown
+                        status: asserted
+                        source: hardware_proven
+                        reason: dstack OS attested all 8 NVIDIA GPU(s) at boot in confidential-computing mode
                       tcb_up_to_date:
                         status: asserted
                         source: hardware_proven
@@ -270,14 +272,14 @@ paths:
                 $ref: '#/components/schemas/AciSession'
               example:
                 api_version: aci/1
-                upstream_name: near-ai
-                endpoint: https://cloud-api.near.ai
-                verifier_id: private-ai-verifier/near-ai-gateway/v1
+                upstream_name: phala-267
+                endpoint: https://kimi-k3-1-pro.usw2-fast.phala.com
+                verifier_id: private-ai-verifier/phala-direct/v1
                 established_at: 1781588840
                 expires_at: 1781589140
                 channel_binding:
                   - type: tls_spki_sha256
-                    origin: https://cloud-api.near.ai
+                    origin: https://kimi-k3-1-pro.usw2-fast.phala.com
                     spki_sha256: …
                 claims:
                   tee_attested:
@@ -285,7 +287,9 @@ paths:
                     source: hardware_proven
                     reason: verified TDX quote
                   no_unattested_accelerators:
-                    status: unknown
+                    status: asserted
+                    source: hardware_proven
+                    reason: dstack OS attested all 8 NVIDIA GPU(s) at boot in confidential-computing mode
                   tcb_up_to_date:
                     status: asserted
                     source: hardware_proven
@@ -673,7 +677,7 @@ components:
           description: >-
             The enforceable bindings, by `type`. `tls_spki_sha256` pins the upstream TLS public
             key. `e2ee_public_key_sha256` binds provider-facing encryption to a verified key.
-            `proxy_image_sha256` binds Privatemode forwarding to the co-deployed proxy's measured
+            `proxy_image_sha256` binds forwarding to a co-deployed proxy's measured
             image (`proxy_image_digest`) and startup-checked shared credential digest
             (`credential_sha256`); plaintext is sent only to its configured internal origin.
           items: { type: object }

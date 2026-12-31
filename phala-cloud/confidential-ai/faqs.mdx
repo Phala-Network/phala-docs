@@ -73,13 +73,6 @@ description: "Common questions about the platform's attestation, receipts, confi
     [Pin a request to one attested channel](/phala-cloud/confidential-ai/confidential-model/attested-routing#pin-a-request-to-one-attested-channel).
   </Accordion>
 
-  <Accordion title="Which providers run confidential models?" icon="server">
-    [`GET /v1/providers`](https://inference.phala.com/v1/providers) lists the current ones. Each
-    enforces a [channel binding](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#channel-binding) and records a set of
-    [typed claims](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#claims). The receipt cites an attested `session_id`; fetch
-    that session to see which provider served the request. See [Providers](/phala-cloud/confidential-ai/confidential-model/providers).
-  </Accordion>
-
   <Accordion title="Can the platform read my prompts, including with E2EE?" icon="eye">
     Plaintext is visible to the **attested** gateway after TLS termination or E2EE decryption, because
     it has to process the request. Optional middleware inside the same deployment shares that boundary.
@@ -99,7 +92,7 @@ description: "Common questions about the platform's attestation, receipts, confi
 
   <Accordion title="Does verified serving prove current firmware, GPU binding, and reviewed software and weights?" icon="badge-check">
     These are separate claims, not an automatic consequence of verified serving. Inspect each claim's
-    status, source, and reason; `unknown` leaves that property unproven. `no_unattested_accelerators` asks whether a GPU or NVSwitch outside a verified attestation could see your plaintext. Phala direct asserts it from dstack OS's boot-time attestation of every GPU, and Tinfoil from its verified router. It does not show which GPU served your request.
+    status, source, and reason; `unknown` leaves that property unproven. `no_unattested_accelerators` asks whether a GPU or NVSwitch outside a verified attestation could see your plaintext. It does not show which GPU served your request.
 
     Apply your own policy to TCB freshness, serving-software integrity, and model-weight provenance.
     See [Claims](/phala-cloud/confidential-ai/confidential-model/verified-upstreams#claims) for what each claim establishes and how to
