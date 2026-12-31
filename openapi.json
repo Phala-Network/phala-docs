@@ -9,6 +9,11 @@
       "url": "https://cloud-api.phala.com"
     }
   ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ],
   "paths": {
     "/api/v1/attestations/verify": {
       "post": {
@@ -58,7 +63,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/post-attestations-verify"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/recent": {
@@ -121,7 +127,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-recent"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/view/{checksum}": {
@@ -173,7 +180,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-view-checksum"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/collateral/{checksum}": {
@@ -228,7 +236,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-collateral-checksum"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/raw/{checksum}": {
@@ -281,7 +290,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-raw-checksum"
-        }
+        },
+        "security": []
       },
       "head": {
         "tags": [
@@ -331,7 +341,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/head-attestations-raw-checksum"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/ppids": {
@@ -355,7 +366,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-ppids"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/device_ids": {
@@ -379,7 +391,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-device_ids"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/attestations/nodes": {
@@ -409,7 +422,8 @@
         },
         "x-mint": {
           "href": "/api-reference/public/get-attestations-nodes"
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/pre-launch-script": {
@@ -432,7 +446,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/managed-init-scripts": {
@@ -455,7 +470,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/instance-types": {
@@ -481,7 +497,8 @@
           "500": {
             "description": "Database error"
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/instance-types/{family}": {
@@ -533,7 +550,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms": {
@@ -637,7 +655,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/{kms_id}": {
@@ -710,7 +729,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/{kms_id}/nodes": {
@@ -759,7 +779,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/{kms_id}/pubkey/{app_id}": {
@@ -839,7 +860,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/{kms_id}/info": {
@@ -883,7 +905,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/{kms_contract_slug}/nodes/{node_id}/info": {
@@ -936,7 +959,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/kms/on-chain/{chain}": {
@@ -983,7 +1007,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/user/ssh-keys": {
@@ -1013,12 +1038,7 @@
           "401": {
             "description": "Not authenticated"
           }
-        },
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -1065,12 +1085,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/user/ssh-keys/{key_id}": {
@@ -1082,11 +1097,6 @@
         "summary": "Delete SSH key",
         "description": "Soft-deletes an SSH key. Key must belong to the authenticated user.",
         "operationId": "delete_user_ssh_key_api_v1_user_ssh_keys__key_id__delete",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "key_id",
@@ -1172,12 +1182,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/user/ssh-keys/github-sync": {
@@ -1206,12 +1211,7 @@
           "401": {
             "description": "Not authenticated"
           }
-        },
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/status/batch": {
@@ -1258,12 +1258,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/apps/{app_id}/compose-hash-history": {
@@ -1275,11 +1270,6 @@
         "summary": "List compose hash history",
         "description": "Returns every ClickHouse app_revisions row for the app in write order, including repeated hashes. Any authenticated caller can read it, whether or not they belong to the workspace that owns the app. Callers stop when a page has fewer than page_size items.",
         "operationId": "get_compose_hash_history_api_v1_apps__app_id__compose_hash_history_get",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "app_id",
@@ -1362,11 +1352,6 @@
         "summary": "List CVMs",
         "description": "Returns CVMs in current workspace.",
         "operationId": "handle_list_cvms_api_v1_cvms_get",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "family",
@@ -1521,11 +1506,6 @@
         "summary": "List CVMs (paginated)",
         "description": "Returns paginated CVMs in current workspace with total count.",
         "operationId": "handle_list_cvms_paginated_api_v1_cvms_paginated_get",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "family",
@@ -2266,11 +2246,6 @@
         "summary": "List app CVMs",
         "description": "Returns CVM instances for an app. Admins see all instances; users see only their own.",
         "operationId": "handle_get_app_cvms_api_v1_apps__app_id__cvms_get",
-        "security": [
-          {
-            "OAuth2AuthorizationCodeBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "app_id",
@@ -3678,7 +3653,7 @@
           "apps-github"
         ],
         "summary": "Create or update GitHub Actions integration",
-        "description": "Trust one GitHub repository to deploy this app with OIDC. Replaces any previous configuration.",
+        "description": "Trust one GitHub repository to deploy this app with OIDC. Replaces any previous configuration. Works only in the dashboard: API keys are rejected.",
         "operationId": "upsert_github_integration_api_v1_apps__app_id__integrations_github_put",
         "security": [
           {
@@ -3746,7 +3721,7 @@
           "apps-github"
         ],
         "summary": "Remove GitHub Actions integration",
-        "description": "Stop trusting GitHub Actions OIDC deploys for this app.",
+        "description": "Stop trusting GitHub Actions OIDC deploys for this app. Works only in the dashboard: API keys are rejected.",
         "operationId": "delete_github_integration_api_v1_apps__app_id__integrations_github_delete",
         "parameters": [
           {
@@ -3784,7 +3759,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": []
+          }
+        ]
       }
     },
     "/api/v1/kms/phala/next_app_id": {
@@ -3914,7 +3894,8 @@
           {
             "OAuth2AuthorizationCodeBearer": []
           }
-        ]
+        ],
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspace/webhooks/{webhook_id}": {
@@ -4011,7 +3992,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Works only in the dashboard: API keys are rejected."
       },
       "delete": {
         "tags": [
@@ -4044,7 +4026,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": []
+          }
+        ],
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspace/webhooks/{webhook_id}/deliveries": {
@@ -4192,7 +4180,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": []
+          }
+        ],
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspace/webhooks/{webhook_id}/deliveries/{event_id}/resend": {
@@ -4246,7 +4240,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspace/webhooks/{webhook_id}/reveal-secret": {
@@ -4291,7 +4286,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspace/webhooks/{webhook_id}/rotate-secret": {
@@ -4336,7 +4332,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Works only in the dashboard: API keys are rejected."
       }
     },
     "/api/v1/workspaces/{workspace_slug}/ssh-keys": {
@@ -4345,7 +4342,7 @@
           "SSH Keys"
         ],
         "summary": "List workspace SSH keys",
-        "description": "Returns the active SSH keys of every workspace member, so a CVM can be granted a teammate's key. Public keys only; nothing secret is exposed.",
+        "description": "Returns the active SSH keys of every workspace member, so a CVM can be granted a teammate's key. Public keys only; nothing secret is exposed. Works only in the dashboard: API keys are rejected.",
         "operationId": "list_workspace_ssh_keys_api_v1_workspaces__workspace_slug__ssh_keys_get",
         "parameters": [
           {
@@ -4391,7 +4388,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2AuthorizationCodeBearer": []
+          }
+        ]
       }
     },
     "/api/v1/cvms/{cvm_id}/stats": {
@@ -7318,7 +7320,7 @@
           "CVMs"
         ],
         "summary": "Get CVM user config",
-        "description": "Returns the user_config stored in Teepod for this CVM, including injected SSH keys. launch_token is the app's launch token when the CVM's compose requires one.",
+        "description": "Returns the user_config stored in Teepod for this CVM, including injected SSH keys. The app's launch token is never returned here.",
         "operationId": "get_cvm_user_config_api_v1_cvms__cvm_id__user_config_get",
         "parameters": [
           {
@@ -7682,8 +7684,8 @@
         "tags": [
           "CVMs"
         ],
-        "summary": "Cancel in-progress CVM operation",
-        "description": "Cancel the current in-progress operation for a CVM. Revokes the Celery task and clears the operation lock.",
+        "summary": "Cancel CVM operation",
+        "description": "Cancel a pending or executing operation. Without a correlation ID, cancel the executing operation first, or the finality wait if nothing is executing. Canceling an update's finality wait keeps the draft and does not undo on-chain registration. To cancel a CVM's first deployment while it waits, delete the CVM.",
         "operationId": "cancel_cvm_operation_api_v1_cvms__cvm_id__operations_cancel_post",
         "parameters": [
           {
@@ -7696,13 +7698,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelOperationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Operation cancelled or no operation to cancel",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CancelOperationRequest"
+                  "$ref": "#/components/schemas/CancelOperationResponse"
                 }
               }
             }
@@ -7844,7 +7863,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       },
       "post": {
         "tags": [
@@ -7915,7 +7935,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/cvms/{cvm_id}/commit-replica": {
@@ -7988,7 +8009,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/apps/{app_id}/commit-instance": {
@@ -8043,7 +8065,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/api/v1/apps/{app_id}/launch-token": {
@@ -10532,23 +10555,23 @@
             "title": "Ca Pubkey",
             "description": "CA public key hex"
           },
-          "quote_length": {
-            "type": "integer",
-            "title": "Quote Length",
-            "description": "Quote byte length"
-          },
-          "eventlog_length": {
-            "type": "integer",
-            "title": "Eventlog Length",
-            "description": "Eventlog byte length"
+          "attestation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attestation",
+            "description": "0x-prefixed hex of the evidence produced when the root keys were generated; null if the KMS has none"
           }
         },
         "type": "object",
         "required": [
           "k256_pubkey",
-          "ca_pubkey",
-          "quote_length",
-          "eventlog_length"
+          "ca_pubkey"
         ],
         "title": "BootstrapInfoOut"
       },
@@ -11551,10 +11574,29 @@
       },
       "CancelOperationRequest": {
         "properties": {
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id",
+            "description": "Cancel only the operation with this correlation ID."
+          }
+        },
+        "type": "object",
+        "title": "CancelOperationRequest"
+      },
+      "CancelOperationResponse": {
+        "properties": {
           "cancelled": {
             "type": "boolean",
             "title": "Cancelled",
-            "description": "Whether an operation was actually cancelled"
+            "description": "Whether an operation was cancelled."
           },
           "correlation_id": {
             "anyOf": [
@@ -11566,15 +11608,26 @@
               }
             ],
             "title": "Correlation Id",
-            "description": "Correlation ID of the cancelled op"
+            "description": "Correlation ID of the operation."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "What cancellation means for the update."
           }
         },
         "type": "object",
         "required": [
           "cancelled"
         ],
-        "title": "CancelOperationRequest",
-        "description": "Response for cancel operation."
+        "title": "CancelOperationResponse"
       },
       "Certificate": {
         "properties": {
@@ -14355,18 +14408,6 @@
             ],
             "title": "Default Gateway Domain",
             "description": "Default gateway domain"
-          },
-          "launch_token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Launch Token",
-            "description": "The app's launch token, set only when the CVM's compose carries requirements.launch_token_hash"
           }
         },
         "type": "object",
@@ -15333,13 +15374,9 @@
         ],
         "title": "GpuSpec"
       },
-      "GuestAgentInfo": {
+      "AttestationOut": {
         "properties": {
           "device_id": {
-            "type": "string",
-            "title": "Device Id"
-          },
-          "mr_aggregated": {
             "anyOf": [
               {
                 "type": "string"
@@ -15348,6 +15385,10 @@
                 "type": "null"
               }
             ],
+            "title": "Device Id"
+          },
+          "mr_aggregated": {
+            "type": "string",
             "title": "Mr Aggregated"
           },
           "os_image_hash": {
@@ -15361,39 +15402,6 @@
             ],
             "title": "Os Image Hash"
           },
-          "instance_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Instance Id"
-          },
-          "app_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "App Id"
-          },
-          "mr_key_provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mr Key Provider"
-          },
           "compose_hash": {
             "anyOf": [
               {
@@ -15405,7 +15413,7 @@
             ],
             "title": "Compose Hash"
           },
-          "app_compose": {
+          "instance_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -15414,15 +15422,15 @@
                 "type": "null"
               }
             ],
-            "title": "App Compose"
+            "title": "Instance Id"
           }
         },
         "type": "object",
         "required": [
-          "device_id"
+          "mr_aggregated"
         ],
-        "title": "GuestAgentInfo",
-        "description": "Measurements reported by a KMS replica's dstack guest agent."
+        "title": "AttestationOut",
+        "description": "What the replica's RA-TLS certificate attests, as bare lowercase hex."
       },
       "GuestEvent": {
         "properties": {
@@ -16265,17 +16273,17 @@
             ],
             "title": "Rpc Error"
           },
-          "guest_agent": {
+          "attestation": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/GuestAgentInfo"
+                "$ref": "#/components/schemas/AttestationOut"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "guest_agent_error": {
+          "attestation_error": {
             "anyOf": [
               {
                 "type": "string"
@@ -16284,7 +16292,7 @@
                 "type": "null"
               }
             ],
-            "title": "Guest Agent Error"
+            "title": "Attestation Error"
           },
           "teepods": {
             "items": {
@@ -18631,17 +18639,6 @@
             "title": "Listed",
             "default": false
           },
-          "kms_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kms Id"
-          },
           "kms": {
             "anyOf": [
               {
@@ -18823,13 +18820,6 @@
             "type": "array",
             "title": "Init Scripts",
             "description": "Platform-owned init scripts to run on every boot, as slugs: docker_cleanup erases all local container-runtime stores (images, volumes, all containerd namespaces) and needs OS 0.6.x, ext4 storage and the docker-compose runner; env_merge merges encrypted env on boot, needs OS 0.6.0 or newer and the managed_env_create feature flag. Phala Cloud fixes the run order (docker_cleanup, then env_merge). The deprecated object form {\"env_merge\": bool} is still accepted. GET /cvms/{cvm_id}/init-scripts shows what an existing CVM runs."
-          },
-          "enabled_init_scripts_docker_cleanup": {
-            "type": "boolean",
-            "title": "Enabled Init Scripts Docker Cleanup",
-            "description": "Deprecated: send init_scripts: [\"docker_cleanup\"]. True adds docker_cleanup to init_scripts.",
-            "default": false,
-            "deprecated": true
           },
           "launch_token": {
             "anyOf": [
@@ -23775,6 +23765,12 @@
       }
     },
     "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Phala Cloud API key. Create one at Settings → API Tokens."
+      },
       "OAuth2AuthorizationCodeBearer": {
         "type": "oauth2",
         "flows": {
