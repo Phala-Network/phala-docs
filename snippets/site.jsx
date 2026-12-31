@@ -1,4 +1,4 @@
-// Shared ACI text is synced from redpill-ai/redpill-docs; edit site-specific values here.
+// Values that the snippets in snippets/aci use.
 export const site = {
   brand: "Phala",
   baseUrl: "https://inference.phala.com/v1",
