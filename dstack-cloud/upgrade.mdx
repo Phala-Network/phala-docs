@@ -9,17 +9,17 @@ An upgrade changes what is measured, so the KMS refuses keys to the new version 
 `dstack-cloud deploy --delete` deletes the VM **and its data disk**. The CLI has no command that moves a data disk to a new VM. Back up data outside the VM before you replace it. Never use `--delete` on the only KMS that holds your root keys.
 </Warning>
 
-Coming from dstack 0.5.x? Read [Upgrading to 0.6](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/upgrading-to-0.6.md) first.
+Coming from dstack 0.5.x? Read [Upgrading to 0.6](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/upgrading-to-0.6.md) first.
 
 ## App on GCP or AWS EC2
 
 These steps run the new version next to the old one, so you can test it and move data before you switch.
 
-1. Download the OS image if it changed: `dstack-cloud pull dstack-0.6.8`.
+1. Download the OS image if it changed: `dstack-cloud pull dstack-0.6.9`.
 2. Create a second project with the **same app ID**, so it gets the same app keys from the KMS:
 
    ```bash
-   dstack-cloud new my-app-v2 --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
+   dstack-cloud new my-app-v2 --os-image dstack-0.6.9 --key-provider kms --app-id YOUR_APP_ID
    ```
 
 3. Copy your compose file, scripts, `.env` and `app.json` settings. Keep the new instance name and leave `app_compose_file` empty.
@@ -65,7 +65,7 @@ To roll back, point the apps at the old KMS.
 
 `DstackKms` and `DstackApp` are upgradeable proxies, so their address stays the same. Test the upgrade on a testnet first.
 
-If your own key is the owner, use `script/Upgrade.s.sol` as described in the [script guide](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/script/README.md).
+If your own key is the owner, use `script/Upgrade.s.sol` as described in the [script guide](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/auth-eth/script/README.md).
 
 If a timelock is the owner, deploy the new implementation, then [schedule](/dstack-cloud/manage-governance#make-a-change) `upgradeToAndCall(address,bytes)` on the proxy. An upgrade can replace all policy checks, so signers must review the new code as well as the address.
 

@@ -16,8 +16,8 @@ dstack-cloud logs --lines 300
 
 | Message or symptom | Fix |
 |--------------------|-----|
-| `Boot image ... not found` | Run `dstack-cloud pull dstack-0.6.8`, and check `os_image` in `app.json` and `image_search_paths` in the global config. |
-| `gsutil`, `mcopy` or `mkfs.fat` not found | Install the Google Cloud SDK, `mtools` or `dosfstools`. |
+| `Boot image ... not found` | Run `dstack-cloud pull dstack-0.6.9`, and check `os_image` in `app.json` and `image_search_paths` in the global config. |
+| `gsutil`, `mcopy`, `mkfs.fat` or `sgdisk` not found | Install the Google Cloud SDK, `mtools`, `dosfstools` or `gdisk`. |
 | `.env found but KMS is not enabled` | Set `key_provider` to `kms`, or delete `.env` and remove `env_file` from `app.json`. |
 | `Instance ... already exists` | See [Upgrade procedures](/dstack-cloud/upgrade). `--delete` also deletes the data disk. |
 | Quota error | Request Confidential VM quota for your GCP zone. |
@@ -84,7 +84,7 @@ Don't run `dstack-cloud deploy --delete` to repair a KMS. It destroys the root k
 1. Stop or isolate the affected app and KMS instances. Don't delete them; you need the evidence.
 2. Remove the affected compose hashes, OS images and devices [from all epochs](/dstack-cloud/register-enclave-measurement#remove-a-hash).
 3. Find every app whose keys may have leaked.
-4. Follow [App key compromise recovery](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/security/app-key-compromise-recovery.md) to choose the right recovery.
+4. Follow [App key compromise recovery](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/security/app-key-compromise-recovery.md) to choose the right recovery.
 
 Stopping the KMS or changing the policy does not take back released keys. If the KMS **root key** may have leaked, a new KMS that copies the old root keys does not help. You need new root keys, and new keys for every app.
 

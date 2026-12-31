@@ -19,7 +19,7 @@ The root keys exist only on the KMS data disk. `dstack-cloud deploy --delete` an
 ## Step 1: Create the project
 
 ```bash
-dstack-cloud new kms-prod --os-image dstack-0.6.8 --key-provider tpm --instance-name dstack-kms --no-instance-id
+dstack-cloud new kms-prod --os-image dstack-0.6.9 --key-provider tpm --instance-name dstack-kms --no-instance-id
 cd kms-prod
 ```
 
@@ -41,7 +41,7 @@ Replace `docker-compose.yaml` with this file. Set `ETH_RPC_URL`, `KMS_CONTRACT_A
 ```yaml
 services:
   auth-api:
-    image: ghcr.io/dstack-tee/dstack-kms-auth-eth:0.6.8@sha256:9e6531a50be468ad58bdfbf3effdf0e6b9af7762b3a0f326c54f2ea30cfa05bb
+    image: ghcr.io/dstack-tee/dstack-kms-auth-eth:0.6.9@sha256:d221e6cc324406ed83c6a225bb8ee558b3fcef5f011949e53d69557bad0436f2
     environment:
       ETH_RPC_URL: "https://sepolia.base.org"
       KMS_CONTRACT_ADDR: "0xYOUR_KMS_CONTRACT"
@@ -49,7 +49,7 @@ services:
     restart: unless-stopped
 
   kms:
-    image: ghcr.io/dstack-tee/dstack-kms:0.6.8@sha256:a113a5e6063764b3fbf1fdb4aba2019355df7810d5387ada0cf67b758b909d8f
+    image: ghcr.io/dstack-tee/dstack-kms:0.6.9@sha256:6471fd21086e8d2d6a1a2cf222f3133ec5c936c20dd87cc1ad4c4c343916a018
     depends_on:
       - auth-api
     ports:
@@ -109,7 +109,7 @@ The settings below decide whether the KMS fails closed:
 - **`type = "webhook"`** makes every key request go through your contract. Never use `type = "dev"` in production.
 - **`auto_bootstrap_domain = ""`** makes the KMS wait until you have checked and authorized it.
 - **`ETH_CHAIN_ID`** rejects answers from the wrong chain. `auth-api` reads finalized blocks by default. Keep that: with `latest` or `safe`, a chain reorganization can undo a revocation.
-- **RPC provider:** a single dishonest provider can lie about your policy. To compare several, see the [auth-eth settings](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/README.md).
+- **RPC provider:** a single dishonest provider can lie about your policy. To compare several, see the [auth-eth settings](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/auth-eth/README.md).
 
 If enclaves, AWS EC2 or AMD SEV-SNP workloads will use this KMS, turn on their [key release settings](/dstack-cloud/configuration#kms-settings) now. Changing them later needs another KMS.
 
@@ -149,7 +149,7 @@ curl -s "http://$KMS_DOMAIN:12001/prpc/Onboard.GetAttestationInfo?json" | jq .
 This response is plain HTTP and carries no attestation, so it proves nothing. Don't register root keys or open port `12002` to this KMS until Step 6 passes.
 </Warning>
 
-Take the OS image hash from the [OS release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.8), not from the response, and stop if they differ. Take `mr_aggregated` and `device_id` from the response. The contract denies anything that isn't listed. Run these in `dstack/dstack/kms/auth-eth`:
+Take the OS image hash from the [OS release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.9), not from the response, and stop if they differ. Take `mr_aggregated` and `device_id` from the response. The contract denies anything that isn't listed. Run these in `dstack/dstack/kms/auth-eth`:
 
 ```bash
 OS_IMAGE_HASH=0x<hash from the release page> ROOT_EPOCH=0 \
@@ -179,7 +179,7 @@ This connection is plain HTTP, so check that the attested KMS really made these 
 
 ```bash
 docker run --rm -d --name dstack-verifier -p 127.0.0.1:8080:8080 \
-  ghcr.io/dstack-tee/dstack-verifier:0.6.8@sha256:881420e85c4a53450492d68367301686e6bac867319c8b7dbf100dd48bda1d6d
+  ghcr.io/dstack-tee/dstack-verifier:0.6.9@sha256:b8ffcfaedb06db2a11c18d8f34df8dd45bce8a51cf1571aee7da928049c2eed8
 
 jq '{attestation}' bootstrap-info.json \
   | curl -s -d @- http://127.0.0.1:8080/verify | tee verify.json | jq .
@@ -239,7 +239,7 @@ A KMS can't show you an attestation before it receives the keys. So give the sec
 1. Create the project with the **same app ID** and the same OS image and machine type:
 
    ```bash
-   dstack-cloud new kms-prod-2 --os-image dstack-0.6.8 --key-provider tpm \
+   dstack-cloud new kms-prod-2 --os-image dstack-0.6.9 --key-provider tpm \
      --instance-name dstack-kms-2 --no-instance-id --app-id FIRST_KMS_APP_ID
    ```
 
@@ -247,7 +247,7 @@ A KMS can't show you an attestation before it receives the keys. So give the sec
 3. Deploy it as in Step 3, with its own domain, and call `Onboard.GetAttestationInfo`. `mr_aggregated` and `os_image_hash` must equal the values you verified for the first KMS. If they differ, stop and use the [trial run](#verify-a-different-kms-version) below.
 4. Authorize only the new `device_id` with `AddKmsDevice`. No attestation covers this value yet, so read it over a private network. During onboarding, the first KMS verifies the second one's attestation and checks its measurements and device against the contract.
 5. In the first KMS's project, open its admin port to the second KMS only: `dstack-cloud fw allow 12002 --source SECOND_KMS_IP/32`. Close it with `dstack-cloud fw remove 12002` when you finish.
-6. Instead of `Onboard.Bootstrap`, call `Onboard.Onboard` on the second KMS, then `/finish`. Follow [Adding KMS replicas](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/deployment.md#adding-kms-replicas-onboarding).
+6. Instead of `Onboard.Bootstrap`, call `Onboard.Onboard` on the second KMS, then `/finish`. Follow [Adding KMS replicas](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/deployment.md#adding-kms-replicas-onboarding).
 7. Check that `GetMeta` returns the same `k256_pubkey` on both.
 
 <Warning>

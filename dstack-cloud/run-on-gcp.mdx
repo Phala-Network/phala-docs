@@ -43,7 +43,7 @@ The address it prints is your app ID. `ALLOW_ANY_DEVICE=true` lets the app run o
 Pass the app ID as 40 hex characters, without `0x`:
 
 ```bash
-dstack-cloud new my-gcp-app --os-image dstack-0.6.8 --key-provider kms --app-id YOUR_APP_ID
+dstack-cloud new my-gcp-app --os-image dstack-0.6.9 --key-provider kms --app-id YOUR_APP_ID
 cd my-gcp-app
 ```
 
@@ -61,7 +61,7 @@ The CLI encrypts `.env` on your machine with the app's public key from the KMS. 
 
 <Warning>
 - The CLI asks before it uses a KMS signer it can't verify or doesn't trust. Don't accept an unknown signer. Add your KMS signer to `trusted_signers` in `~/.config/dstack-cloud/kms-whitelist.json`. An empty list accepts any valid signer.
-- Encryption hides the values, but the host can replace the whole encrypted file. If a changed value could harm your app, [authenticate it inside the app](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/security/security-best-practices.md#authenticated-envs-and-user_config).
+- Encryption hides the values, but the host can replace the whole encrypted file. If a changed value could harm your app, [authenticate it inside the app](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/security/security-best-practices.md#authenticated-envs-and-user_config).
 </Warning>
 
 ## Step 5: Authorize the app

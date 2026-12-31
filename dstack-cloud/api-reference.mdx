@@ -18,7 +18,7 @@ The guest agent listens on `/var/run/dstack.sock` in a CVM. Mount the socket int
 | `GET /v1/Info` | Get the app's identity and configuration |
 | `GET /v1/Version` | Get the agent version |
 
-See the [guest API v1 specification](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/guest-api-v1.md) for all fields, and [SDK examples](/dstack/local-development#programming-language-support) for JavaScript, Python, Go and Rust.
+See the [guest API v1 specification](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/guest-api-v1.md) for all fields, and [SDK examples](/dstack/local-development#programming-language-support) for JavaScript, Python, Go and Rust.
 
 <Warning>
 - Any process that can reach the socket can get your app's keys. Mount it only where you need it.
@@ -50,4 +50,4 @@ These endpoints work over plain HTTP, and only until you finish the setup. See [
 | `/prpc/Onboard.Onboard?json` | Copy root keys from another KMS. Takes `source_url`, `source_token` and `domain`. |
 | `/finish` | End the setup and switch to HTTPS |
 
-See the [KMS README](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/README.md) for the admin API and authorization protocol.
+See the [KMS README](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/README.md) for the admin API and authorization protocol.

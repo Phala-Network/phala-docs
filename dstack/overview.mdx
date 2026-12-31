@@ -10,7 +10,7 @@ The dstack SDK simplifies deploying programs to CVMs (Confidential VMs) with sec
 
 * Deploy any Docker container as a CVM on supported TEEs
 * Generate remote attestation reports and visualize the chain of trust via Web UI
-* Wrap HTTP services with automatic RA-HTTPS and content-addressed domains (`0xABCD.dstack.host`)
+* Wrap HTTP services with automatic RA-HTTPS and domains that contain the app ID (`<app-id>-<port>.<gateway-domain>`)
 * Keep applications portable across hardware via decentralized Root-of-Trust key management
 
 The following example shows how dstack works with a typical multi-container application configured with Docker Compose.
@@ -33,7 +33,7 @@ The keys come from a decentralized Key Management Service (KMS) that derives det
 
 ## Verify If An Application is Running Inside a TEE
 
-When the application launches, dstack exports a Remote Attestation (RA) Report that cryptographically binds the application's runtime information — Docker image hash, startup arguments, and environment variables. The TEE hardware signs this report, and the application's own derived key co-signs it. Anyone can verify the report using standard TEE RA verification tools. For applications deployed on Phala Intel TDX workers, RA reports are exported and verified by default — use the [TEE Attestation Explorer](https://proof.t16z.com/) to inspect them.
+When the application launches, dstack exports a Remote Attestation (RA) Report that covers the OS image and the app configuration: the Compose file, the scripts, the settings, and the names of environment variables, but not their values. The TEE hardware signs this report. Pin container images by digest so that the configuration identifies the exact code. Anyone can verify the report using standard TEE RA verification tools. For applications deployed on Phala Intel TDX workers, RA reports are exported and verified by default — use the [TEE Attestation Explorer](https://proof.t16z.com/) to inspect them.
 
 ## Conclusion
 
