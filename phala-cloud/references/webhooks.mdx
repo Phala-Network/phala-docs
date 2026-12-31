@@ -1,6 +1,6 @@
 ---
 title: Webhooks
-description: Receive HTTP notifications for CVM, GPU rental, and balance events
+description: Receive HTTP notifications for CVM, GPU rental, and billing events
 ---
 
 Phala Cloud sends HTTP POST requests to your endpoint when something happens in your workspace: a CVM changes state, a change needs multisig approval, a GPU rental order changes, or your Balance runs low.
@@ -16,6 +16,8 @@ Each request includes an HMAC-SHA256 signature for verification.
 | `cvm.create_failed` | CVM deployment failed (boot error, timeout) |
 | `cvm.restarted` | CVM restart completed |
 | `cvm.updated` | CVM compose update completed, now running |
+| `cvm.update_failed`* | CVM update failed |
+| `cvm.onchain.awaiting_finality`* | An on-chain KMS change was accepted and waits for on-chain finality |
 | `cvm.stopped` | CVM stopped or shut down |
 | `cvm.deleted` | CVM deleted |
 | `cvm.update.pending_approval` | On-chain KMS update requires multisig approval |
@@ -25,6 +27,16 @@ Each request includes an HMAC-SHA256 signature for verification.
 | `billing.balance.low` | Balance fell below your alert threshold |
 | `billing.balance.depleted` | Balance ran out |
 | `billing.balance.recovered` | Balance recovered |
+| `billing.auto_topup.succeeded`* | Automatic top-up succeeded |
+| `billing.auto_topup.failed`* | Automatic top-up failed |
+| `billing.post_paid.settled`* | Post-paid balance was paid |
+| `billing.post_paid.settlement_failed`* | Post-paid payment failed |
+| `billing.post_paid.grace_expired`* | Post-paid grace period ended and CVMs are being shut down |
+| `billing.payment_method.removed`* | Payment method removed |
+| `billing.mode.changed`* | Workspace billing mode changed |
+| `billing.enforcement.shutdown`* | CVMs are being shut down because of billing |
+
+\* The console form does not offer this event yet, so you cannot select it when you create a webhook.
 
 ## Payload Format
 
@@ -233,7 +245,7 @@ Go to **Settings → Webhooks** in your workspace to:
 
 A workspace can have up to 10 webhooks. To add one, the workspace needs at least one CVM or a payment method on file.
 
-With an API key you can list and delete webhooks, send a test event, and read deliveries and stats. See the webhook endpoints in the [API reference](/phala-cloud/phala-cloud-api/overview). Creating, updating, and resending, and revealing or rotating a secret, work only in the console while you are signed in. With an API key they return `403` (`ERR-06-014`).
+API keys can only read webhooks: list webhooks, get one, and read its deliveries and stats. See the webhook endpoints in the [API reference](/phala-cloud/phala-cloud-api/overview). Creating, updating, deleting, testing, and resending, and revealing or rotating a secret, work only in the console while you are signed in. With an API key they return `403` (`ERR-06-009`).
 
 ## Best Practices
 
