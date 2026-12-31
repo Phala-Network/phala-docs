@@ -3,13 +3,17 @@ title: Codex CLI
 description: "Run Codex CLI on Phala through Private AI Proxy, or configure it by hand."
 ---
 
+import ApiKey from "/snippets/agents/api-key.mdx";
+import DirectConnection from "/snippets/agents/direct-connection.mdx";
+
 Codex speaks the Responses protocol. Private AI Proxy configures it automatically.
 
 ## With Private AI Proxy
 
 1. Install [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy), choose a **Phala** profile, sign in, and turn on **Protected**.
 2. On the **Agents** screen, connect **Codex** and pick a model from the verified catalog.
-3. Start `codex`.
+3. If Codex's background service is running, it keeps the old settings. Choose **Stop Codex Service** when the app offers it, or run `codex app-server daemon restart`. Either one ends running Codex sessions.
+4. Start `codex`. If you use the Codex app, quit and reopen it.
 
 The app adds a custom model provider to `~/.codex/config.toml` that points at its local API with an
 agent-scoped token. When you disconnect or stop Protected, your earlier defaults
@@ -23,7 +27,7 @@ pap agents connect codex
 
 ## Without the Proxy
 
-Create a key under **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+<ApiKey />
 
 Add Phala as a custom provider in the user-level configuration; Codex ignores `model_provider`
 and `model_providers` in a project-local `.codex/config.toml`.
@@ -45,7 +49,7 @@ wire_api = "responses"
 
 Pick the model from [`GET /v1/models`](/phala-cloud/confidential-ai/confidential-model/api-reference/models); choose one that declares `tools`.
 
-This path does not verify attestation locally; use [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy) or the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk). Every model on this endpoint runs in a TEE.
+<DirectConnection />
 
 ## Check the Connection
 

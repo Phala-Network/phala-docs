@@ -1,25 +1,29 @@
 ---
-title: Overview
-description: SDKs, CLI, Terraform provider, API, webhooks, and error codes for Phala Cloud.
+title: API and integrations overview
+sidebarTitle: Overview
+description: REST API, official SDKs, Terraform provider, CLI, webhooks, and error code references for Phala Cloud.
 ---
 
-## SDKs and tools
+Choose the interface that fits your stack to deploy, configure, and monitor Confidential VMs (CVMs), apps, KMS contracts, and workspaces on Phala Cloud.
 
-- [JavaScript SDK](/phala-cloud/references/cloud-js-sdk/overview) (`@phala/cloud`)
-- [Python SDK](/phala-cloud/references/cloud-python-sdk/overview) (`phala-cloud`)
-- [Go SDK](/phala-cloud/references/cloud-go-sdk/overview) (`github.com/Phala-Network/phala-cloud/go`)
-- [Terraform provider](/phala-cloud/references/terraform-provider/overview) (`phala-network/phala`)
-- [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) (`phala`)
+## REST API
 
-## API
+The [Phala Cloud API](/phala-cloud/phala-cloud-api/overview) exposes all platform endpoints over HTTPS (`https://cloud-api.phala.com/api/v1`) with `X-API-Key` authentication and an interactive try-it console in the sidebar.
 
-- [API reference](/phala-cloud/phala-cloud-api/overview)
-- [Deploy a CVM via the API](/phala-cloud/references/api-deployment-guide)
-- [Attestation API](/phala-cloud/phala-cloud-api/attestations)
-- [Webhooks](/phala-cloud/references/webhooks)
-- [Error codes](/phala-cloud/references/error-codes)
-- [Log API](/phala-cloud/monitoring/log-api)
+- [API versioning](/phala-cloud/phala-cloud-api/versioning/overview): Date-based `X-Phala-Version` contracts, per-key pins, previews, and deprecation and sunset headers.
+- [API version changelog](/phala-cloud/phala-cloud-api/versioning/changelog): Release history, lifecycle status, and contract changes by version date.
 
-## Performance
+## SDKs and tooling
 
-- [Performance report](/phala-cloud/references/performance-report)
+| Tool | Package / Source | Highlights |
+|------|------------------|------------|
+| [JavaScript SDK](/phala-cloud/references/cloud-js-sdk/overview) | `@phala/cloud` | TypeScript types per API version, Zod validation, `safe*` methods, on-chain helpers |
+| [Python SDK](/phala-cloud/references/cloud-python-sdk/overview) | `phala-cloud` | Sync and async clients, Pydantic models, `safe_*` methods, log streaming |
+| [Go SDK](/phala-cloud/references/cloud-go-sdk/overview) | `github.com/Phala-Network/phala-cloud/go` | Typed Go client, retries with backoff, structured `*APIError`, log streaming |
+| [Terraform Provider](/phala-cloud/references/terraform-provider/overview) | `phala-network/phala` | Declarative `phala_app`, power control, SSH keys, and discovery data sources |
+| [Phala Cloud CLI](/phala-cloud/phala-cloud-cli/overview) | `phala` | Terminal deploys, logs, SSH/SCP, raw `phala api` calls, and local TEE simulator |
+
+## Shared references
+
+- [Error codes](/phala-cloud/references/error-codes): Catalog of structured `ERR-{MODULE}-{CODE}` API errors.
+- [Webhooks](/phala-cloud/references/webhooks): Event payloads, delivery retries, and HMAC-SHA256 signature verification.

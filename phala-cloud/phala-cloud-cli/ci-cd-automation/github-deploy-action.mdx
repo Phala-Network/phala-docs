@@ -11,7 +11,7 @@ Use it when you want the shortest path from a push to a deployed CVM. If you nee
 
 - A `phala.toml` file at the root of your repository. The action stops with an error if the file is missing. It tells the CLI which CVM to update, so it must name an existing CVM (see [below](#which-cvm-does-the-action-update)). See [phala.toml Configuration](/phala-cloud/phala-cloud-cli/phala-toml).
 - A Docker Compose file in the repository. The CLI reads it the same way it does for `phala deploy`.
-- A Phala Cloud [API key](/phala-cloud/phala-cloud-api/overview).
+- A Phala Cloud [API key](/phala-cloud/phala-cloud-cli/start-from-cloud-cli#create-an-api-key).
 - An `actions/checkout` step before the action, so the files are on the runner.
 
 On self-hosted runners, use Actions Runner 2.327.1 or newer. GitHub-hosted `ubuntu-latest` runners already work.
@@ -99,7 +99,7 @@ The job waits for the real result. It does not stop after the request is accepte
 - **New CVM (no CVM named in `phala.toml`):** the job creates a new CVM and waits until it is running, then succeeds with `status=success`. If the CVM does not start, the job fails with the reason. The CVM still exists, so check it in the dashboard.
 - **Update finishes:** the job succeeds with `status=success`.
 - **Update fails or is cancelled:** the job fails with `status=failed`, and the deploy output is printed in the job log.
-- **Wait takes too long:** the CLI waits up to 5 minutes. After that the job fails, but the CVM may still be starting or updating. Check the CVM in the dashboard before you re-run the workflow.
+- **Wait takes too long:** the job fails after the [`--wait` limit](/phala-cloud/phala-cloud-cli/deploy), but the CVM may still be starting or updating. Check the CVM in the dashboard before you re-run the workflow.
 - **CVM that is not running before an update:** the job waits for the CVM to be stopped, not running. A stopped CVM stays stopped, and so does a CVM in `error` status.
 
 ## Which CVM does the action update?
@@ -150,7 +150,7 @@ The action writes these lines to a `.env` file on the runner and passes it to th
 
 ## Which CLI version should I use?
 
-Leave `cli-version` unset. The action installs the version it was tested with, which is `1.2.3`. Because the action pins the version, a new CLI release does not change your deployments until you change the input.
+Leave `cli-version` unset. The action installs the version it was tested with, shown in [the inputs table](#what-are-the-inputs). Because the action pins the version, a new CLI release does not change your deployments until you change the input.
 
 To use a different release, set the input to an exact version:
 
@@ -158,7 +158,7 @@ To use a different release, set the input to an exact version:
       - uses: Phala-Network/phala-deploy-action@v3
         with:
           api-key: ${{ secrets.PHALA_API_KEY }}
-          cli-version: "1.2.3"
+          cli-version: "<version>"
 ```
 
 Use `1.2.1` or newer. Older versions do not wait correctly on stopped CVMs and do not check the update result with keyless login.
@@ -200,7 +200,7 @@ jobs:
 
 If the repository is registered for apps in more than one workspace, set the `workspace` input to the one you want. If you pass both an `api-key` and the permission, the CLI uses the API key.
 
-With keyless login the action reads the result from the deploy response only. The compose hash, OS image, `kms-type`, and `device-id` outputs are empty. `oidc-repository` and `oidc-commit-sha` are filled in only when the API returns them, so they can be empty too.
+With keyless login the action reads the result from the deploy response only. The hash, OS image, `kms-type`, and `device-id` outputs are empty.
 
 ## Troubleshooting
 
@@ -208,6 +208,6 @@ With keyless login the action reads the result from the deploy response only. Th
 
 **The job says no authentication method is available.** Pass `api-key` and check that the secret name matches the one you created. For keyless login, check that the workflow has the `id-token: write` permission.
 
-**The job fails after about 5 minutes.** The update may still be running. Open the CVM in the dashboard and check its status before you run the workflow again.
+**The job fails while waiting.** The update may still be running. Open the CVM in the dashboard and check its status before you run the workflow again.
 
-**An output is empty.** Hash, OS image, `kms-type`, and `device-id` outputs are filled in only when the action could fetch the CVM's details. Look for a warning in the job log.
+**An output is empty.** See [the outputs](#what-are-the-outputs), and look for a warning in the job log.

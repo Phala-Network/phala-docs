@@ -13,19 +13,15 @@ You could deploy Open-WebUI on your local machine or Phala Cloud.
 
 It is recommended to deploy Open-WebUI on Phala Cloud with this [Open-WebUI one-click deploy template](https://cloud.phala.com/templates/open-webui). Or if you prefer try it locally, you could deploy it on your local machine with this [docker compose file](https://github.com/Phala-Network/phala-cloud/blob/main/templates/prebuilt/openwebui/docker-compose.yml).
 
-If you deploy Open-WebUI on Phala Cloud, once it is deployed, you could access it by opening the `Endpoint #1` in Network tab of CVM instance details.
-
-![Open-WebUI Endpoint](/images/confidential-ai/confidential-model/open-webui-01.png)
+If you deploy Open-WebUI on Phala Cloud, once it is deployed, you could access it by opening its endpoint from the **Networking** page of the instance.
 
 ## Configure Open-WebUI
 
-Open-WebUI need to be configured with API key and base URL to connect to Confidential Inference API.
+Open-WebUI needs to be configured with API key and base URL to connect to Confidential Inference API.
 
 1. Click right top user icon, and click `Admin Panel` to open Settings page. 
-2. Click `Connection` navigation item to open Connection settings page. 
-3. In Connection settings page, click setting icon to fill in the `URL` with `https://inference.phala.com/v1`, input Bearer token with your API key, and then click `Save` button.
+2. Click the `Connections` navigation item to open the connection settings. 
+3. Click the settings icon next to the OpenAI API connection, fill in the `URL` with `https://inference.phala.com/v1`, input Bearer token with your API key, and then click `Save` button.
 4. Once the connection is saved, you could start using Open-WebUI to play with Confidential Inference models.
-
-![Open-WebUI Connection Settings](/images/confidential-ai/confidential-model/open-webui-02.png)
 
 Open WebUI sends inference requests to the TEE-only endpoint. Its application, storage, browser extensions, and telemetry remain outside the inference boundary. Review their access and retention settings before sending sensitive data.

@@ -164,8 +164,6 @@ With Onchain KMS, your app contract decides which composes may run. Any change t
 
 1. Send the `PATCH` as usual. If the new hash is not on the contract yet, the API answers HTTP `465` (`ERR-01-005`). The error's `details` list carries `compose_hash`, `app_id`, `device_id` and `kms_info`.
 2. Allow that hash on your app contract. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
-   - On an epoch-capable contract (dstack 0.6.4 or newer), call `addComposeHashAtEpochs(current, current + 1, hash)`. Read `current` with `currentAppEpoch()`.
-   - On a legacy contract (dstack 0.6.3 or older), call `addComposeHash(hash)`.
 
    If `device_id` is new to the app, allow it as well. See [Device Management](/phala-cloud/key-management/device-management).
 3. Send the `PATCH` again with an empty body and two headers: `X-Compose-Hash` with the hash and `X-Transaction-Hash` with the hash of the compose hash transaction from step 2. The API checks the transaction and starts the update.
@@ -210,6 +208,6 @@ If you finish a prepared apply with `POST /cvms/{cvm_id}/commit-update`, the sta
 
 ## Can I use the SDKs or the CLI?
 
-The [JavaScript](/phala-cloud/references/cloud-js-sdk/cvm-configuration#patchcvm), [Python](/phala-cloud/references/cloud-python-sdk/cvm-configuration#patch_cvm) and [Go](/phala-cloud/references/cloud-go-sdk/cvm-configuration#patchcvm) SDKs send this request, including `compose`, `init_scripts` and `confirm_data_wipe`, and handle the `465` answer for you. No SDK has methods for staged changes yet; call the API directly.
+The [JavaScript](/phala-cloud/references/cloud-js-sdk/cvm-configuration#patchcvm), [Python](/phala-cloud/references/cloud-python-sdk/cvm-configuration#patch_cvm) and [Go](/phala-cloud/references/cloud-go-sdk/cvm-configuration#patchcvm) SDKs send this request, including `compose`, `init_scripts` and `confirm_data_wipe`, and handle the `465` answer for you. For staged changes, the JavaScript SDK has methods such as `stageCvmDraft`, `getCvmDraft` and `applyCvmDraft`, and the CLI has `phala cvms draft`. With Python or Go, call the API directly.
 
 The CLI updates a CVM with [`phala deploy --cvm-id`](/phala-cloud/phala-cloud-cli/deploy). Flags such as `--init-script`, `--clear-init-scripts`, `--launch-token-hash`, `--gateway`, `--ephemeral-data-disk`, `--event-log-version` and `--confirm-data-wipe` map to the fields on this page. Flags that set how a CVM is created, such as `--kms`, `--fs` or `--name`, fail on an update instead of being ignored. `--launch-token-hash` applies the change and restarts the CVM right away. To stage a launch token change instead, use [`phala apps launch-token`](/phala-cloud/phala-cloud-cli/apps/launch-token).

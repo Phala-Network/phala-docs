@@ -3,114 +3,99 @@ description: Get started quickly with Next.js and Python templates on Phala Clou
 title: NextJS & Python
 ---
 
+Two starter repos show how to call the dstack SDK from a web app. Run one locally, build your own image, and deploy it to Phala Cloud.
 
-There are a couple templates that we offer to allow you to get started without any heavy lifting. The steps to get started are simple and easy to test in a few minutes.
+Both starters use the dstack guest API v1, which needs dstack OS 0.6.0 or newer. On an older image, use the v0 examples that each repo also includes.
 
-<Note type="warning">
-#### Before You Start
+<Tip>
+To try a starter without building anything, deploy the [Next.js template](https://cloud.phala.com/templates/nextjs-starter) or the [Python template](https://cloud.phala.com/templates/python-starter).
+</Tip>
 
-Make sure you have [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [OrbStack](https://orbstack.dev/) started before you begin. \
-\
-Also, make sure you have gone through the [Sign-up for Cloud Account](/phala-cloud/getting-started/sign-up-for-cloud-account) section before continuing.
-</Note>
+## Prerequisites
+
+- A [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [OrbStack](https://orbstack.dev/), and a registry account to push your image to
+- For local development, a running [dstack guest-agent simulator](https://github.com/Dstack-TEE/dstack/tree/next/sdk/simulator) (Linux)
+
+## Run it locally
 
 <Tabs>
-<Tab title="Next.js Template">
-### Phala Cloud Next.js Starter
+<Tab title="Next.js">
 
-This is a template for developing a [Next.js](https://nextjs.org/)-based app with boilerplate code targeting deployment on [Phala Cloud](https://cloud.phala.com/) and [dstack](https://github.com/dstack-TEE/dstack/). It includes the SDK by default to make integration with TEE features easier. This repo also includes a default Dockerfile and docker-compose.yml for deployment.
-
-### Requirements
-
-* [Node](https://nodejs.org/en) >= v18.18
-* [yarn](https://yarnpkg.com/)
-* Docker or Orbstack
-
-### Development
-
-First, you need to clone this repo:
+You need [Node.js](https://nodejs.org/en) 24 or newer and [yarn](https://yarnpkg.com/).
 
 ```shell
 git clone --depth 1 https://github.com/Phala-Network/phala-cloud-nextjs-starter.git
-```
-
-Next, let's initialize the development environment:
-
-```shell
+cd phala-cloud-nextjs-starter
 yarn
 cp env.local.example .env.local
 ```
 
-We also need to download the dstack simulator:
+Point the SDK at the simulator, then start the server:
 
 ```shell
-# Mac
-wget https://github.com/Leechael/tappd-simulator/releases/download/v0.1.4/tappd-simulator-0.1.4-aarch64-apple-darwin.tgz
-tar -xvf tappd-simulator-0.1.4-aarch64-apple-darwin.tgz
-cd tappd-simulator-0.1.4-aarch64-apple-darwin
-./tappd-simulator -l unix:/tmp/tappd.sock
-
-# Linux
-wget https://github.com/Leechael/tappd-simulator/releases/download/v0.1.4/tappd-simulator-0.1.4-x86_64-linux-musl.tgz
-tar -xvf tappd-simulator-0.1.4-x86_64-linux-musl.tgz
-cd tappd-simulator-0.1.4-x86_64-linux-musl
-./tappd-simulator -l unix:/tmp/tappd.sock
-```
-
-Once the simulator is running, you need to open another terminal to start your Next.js development server:
-
-```shell
+export DSTACK_SIMULATOR_ENDPOINT=/path/to/dstack.sock
 yarn dev
 ```
 
-By default, the Next.js development server will listen on port 3000. Open http://127.0.0.1:3000/ in your browser and check.
+Open http://127.0.0.1:3000/. The page has buttons that read instance info, derive keys, get an attestation and issue a certificate.
 
-This repo also includes code snippets for the following common use cases:
+</Tab>
+<Tab title="Python">
 
-* `/api/tdx_quote`: The `reportdata` is `test` and generates the quote for attestation report via `getQuote` API.
-* `/api/tdx_quote_raw`: The `reportdata` is `Hello DStack!` and generates the quote for attestation report. The difference from `/api/dx_quote` is that you can see the raw text `Hello DStack!` in [Attestation Explorer](https://proof.t16z.com/).
-* `/api/eth_account/address`: Using the `getKey` API to generate a deterministic wallet for Ethereum, a.k.a. a wallet held by the TEE instance.
-* `/api/solana_account/address`: Using the `getKey` API to generate a deterministic wallet for Solana, a.k.a. a wallet held by the TEE instance.
+```bash
+git clone --depth 1 https://github.com/Phala-Network/phala-cloud-python-starter.git
+cd phala-cloud-python-starter
+python -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+cp env.example .env
+```
+
+Point the SDK at the simulator, then start the server:
+
+```bash
+export DSTACK_SIMULATOR_ENDPOINT=/path/to/dstack.sock
+python -m fastapi dev
+```
+
+Open http://127.0.0.1:8000/docs to call the endpoints from Swagger UI. The main ones are:
+
+| Endpoint | What it does |
+|----------|--------------|
+| `GET /v1/info` | Returns information about the running instance |
+| `POST /v1/attestation/attest` | Returns an attestation over your input |
+| `POST /v1/keys/derive` | Derives a key from a domain and an algorithm |
+| `POST /v1/blockchain/ethereum` | Builds an Ethereum account from a derived key |
+| `POST /v1/blockchain/solana` | Builds a Solana keypair from a derived key |
 
 </Tab>
 </Tabs>
-* `/api/info`: Returns the TCB Info of the hosted CVM.
 
-### Build and Publish to Docker Registry
+<Warning>
+Do not hold assets in the wallets these examples derive. They are for demos and for low-value signing keys that you can replace.
+</Warning>
 
-You need to build the image and push it to DockerHub for deployment. The following instructions are for publishing to a public registry via DockerHub:
+## Build and push your image
 
-<Note type="warning">
-For this to be logged into Docker to push to registry. Run docker login to login in the CLI.
-</Note>
-
-#### Build and Publish with Docker CLI
+Log in with `docker login` first. CVMs run on x86, so build for `linux/amd64`:
 
 ```shell
-docker build . -t <docker-username>/my-app:latest
-docker push <docker-username>/my-app:latest
+docker build --platform linux/amd64 -t <docker-username>/my-app:v1 .
+docker push <docker-username>/my-app:v1
 ```
 
-Now we have an official docker image for our nextjs app. Let's deploy to Phala Cloud now.
+## Deploy to Phala Cloud
 
-### Deploy to Phala Cloud
+In the repo's `docker-compose.yml`, set `image` to the image you pushed:
 
-You can copy and paste the `docker-compose.yml` file from this repo to see the example up and running.
+<Tabs>
+<Tab title="Next.js">
 
-#### Deploy in Phala UI
-
-Go to your Phala Cloud dashboard and click Deploy. You will have an option for deploying via docker compose file. Click on this option to deploy.
-
-<Frame>
-    <img src="/images/getting-started/deploy-top.png" alt="Phala Cloud Deploy page with docker-compose editor" />
-</Frame>
-
-You will come to a CVM configuration page. Click on **Advanced** and replace the default docker compose contents with the following (Make sure to replace the `<docker-username>`with your own:
-
-```docker
+```yaml
 services:
   app:
-    image: <docker-username>/my-app:latest
+    image: <docker-username>/my-app:v1
     container_name: app
     ports:
       - "3000:3000"
@@ -118,113 +103,13 @@ services:
       - /var/run/dstack.sock:/var/run/dstack.sock
 ```
 
-<Frame caption="Docker Compose Example">
-    <img src="/images/getting-started/phala-cloud-templates-01.png" alt="Screenshot" />
-</Frame>
+</Tab>
+<Tab title="Python">
 
-#### Deploy via Phala Cloud CLI
-
-For those using the CLI, you can deploy from the terminal with:
-
-<Note type="warning">
-Make sure to change the `image` field to match your published docker image (ex: `0xii/my-app:latest`)
-</Note>
-
-```sh
-npx phala deploy -c docker-compose.yml -n my-app
-```
-
-#### Interact with Your Next.js App in Phala Cloud
-
-Your application should be deployed now to your Phala Cloud dashboard. Go to the **Network** tab to be able to open your application.
-
-<Frame>
-    <img src="/images/getting-started/phala-cloud-templates-02.png" alt="Screenshot" />
-</Frame>
-
-<Frame>
-    <img src="/images/getting-started/phala-cloud-templates-03.png" alt="Screenshot" />
-</Frame>
-
-<Tab title="Python Template">
-
-## Phala Cloud Python Starter
-
-This is a template for developing a [FastAPI](https://fastapi.tiangolo.com/)-based app with boilerplate code targeting deployment on [Phala Cloud](https://cloud.phala.com/) and [dstack](https://github.com/dstack-TEE/dstack). It includes the SDK by default to make integration with TEE features easier. This repo also includes a default Dockerfile and docker-compose.yml for deployment.
-
-### Development
-
-In this tutorial, we'll start with venv and pip. First, you need to clone this repo:
-
-```bash
-git clone --depth 1 https://github.com/Phala-Network/phala-cloud-python-starter.git
-```
-
-Next, let's initialize the development environment with venv & pip:
-
-```bash
-python -m venv venv
-source venv/bin/activate
-
-python -m pip install -r requirements.txt
-cp env.example .env
-```
-
-We also need to download the dstack simulator:
-
-```bash
-# Mac
-wget https://github.com/Leechael/tappd-simulator/releases/download/v0.1.4/tappd-simulator-0.1.4-aarch64-apple-darwin.tgz
-tar -xvf tappd-simulator-0.1.4-aarch64-apple-darwin.tgz
-cd tappd-simulator-0.1.4-aarch64-apple-darwin
-./tappd-simulator -l unix:/tmp/tappd.sock
-
-# Linux
-wget https://github.com/Leechael/tappd-simulator/releases/download/v0.1.4/tappd-simulator-0.1.4-x86_64-linux-musl.tgz
-tar -xvf tappd-simulator-0.1.4-x86_64-linux-musl.tgz
-cd tappd-simulator-0.1.4-x86_64-linux-musl
-./tappd-simulator -l unix:/tmp/tappd.sock
-```
-
-Once the simulator is running, you need to open another terminal to start your FastAPI development server:
-
-```bash
-# Activate the Python venv
-source venv/bin/activate
-
-# Start the FastAPI dev server
-python -m fastapi dev
-```
-
-By default, the FastAPI development server will listen on port 8000. Open [http://127.0.0.1:8000/tdx\_quote](http://127.0.0.1:8000/tdx_quote) in your browser to get the quote with reportdata `test`.
-
-#### Build and Publish with Docker CLI
-
-```bash
-docker build . -t <docker-username>/my-app:latest
-docker push <docker-username>/my-app:latest
-```
-
-Now we have an official docker image for our Python app. Let's deploy to Phala Cloud now.
-
-### Deploy to Phala Cloud
-
-You can copy and paste the `docker-compose.yml` file from this repo to see the example up and running.
-
-#### Deploy in Phala UI
-
-Go to your Phala Cloud dashboard and click Deploy. You will have an option for deploying via docker compose file. Click on this option to deploy.
-
-<Frame>
-    <img src="/images/getting-started/deploy-top.png" alt="Phala Cloud Deploy page with docker-compose editor" />
-</Frame>
-
-You will come to a CVM configuration page. Click on **Advanced** and replace the default docker compose contents with the following (Make sure to replace the `<docker-username>`with your own:
-
-```
+```yaml
 services:
   app:
-    image: <docker-username>/my-app:latest
+    image: <docker-username>/my-app:v1
     container_name: app
     ports:
       - "8000:8000"
@@ -232,39 +117,17 @@ services:
       - /var/run/dstack.sock:/var/run/dstack.sock
 ```
 
-<Frame>
-    <img src="/images/getting-started/phala-cloud-templates-04.png" alt="Screenshot" />
-</Frame>
-
-Now you can interact with your application by going to the **Network** tab and making calls like the following.
-
-<Frame>
-    <img src="/images/getting-started/phala-cloud-templates-05.png" alt="Screenshot" />
-</Frame>
-
-<Frame caption="/tdx_quote">
-    <img src="/images/getting-started/phala-cloud-templates-06.png" alt="Screenshot" />
-</Frame>
-
-<Frame caption="/derive_key">
-    <img src="/images/getting-started/phala-cloud-templates-07.png" alt="Screenshot" />
-</Frame>
-
-And output of **GET /eth_account**
-```json
-{
-    "address":"0xf75647Ec8372BF710D95ad634EDb1ED198CeAE6C"
-}
-```
-
-Output of **GET /sol_account**
-```json
-{
-    "address":"5JPbG1BP7pZQWsoqQsyCLSvs56SpC2ZAgSHLouVX5Vdn"
-}
-```
 </Tab>
+</Tabs>
 
-## Conclusion
+Then deploy it in one of two ways:
 
-The last 2 tutorials were key to understanding the basics of deploying a Docker app on a TEE Server. Now you are ready to start building on dstack! For more info on the design of dstack, check out the [Design Documents](/dstack/design-documents/whitepaper).
+- **Dashboard**: open **Compute**, click **Deploy**, choose **Bring your own compose** and paste the file. See [CVM Deployment](/phala-cloud/getting-started/start-from-cloud-ui) for each step.
+- **CLI**: run `npx phala deploy -c docker-compose.yml -n my-app`.
+
+When the CVM is running, open your app and go to **Networking** to find its public URL.
+
+## Next Steps
+
+- [Access the dstack SDK in your own app](/phala-cloud/cvm/create-with-docker-compose)
+- [Get and Verify Attestation](/phala-cloud/getting-started/attestation)

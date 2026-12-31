@@ -78,7 +78,7 @@ The evidence is not signed into your report data. It is tied to the boot instead
 
 1. Verify the TDX quote in `attestation`.
 2. Replay the event log to the quote's RTMR3. A verifier such as `dstack-verifier` does steps 1 and 2 for you.
-3. Find the `gpu-attestation` event in the log. Its payload has an `evidence_sha256` value.
+3. Find the first `gpu-attestation` event before `system-ready` in the log. Its payload has an `evidence_sha256` value.
 4. Compute SHA-256 over the exact `evidence` bytes you received. The two hashes must match.
 5. Check the NVIDIA report itself with NVIDIA's [attestation tools](https://docs.nvidia.com/attestation/index.html).
 

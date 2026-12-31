@@ -32,7 +32,7 @@ For the full adapter list, including adapters outside the live catalog, see the 
 | NEAR AI | Intel TDX; optional supplemental NVIDIA evidence | `tls_spki_sha256` | Yes |
 | Chutes | Intel TDX; supplemental NVIDIA NRAS evidence | `e2ee_public_key_sha256` | Yes |
 | Phala | Intel TDX; boot-time NVIDIA GPU attestation | `tls_spki_sha256` | Yes |
-| Privatemode | Contrast-attested secret path via a measured proxy | `proxy_image_sha256` | Not in the ZDR routing allowlist |
+| Privatemode | Contrast-attested secret path via a measured proxy | `proxy_image_sha256` | Yes |
 | 0G | See session evidence | `e2ee_public_key_sha256` | Not in the ZDR routing allowlist |
 | Fortanix (ArmetAI) | Intel TDX + NVIDIA CC | `tls_spki_sha256` | Not in the ZDR routing allowlist |
 
@@ -47,7 +47,7 @@ The GPU qualifiers follow the [Phala-direct](https://github.com/Dstack-TEE/priva
 - Zero data retention means the provider does not keep prompt or completion content after serving a
   request. It rests on the provider's contract or published policy, not on the attestation report.
   The ZDR column describes the routing allowlist, which contains `phala`, `tinfoil`, `near-ai`,
-  and `chutes`. Absence from that list does not establish a provider’s retention policy. To enforce the
+  `chutes`, and `privatemode`. Absence from that list does not establish a provider’s retention policy. To enforce the
   property per request, send `provider: {"zdr": true}`. See
   <a href={site.paths.zdr}>Zero data retention</a>.
 
@@ -76,8 +76,9 @@ Notes:
   by `privatemode-proxy/co-deployed-contrast/v1`, based on its co-deployed proxy and channel binding.
 - **`no_unattested_accelerators`** is hardware-proven for Phala when the attested VM configuration
   passes in no NVSwitches and turns hotplug off, and dstack OS attested every GPU at boot in per-GPU
-  confidential-computing mode (or the CVM has no GPUs). Protected PCIe mode, NVSwitches passed in,
-  or hotplug on leave it `Unknown`. Tinfoil's claim is verifier-derived: its verified router has
+  confidential-computing mode (or the CVM has no GPUs). The gateway's Rapid channel also asserts it
+  when dstack OS attested all 8 GPUs and 4 NVSwitches of a machine in Protected PCIe mode; the Stable
+  channel does not yet. Any other NVSwitches passed in, or hotplug on, leave it `Unknown`. Tinfoil's claim is verifier-derived: its verified router has
   no GPU and debug off, and its signed code forwards only to enclaves it verifies, which attest
   every GPU at boot. Chutes never asserts it: the claim is refuted when the GPUs'
   signed reports show Protected PCIe mode, because NVLink traffic is then unencrypted and passes

@@ -1,53 +1,27 @@
 ---
-description: Seamless code updates in TEE
+description: Deploy a new image version, compose file or set of environment variables to an existing CVM.
 title: Update Code
 ---
 
-## Prerequisites
+You can change the Docker Compose file, the pre-launch script and the environment variables of an existing CVM. The app ID stays the same.
 
-- A running CVM on Phala Cloud
-- New Docker image or updated configuration ready to deploy
+<Warning>
+Saving an update restarts a running CVM. Your app is offline until it is back.
+</Warning>
 
-One of the key advantages of Phala Cloud is the ability to upgrade your application even while it's running inside a TEE. Thanks to the flexible architecture of the dstack SDK, your application isn't permanently bound to specific hardware configurations.
+## Update from the dashboard
 
-## Update Process
+1. Open your app, then open the instance you want to change.
+2. Click **Update** in the header. The **Compose** page opens.
+3. Edit **docker-compose.yml**, **prelaunch-script.sh** or **Encrypted Env**.
+4. Click **Save**, then confirm with **Save & restart**.
+5. Check the [container logs](/phala-cloud/monitoring/public-logs) to see your app start.
 
-1. Navigate to your CVM dashboard
-2. Locate the CVM running the application you wish to update
-3. Click the **Code Update** button to open the update interface
-4. In the update window, you can:
-   * Update your Docker Compose configuration
-   * Modify environment variables
-   * Adjust application settings
+To update from a terminal, use [`phala deploy --cvm-id`](/phala-cloud/phala-cloud-cli/deploy). To update through the API, see [Update CVM Configuration](/phala-cloud/update/update-cvm-configuration).
 
-## Important Considerations
+## Before you save
 
-<Note type="warning">
-**NOTE**
-
-When restarting a Phala instance, it may not automatically pull the latest version of a **Docker image** if the **tag** has not changed. It's advisable to **increment Docker tags** for every new deployment to ensure the latest image is used. This behavior aligns with the need to update the Docker Compose file and execute an upgrade to pull the latest image
-
-The new environment variables will completely replace all existing variables. Be sure to include all required variables in your update, even those you don't intend to change.
-</Note>
-
-## Completing the Update
-
-After configuring your update parameters:
-
-1. Review all changes carefully
-2. Click the **Save Changes** button to initiate the update
-3. Monitor the update process through the CVM logs
-
-The platform will handle the secure transition to your updated application while maintaining the TEE security guarantees.
-
-<Frame caption="Updating in Phala Cloud">
-    <img src="/images/cloud-update-env.png" alt="Updating in Phala Cloud" />
-
-</Frame>
-
-## Best Practices for Code Updates
-
-* Test your updates in a development environment before applying to production
-* Keep a backup of your current configuration before making changes
-* Schedule updates during periods of low user activity
-* Implement version tracking in your application to verify successful updates
+- **Use a new image tag for every release.** A CVM may not pull an image again if its tag has not changed. Change the tag in your compose file, for example from `my-app:v1` to `my-app:v2`.
+- **Send all environment variables.** The new set replaces the old one completely. Include the variables you do not want to change.
+- **Update each replica.** An update changes one CVM only.
+- **On Onchain KMS**, the new compose hash must be on your app contract. See [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms).

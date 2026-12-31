@@ -3,8 +3,6 @@ title: "dstack Security Audit"
 description: "Third-party security audit of dstack by zkSecurity covering system architecture, TEE integration, and production hardening"
 ---
 
-# dstack Security Audit
-
 Phala Network engaged zkSecurity to conduct a comprehensive security audit of the dstack project in May 2025. This audit provides an independent assessment of dstack's security architecture, implementation quality, and production readiness.
 
 ## Audit Overview
@@ -62,17 +60,17 @@ The highest-severity finding identified that dstack was using OVMF Configuration
 
 **Impact:** This configuration choice affects the fundamental trust model of the TEE environment.
 
-**Status:** ✅ **Addressed** - The dstack team implemented the recommended OVMF Configuration B.
+**Status:** Addressed - The dstack team implemented the recommended OVMF Configuration B.
 
 ## Implementation Status
 
 The dstack team has been proactive in addressing audit findings:
 
-✅ **Fixed**: OVMF configuration upgraded to secure mode
-✅ **Fixed**: Production image hardening improvements
-✅ **Fixed**: Symbolic link vulnerability patched
-✅ **Fixed**: Terminal binary removal from production
-✅ **Enhanced**: Documentation and security guides added
+- **Fixed**: OVMF configuration upgraded to secure mode
+- **Fixed**: Production image hardening improvements
+- **Fixed**: Symbolic link vulnerability patched
+- **Fixed**: Terminal binary removal from production
+- **Enhanced**: Documentation and security guides added
 
 ## Access Full Report
 

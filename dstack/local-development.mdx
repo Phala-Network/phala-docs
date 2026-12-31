@@ -1,6 +1,5 @@
 ---
-description: Deploy confidential applications with dstack - a TEE-based infrastructure
-  platform.
+description: Develop and test dstack apps on your own machine with the TEE simulator and the JavaScript, Python, Go and Rust SDKs.
 title: Local Development Guide
 ---
 
@@ -14,14 +13,14 @@ Refer to the [**Hardware Requirements**](/dstack/hardware-requirements) for rele
 - Rust toolchain (for building the simulator)
 - Git
 - One of the following development environments:
-    - Node.js 18+ (for JavaScript SDK)
+    - Node.js 20.19+ (for JavaScript SDK)
     - Python 3.10+ (for Python SDK)
-    - Go 1.16+ (for Go SDK)
-    - Rust 1.70+ (for Rust SDK)
+    - Go 1.26+ (for Go SDK)
+    - Rust, at the version pinned in [rust-toolchain.toml](https://github.com/Dstack-TEE/dstack/blob/next/rust-toolchain.toml) (for Rust SDK)
 
 ## Simulator
 
-The latest TEE simulator is available in [dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/simulator) code repository. Use the following commands to build it:
+The latest TEE simulator is available in [dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/simulator) code repository. Use the following commands to build it:
 
 ### Build Simulator
 
@@ -92,7 +91,7 @@ The dstack API provides the basic abstraction of the TEE functionalities. In gen
     }
     ```
 
-The `dstack.sock` serves the current API (v1) under `/v1`, which needs dstack OS 0.6.0 or newer. The older API (v0) stays available under `/v0` and `/` for dstack OS 0.5.x. For more detailed documents, check the [SDK documentation](https://github.com/Dstack-TEE/dstack/tree/master/sdk).
+The `dstack.sock` serves the current API (v1) under `/v1`, which needs dstack OS 0.6.0 or newer. The older API (v0) stays available under `/v0` and `/` for dstack OS 0.5.x. For more detailed documents, check the [SDK documentation](https://github.com/Dstack-TEE/dstack/tree/next/sdk).
 
 > **Note**: If you're upgrading from dstack v0.3, see the [Migration Guide](/phala-cloud/references/migration-from-dstack-v03) for breaking changes. Examples on this page use SDK 0.6, which needs dstack OS 0.6.0 or newer. For dstack OS 0.5.x, import `DstackClientV0` (JavaScript and Python) instead of `DstackClient`.
 
@@ -100,7 +99,7 @@ The `dstack.sock` serves the current API (v1) under `/v1`, which needs dstack OS
 
 ### JavaScript
 
-Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/js) code repository.
+Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/js) code repository.
 
 #### Installation
 
@@ -145,7 +144,7 @@ The report data must be bytes, not a string. `@msgpack/msgpack` is a separate pa
 
 ### Python
 
-Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/python) code repository.
+Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/python) code repository.
 
 #### Installation
 
@@ -192,7 +191,7 @@ The report data must be bytes, not a string. `msgpack` is a separate package, in
 
 ### Golang
 
-Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/go) code repository.
+Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/go) code repository.
 
 #### Installation
 
@@ -251,7 +250,7 @@ func main() {
 
 #### Rust
 
-Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/rust) code repository.
+Check the latest version in [dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/rust) code repository.
 
 #### Installation
 

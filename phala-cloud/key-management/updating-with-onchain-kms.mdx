@@ -75,12 +75,10 @@ The epoch-capable call starts at epoch 0 so the old hash cannot get older keys e
 
 This helps when you read CI logs.
 
-1. Reads the CVM with `GET /api/v1/cvms/<id>`, including the app contract address and the chain.
-2. Sends the new compose file and the encrypted environment variables with `PATCH /api/v1/cvms/<id>`. When your app contract does not allow the new hash yet, Phala Cloud answers HTTP 465 with the new `compose_hash` and the `device_id` of the current node. The CLI reports this as `requiresOnChainHash: true`.
-3. Asks your app contract whether the hash and the device are allowed. On an epoch-capable contract it calls `currentAppEpoch()`, `allowedDeviceIdsAtEpoch(epoch, deviceId)`, and `allowedComposeHashesAtEpoch(epoch, composeHash)`. On a legacy contract it calls `allowedDeviceIds(deviceId)` and `allowedComposeHashes(composeHash)`.
-4. If the device is not allowed, allows it with `--private-key`: `addDeviceAtEpochs(epoch, epoch + 1, deviceId)`, or `addDevice(deviceId)` on a legacy contract.
-5. Allows the new compose hash with `--private-key`: `addComposeHashAtEpochs(epoch, epoch + 1, composeHash)`, or `addComposeHash(composeHash)` on a legacy contract. The CLI waits for one confirmation. It sends this call even when the contract already allows the hash, so Phala Cloud can check a real transaction. Sending it twice is safe.
-6. Sends `PATCH /api/v1/cvms/<id>` again with the `X-Compose-Hash` and `X-Transaction-Hash` headers. Phala Cloud reads the receipt and looks for the approval event: `EpochPolicyChanged` on an epoch-capable contract, `ComposeHashAdded` on a legacy one. It reads the contract again, then restarts the CVM on the new compose file.
+1. The CLI sends the new compose file to Phala Cloud. If your app contract does not allow the new hash yet, Phala Cloud answers HTTP `465`, and the CLI reports `requiresOnChainHash: true`.
+2. If the contract does not allow the node, the CLI sends a transaction that allows it.
+3. The CLI sends a transaction that allows the compose hash, even if the contract already allows it. Sending it twice is safe.
+4. The CLI sends the update again with the transaction hash. Phala Cloud checks the transaction and the contract, then restarts the CVM.
 
 ## Why does this not work when a Safe owns my app?
 
@@ -135,7 +133,7 @@ These codes come up in this flow. The full list is in [Error Codes](/phala-cloud
 - `ERR-01-007` (HTTP `467`): the transaction does not show your app contract approving this compose hash. It may have failed, or it went to another contract. Check the transaction hash on the block explorer, then try again.
 - `ERR-01-008` (HTTP `468`): your app contract does not allow the compose hash. Check that the approval went to your app contract, not the KMS contract. On an epoch-capable contract, also check that nobody advanced the app epoch since.
 
-For the same codes in the prepare and commit flow, see [Multisig and Governance](/phala-cloud/key-management/multisig-governance#what-do-the-error-codes-mean).
+The prepare and commit flow uses the same codes. For an invalid or expired commit token, see [Multisig and Governance](/phala-cloud/key-management/multisig-governance#why-does-the-commit-say-the-token-is-invalid-or-expired).
 
 ## Next steps
 

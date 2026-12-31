@@ -13,9 +13,7 @@ The efficiency improves as your workload grows. Larger models and longer sequenc
 
 We benchmarked LLM inference in GPU TEE mode using NVIDIA H100 and H200 GPUs. In TEE mode, data is encrypted while it moves between the CPU and the GPU. The on-package GPU memory (HBM) is not encrypted. A hardware firewall blocks outside access to it. See [how NVIDIA describes it](https://developer.nvidia.com/blog/confidential-computing-on-h100-gpus-for-secure-and-trustworthy-ai/).
 
-<Frame caption="Benchmark Results">
-  <img src="/images/confidential-ai/benchmark_result.png" alt="Performance comparison table showing TPS and QPS metrics for LLama-3.1-8B, Phi3-14B-128k, and LLama-3.1-70B models on H100 and H200 GPUs with TEE-on vs TEE-off overhead percentages" />
-</Frame>
+The [performance report](/phala-cloud/references/performance-report) has the full H100 and H200 results, with throughput and latency for each model with TEE mode on and off.
 
 ## Performance Insights
 
@@ -27,4 +25,4 @@ We benchmarked LLM inference in GPU TEE mode using NVIDIA H100 and H200 GPUs. In
 
 For detailed metrics and analysis, check our [benchmark paper](https://arxiv.org/pdf/2409.03992).
 
-See detailed [Confidential GPU specifications](https://phala.com/gpu-tee) for production deployments, including [H100](https://phala.com/gpu-tee/h100) and [H200](https://phala.com/gpu-tee/h200) configurations.
+See the [pricing page](https://phala.com/pricing) for the GPUs you can rent.

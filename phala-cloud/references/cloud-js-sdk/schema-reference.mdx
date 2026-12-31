@@ -1,13 +1,15 @@
 ---
 title: Schema Reference
-description: Zod schema definitions for Phala Cloud API responses — CVM info, user info, and pagination schemas across API versions.
+description: Zod schemas for Phala Cloud API responses in the JavaScript SDK, by API version.
 ---
 
-The `@phala/cloud` SDK uses [Zod](https://zod.dev) schemas for runtime validation of all API responses. API version `2026-06-23` is the default. Its CVM and app endpoints use the `V20260522` schemas, while its KMS endpoints use the contract-centric schemas documented on the [KMS page](/phala-cloud/references/cloud-js-sdk/kms).
+The SDK validates each response with a Zod schema for the client's API version. On `2026-11-11` and later, CVM detail is `CvmInfoDetailV20261111` and omits `compose_file` unless you pass `include_compose: true`.
 
-## Schema Validation
+See [JS SDK API versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) and [KMS](/phala-cloud/references/cloud-js-sdk/kms) for version-specific behavior. For identity `credits` and billing fields, see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
-By default, every action validates the API response against the version-specific Zod schema. You can customize this:
+## Schema validation
+
+By default, every action validates against the version-specific schema. You can pass your own:
 
 ```typescript
 import { z } from "zod";
@@ -23,11 +25,30 @@ const user = await client.getCurrentUser({ schema: MySchema });
 const raw = await client.getCurrentUser({ schema: false });
 ```
 
+## CVM compose file behavior (`2026-11-11`+)
+
+On API version `2026-11-11` and later, `getCvmInfo` omits `compose_file` unless you pass `include_compose: true`:
+
+```typescript
+const cvm = await client.getCvmInfo({
+  id: "cvm-abc123",
+  include_compose: true,
+});
+```
+
+The typed detail is `CvmInfoDetailV20261111`. It matches the `2026-05-22` nested CVM detail, with `compose_file` absent by default.
+
+## Billing balance and identity schemas
+
+The next `@phala/cloud` release adds `BillingBalanceSnapshotSchema` (for `GET /api/v1/billing/balance` on `2026-12-25`+) and `CurrentUserV20270125Schema` (identity responses without `credits` on `2027-01-25`+).
+
+Do not read workspace balances from `CurrentUserV20260121.credits`. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
+
 ## Version `2026-01-21`
 
 ### CurrentUserV20260121
 
-Three-layer user response with separate user, workspace, and credits objects.
+Three-layer user response with separate `user`, `workspace`, and `credits` objects. Do not use `credits` for the amount on the Billing page.
 
 ```typescript
 {
@@ -50,10 +71,10 @@ Three-layer user response with separate user, workspace, and credits objects.
     avatar?: string | null;
   };
   credits: {
-    balance: string | number;            // Balance: pays for CVMs, GPU instances, and Private AI
-    granted_balance: string | number;    // Gifted credits: CVMs and GPU instances only, used first
-    is_post_paid: boolean;               // CVM usage beyond Balance is charged to the card
-    outstanding_amount: string | number | null; // what the workspace owes
+    balance: string | number;
+    granted_balance: string | number;
+    is_post_paid: boolean;
+    outstanding_amount: string | number | null;
   };
 }
 ```
@@ -355,12 +376,19 @@ Legacy CVM detail for single-CVM endpoints.
 }
 ```
 
-## Importing Schemas
+## Import schemas
 
 All Zod schemas are exported from `@phala/cloud`:
 
 ```typescript
 import {
+  // Upcoming in the next SDK release
+  BillingBalanceSnapshotSchema,
+  CurrentUserV20270125Schema,
+
+  // v2026-11-11
+  CvmInfoDetailV20261111Schema,
+
   // v2026-01-21
   CvmInfoV20260121Schema,
   CvmInfoDetailV20260121Schema,
@@ -393,5 +421,6 @@ const cvm = await client.getCvmInfo({ id: "cvm-abc123" }, { schema: MyCvmSchema 
 
 ## Related
 
-- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning) — how versions affect response types
-- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling) — error schemas and handling
+- [API Versioning](/phala-cloud/references/cloud-js-sdk/api-versioning)
+- [Error Handling](/phala-cloud/references/cloud-js-sdk/error-handling)
+- [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance)

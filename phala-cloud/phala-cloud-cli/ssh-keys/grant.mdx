@@ -1,0 +1,53 @@
+---
+title: "ssh-keys grant"
+description: "Authorize a workspace member's SSH keys on a CVM"
+---
+
+## Command: `phala ssh-keys grant`
+
+### Syntax
+
+```
+phala ssh-keys grant [options] [<cvm_id>] [<user_nickname>]
+```
+
+### Description
+
+Authorize a workspace member's SSH keys on a CVM
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<cvm_id>?` | CVM identifier (UUID, app_id, instance_id, or name) |
+| `<user_nickname>?` | Workspace member username whose keys to grant |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--id <value>` | SSH key hashid to grant in addition to the nickname |
+| `--apply-now` | Restart the CVM so the change takes effect immediately |
+| `-i, --interactive` | Enable interactive mode |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Grant every key a teammate holds
+
+```bash
+phala ssh-keys grant app_123 alice
+```
+
+* Grant one key by id
+
+```bash
+phala ssh-keys grant app_123 --id sshkey_abc
+```
+
+* Grant and restart now
+
+```bash
+phala ssh-keys grant app_123 alice --apply-now
+```

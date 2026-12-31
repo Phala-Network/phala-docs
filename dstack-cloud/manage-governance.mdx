@@ -1,165 +1,95 @@
 ---
 title: Governance Operations
-description: Create governance proposals, manage Multisig signing, and execute Timelock transactions.
+description: Schedule and execute DstackKms and DstackApp policy changes through a timelock and multisig.
 ---
 
-# Governance Operations
+When a timelock owns your contracts, every policy change takes two transactions: schedule it, then execute it after the delay. This page shows both, and lists the contract functions you can call. For the reasons behind this setup, see the [governance model](/dstack-cloud/governance).
 
-Every governance action — registering measurements, revoking access, upgrading contracts — follows the same pattern: propose, collect signatures, wait for timelock, execute. This page walks through that pattern step by step.
+## Contract functions
 
-## Prerequisites
+Approvals belong to an epoch. A function that ends in `AtEpochs` takes the first epoch, the last epoch and the value. Add a value to the current epoch only, and remove it from all epochs.
 
-- Access to a signer wallet in the GovernanceSafe
-- The Safe web interface (https://app.safe.global) or Safe CLI
-- Understanding of the governance model — see [On-chain Governance Model](/dstack-cloud/governance)
+**DstackKms**
 
-## Creating a Governance Proposal
+| Task | Function |
+|------|----------|
+| Allow or remove an OS image | `addOsImageHashAtEpochs(uint256,uint256,bytes32)`, `removeOsImageHashAtEpochs(uint256,uint256,bytes32)` |
+| Allow or remove a KMS measurement | `addKmsAggregatedMrAtEpochs(uint256,uint256,bytes32)`, `removeKmsAggregatedMrAtEpochs(uint256,uint256,bytes32)` |
+| Allow or remove a KMS device | `addKmsDeviceAtEpochs(uint256,uint256,bytes32)`, `removeKmsDeviceAtEpochs(uint256,uint256,bytes32)` |
+| Register root keys | `registerRootEpoch(bytes,bytes,string)` |
+| Activate later root keys | `activateRootEpoch(uint256,bytes32)` |
+| Set trusted gateways | `setGatewayAppId(string)` |
+| Change the owner | `transferOwnership(address)`, then `acceptOwnership()` from the new owner |
+| Upgrade the contract | `upgradeToAndCall(address,bytes)` |
 
-All governance changes start as a transaction submitted to the GovernanceSafe.
+**DstackApp**
 
-### Via Safe Web Interface
+| Task | Function |
+|------|----------|
+| Allow or remove a compose hash | `addComposeHashAtEpochs(uint256,uint256,bytes32)`, `removeComposeHashAtEpochs(uint256,uint256,bytes32)` |
+| Allow or remove a device | `addDeviceAtEpochs(uint256,uint256,bytes32)`, `removeDeviceAtEpochs(uint256,uint256,bytes32)` |
+| Allow any device | `setAllowAnyDevice(bool)` |
+| Require an up-to-date TCB | `setRequireTcbUpToDate(bool)` |
+| Change the owner | `transferOwnership(address)`, then `acceptOwnership()` from the new owner |
+| Block upgrades for good | `disableUpgrades()` |
 
-1. Go to https://app.safe.global and connect your signer wallet
-2. Select your governance Safe
-3. Click **"New Transaction"**
-4. Choose the transaction type:
-   - **Contract interaction** — Call a function on DstackKms, DstackApp, or other contracts
-   - **Transfer** — Send funds (if needed for gas or contract operations)
-   - **Raw transaction** — For complex multi-call transactions
+App contracts deployed before app epochs existed have setters without an epoch. See [Apps deployed before app epochs](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/onchain-governance.md#apps-deployed-before-app-epochs).
 
-### Common Governance Actions
+## Make a change
 
-| Action | Contract | Function |
-|--------|----------|----------|
-| Register new measurement | DstackKms | `addOsImageHash(bytes32)` |
-| Revoke measurement | DstackKms | `removeOsImageHash(bytes32)` |
-| Update admin role | DstackKms | `setAdmin(address)` |
-| Update KMS reference | DstackApp | `setKms(address)` |
-| Upgrade contract implementation | Proxy | `upgradeTo(address)` |
+This example allows an OS image in root epoch 0.
 
-### Example: Register a New Measurement
+**1. Encode the call and pick a salt.** Use a different salt for each operation.
 
-1. **New Transaction** → **Contract interaction**
-2. Select `DstackKms` contract
-3. Select `addMeasurement(bytes32)` function
-4. Enter the measurement hash: `0x1234abcd...`
-5. Click **"Create"**
-6. The transaction enters the Safe queue
+```bash
+CALLDATA=$(cast calldata "addOsImageHashAtEpochs(uint256,uint256,bytes32)" 0 0 0xOS_IMAGE_HASH)
+SALT=$(cast keccak "allow-dstack-0.6.8")
+```
 
-## Multisig Signing and Approval
+**2. Schedule it.** In the [Safe](https://app.safe.global) app, create a **Contract interaction** with the timelock address and call `schedule`:
 
-After a transaction is created, it must be approved by enough signers to meet the threshold.
+| Parameter | Value |
+|-----------|-------|
+| `target` | DstackKms proxy or DstackApp address |
+| `value` | `0` |
+| `data` | `CALLDATA` |
+| `predecessor` | `0x` and 64 zeros |
+| `salt` | `SALT` |
+| `delay` | The timelock's minimum delay in seconds, or more |
 
-### Approving a Transaction
+**3. Review and sign.** Each signer should decode the calldata, not trust the description:
 
-1. Each signer connects to the Safe web interface
-2. Opens the pending transaction
-3. Reviews:
-   - Target contract address
-   - Function name and parameters
-   - Simulation result (if available)
-4. Clicks **"Confirm"** (signs with their wallet)
+```bash
+cast decode-calldata "addOsImageHashAtEpochs(uint256,uint256,bytes32)" $CALLDATA
+```
 
-### Tracking Approval Progress
+Check the target address too, and that the hash comes from a build you verified.
 
-The Safe interface shows:
-- Number of confirmations collected
-- Required threshold (e.g., "3 of 5 confirmations")
-- Status: Pending / Awaiting execution / Executed
+**4. Execute it after the delay.** Call `execute` on the timelock with the same `target`, `value`, `data`, `predecessor` and `salt`. The change does not happen by itself.
 
-### Rejecting a Transaction
+**5. Check the result** with the [read commands](/dstack-cloud/register-enclave-measurement#check-the-result). The KMS uses it once the block is finalized.
 
-If a signer disagrees with a proposal, they should:
-1. Not sign the transaction
-2. Communicate concerns to other signers
-3. If the transaction has already been approved, wait for the timelock — there is no "cancel" after execution
+## Cancel a scheduled change
 
-## Timelock
+Call `cancel(bytes32)` on the timelock before anyone executes the operation. A proposer can cancel. Get the ID with:
 
-After the required number of signatures is collected, the transaction enters the Timelock queue.
+```bash
+cast call $TIMELOCK "hashOperation(address,uint256,bytes,bytes32,bytes32)(bytes32)" \
+  $KMS_CONTRACT_ADDR 0 $CALLDATA 0x0000000000000000000000000000000000000000000000000000000000000000 $SALT \
+  --rpc-url $RPC_URL
+```
 
-### How It Works
+## Revoke a compromised hash
 
-1. The transaction is queued with a mandatory delay
-2. No one can execute the transaction until the delay expires
-3. During the delay, anyone can review the transaction on-chain
-4. After the delay, any authorized address (typically a signer) can execute it
+Schedule the matching `remove...AtEpochs` function for all epochs, from 0 to the latest. The timelock delay applies to emergencies too, so the hash stays valid until you execute the change and the block is finalized.
 
-### Timelock Duration
+Revoking does not take back keys that were already released. Contain the workload first, then follow the [recovery steps](/dstack-cloud/runbook#suspected-key-compromise).
 
-| Environment | Typical Duration |
-|-------------|-----------------|
-| Testnet | 1-4 hours |
-| Staging | 4-24 hours |
-| Production | 24-72 hours |
+## Replace a signer
 
-### Monitoring the Timelock
+In the Safe app, open **Settings** and replace the signer. The other signers must approve it. This changes the Safe itself, so your DstackKms timelock does not delay it.
 
-- **Safe web interface:** Shows the queue position and remaining time
-- **Block explorer:** Look for the Timelock contract's `QueuedTransactions` event
+## Next steps
 
-## Execution
-
-After the timelock expires:
-
-1. Open the Safe web interface
-2. Find the transaction (status: "Ready to execute")
-3. Click **"Execute"**
-4. Confirm the transaction in your wallet
-5. The transaction is submitted on-chain
-
-After execution, the change takes effect immediately. KMS syncs the latest on-chain state on its next query.
-
-## Emergency Operations
-
-### Revoke a Compromised Measurement
-
-If you discover that a measurement is compromised:
-
-1. Draft a transaction to call `DstackKms.removeOsImageHash(bytes32)` with the compromised hash
-2. Submit to the Safe for priority approval
-3. Collect signatures as quickly as possible
-4. **Wait for the timelock** — this cannot be bypassed
-5. Execute after the delay
-
-> **Important:** The timelock cannot be skipped, even in emergencies. This is by design — it prevents covert changes. Plan your incident response to account for the delay.
-
-### Replace a Signer
-
-If a signer key is compromised or a signer needs to be replaced:
-
-1. Draft a transaction to call `Safe.addOwner(address)` and `Safe.removeOwner(address, address)`
-2. Submit for multisig approval
-3. Wait for timelock
-4. Execute
-
-The replacement signer should use a hardware wallet.
-
-### Governance Health Check
-
-Periodically verify the health of your governance setup:
-
-| Check | How |
-|-------|-----|
-| All signers are reachable | Contact each signer; confirm they have access to their wallet |
-| Signer keys are secure | Verify signers are using hardware wallets |
-| Threshold is appropriate | Review the threshold against the number of active signers |
-| Timelock duration is appropriate | Adjust if the threat landscape has changed |
-| No stale transactions in queue | Review and cancel any outdated proposals |
-| Contract ownership is correct | Verify DstackKms and DstackApp owners point to the Safe |
-
-## Common Issues
-
-| Issue | Solution |
-|-------|----------|
-| Transaction not appearing in queue | Ensure the transaction was submitted correctly. Check the nonce. Verify gas is sufficient. |
-| Signer cannot confirm | Ensure the signer is connected to the correct network. Check that the wallet has ETH for gas. |
-| Timelock delay seems too long | Adjust the Timelock parameters through a governance action (which itself goes through the current timelock). |
-| Transaction execution reverts | Check the contract state. The transaction may depend on state that changed during the timelock period. Simulate the transaction before executing. |
-| Lost signer key | Immediately add a new signer and remove the lost one through governance. Use the remaining signers to approve. |
-
-## Next Steps
-
-- **[Register Workload Measurements](/dstack-cloud/register-enclave-measurement)** — Most common governance action
-- **[Deploy On-chain KMS Smart Contracts](/dstack-cloud/deploy-onchain-kms)** — Initial contract setup
-- **[Concept: Governance](/dstack-cloud/governance)** — Understand the governance model
+- [Register workload measurements](/dstack-cloud/register-enclave-measurement)
+- [Upgrade the contracts](/dstack-cloud/upgrade#contracts)

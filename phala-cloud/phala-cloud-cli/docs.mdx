@@ -1,0 +1,41 @@
+---
+title: "docs"
+description: "Search and read the live Phala documentation (docs.phala.com) from the terminal"
+hidden: true
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+### Command: `phala docs`
+
+#### Syntax
+
+```
+phala docs <command> [options]
+```
+
+#### Description
+
+Search and read the live Phala documentation (docs.phala.com) from the terminal
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+#### Examples
+
+* Display help:
+
+```bash
+phala docs --help
+```
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `search` | Search the live Phala documentation. Returns titles, links, and content excerpts. Use `phala docs read <page>` to read a full page. |
+| `read` | Read one or more Phala documentation pages in full. Accepts page paths from `phala docs search`/`phala docs tree` or docs.phala.com URLs. |
+| `tree` | Show the structure of the Phala documentation site as a directory tree |
+| `grep` | Grep the full text of the Phala documentation (ripgrep, smart-case). For relevance-ranked results use `phala docs search`. |
+| `feedback` | Report a documentation problem (incorrect, outdated, or confusing content) to the Phala docs team |

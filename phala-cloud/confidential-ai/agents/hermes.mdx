@@ -3,6 +3,9 @@ title: Hermes
 description: "Run Hermes Agent on Phala through Private AI Proxy, or configure it by hand."
 ---
 
+import ApiKey from "/snippets/agents/api-key.mdx";
+import DirectConnection from "/snippets/agents/direct-connection.mdx";
+
 Hermes speaks Chat Completions. Private AI Proxy configures it automatically.
 
 ## With Private AI Proxy
@@ -23,7 +26,7 @@ pap agents connect hermes
 
 ## Without the Proxy
 
-Create a key under **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+<ApiKey />
 
 Define and select a named provider. Hermes reads the key from its process environment or
 `~/.hermes/.env`; do not put it in `config.yaml`.
@@ -47,7 +50,9 @@ model:
 ```
 
 This changes the main text and tool-calling loop only; image, speech, embedding, search, and browser
-providers stay separate. This path does not verify attestation locally; use [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy) or the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk). Every model on this endpoint runs in a TEE.
+providers stay separate.
+
+<DirectConnection />
 
 ## Check the Connection
 

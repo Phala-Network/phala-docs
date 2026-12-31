@@ -1,0 +1,43 @@
+---
+title: "domains"
+description: "Manage custom domains of your apps"
+hidden: true
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+### Command: `phala domains`
+
+#### Syntax
+
+```
+phala domains <command> [options]
+```
+
+#### Description
+
+Manage custom domains of your apps
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+#### Examples
+
+* Display help:
+
+```bash
+phala domains --help
+```
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `ls` | List custom domains in the workspace |
+| `inspect` | Show the DNS records, status and routing of a domain |
+| `check` | Check a domain's DNS records against an app, without adding it |
+| `add` | Add a custom domain to an app |
+| `verify` | Re-check the DNS records of a domain you added |
+| `rm` | Remove a custom domain from an app |
+| `setup` | Add the dstack-ingress sidecar for a domain to your local compose file |

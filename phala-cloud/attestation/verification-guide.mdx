@@ -1,510 +1,303 @@
 ---
 title: End-to-End Attestation Verification
-description: Fetch, verify, and integrate CVM attestation into your workflow — end-to-end with working code
+description: Verify a CVM from your own machine or CI with one script that stops on any failed check
 ---
 
-Verify that your CVM runs unmodified code on genuine TEE hardware, from fetching the attestation quote to integrating verification into your CI/CD pipeline. This guide ties together the attestation workflow end-to-end with working code examples.
+This guide gives you one script that checks a running CVM from the outside. It asks your app for a fresh attestation, has your own copy of dstack-verifier check it, and compares the result with values you chose in advance. Any failed check, missing setting, or error ends the script with a non-zero exit code.
 
-If you're new to attestation, start with the [Quickstart](/phala-cloud/attestation/quickstart) to understand the basics through the dashboard. This guide assumes you want programmatic verification.
+If you are new to attestation, start with the [Quickstart](/phala-cloud/attestation/quickstart).
 
-## The verification flow
+<Warning>
+Run the verification **outside** the CVM. A compromised CVM could fake its own result.
+</Warning>
 
-Every CVM attestation verification follows three steps: get an attestation from your running CVM, verify the quote's hardware signature, and check that the measurements match your expected application. The entire process runs in seconds from anywhere outside the CVM.
+## What do I need?
 
-## Step 1: Get the attestation
+- An app that serves `/attestation` and `/info`. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation#how-do-i-expose-attestation-through-my-api).
+- Docker on the machine that verifies.
+- Python 3.9 or newer with `requests`, or Node.js 22.6 or newer.
 
-Your CVM must expose attestation endpoints. If you haven't set this up yet, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for the dstack SDK setup.
-
-Fetch the attestation with a fresh challenge nonce to prevent replay attacks. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote and the runtime events. Your route must take the nonce from the `reportData` query parameter and pass it to `attest()` as bytes.
-
-<CodeGroup>
-```typescript TypeScript
-import crypto from 'crypto';
-import { decode } from '@msgpack/msgpack';
-
-const CVM_URL = 'https://your-app.example.com';
-
-// Generate a fresh 32-byte nonce
-const nonce = crypto.randomBytes(32).toString('hex');
-
-// Fetch attestation with nonce as reportData
-const attestResponse = await fetch(`${CVM_URL}/attestation?reportData=${nonce}`);
-const attestData = await attestResponse.json();
-
-// Decode the hex attestation (MessagePack)
-const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
-  platform: { data: { quote: number[] } };
-  stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
-};
-
-// The quote is an array of integers after decoding
-const quote = Buffer.from(doc.platform.data.quote);
-
-// Fetch application info for compose verification
-const infoResponse = await fetch(`${CVM_URL}/info`);
-const appInfo = await infoResponse.json();
-
-console.log('Quote length:', quote.length);
-console.log('Runtime events:', doc.stack.data.runtime_events.length);
-```
-
-```python Python
-import secrets
-import msgpack
-import requests
-
-CVM_URL = "https://your-app.example.com"
-
-# Generate a fresh 32-byte nonce
-nonce = secrets.token_hex(32)
-
-# Fetch attestation with nonce as reportData
-attest_response = requests.get(f"{CVM_URL}/attestation?reportData={nonce}")
-attest_data = attest_response.json()
-
-# Decode the hex attestation (MessagePack)
-doc = msgpack.unpackb(bytes.fromhex(attest_data["attestation"]))
-
-# The quote is a list of integers after decoding
-quote = bytes(doc["platform"]["data"]["quote"])
-
-# Fetch application info for compose verification
-info_response = requests.get(f"{CVM_URL}/info")
-app_info = info_response.json()
-
-print(f"Quote length: {len(quote)}")
-print(f"Runtime events: {len(doc['stack']['data']['runtime_events'])}")
-```
-
-```go Go
-package main
-
-import (
-    "crypto/rand"
-    "encoding/hex"
-    "encoding/json"
-    "fmt"
-    "io"
-    "net/http"
-)
-
-func main() {
-    cvmURL := "https://your-app.example.com"
-
-    // Generate a fresh 32-byte nonce
-    nonceBytes := make([]byte, 32)
-    rand.Read(nonceBytes)
-    nonce := hex.EncodeToString(nonceBytes)
-
-    // Fetch attestation
-    resp, _ := http.Get(fmt.Sprintf("%s/attestation?reportData=%s", cvmURL, nonce))
-    body, _ := io.ReadAll(resp.Body)
-
-    var attestData map[string]interface{}
-    json.Unmarshal(body, &attestData)
-
-    // The attestation is hex-encoded MessagePack. Decode it with a MessagePack library.
-    fmt.Printf("Attestation length: %d\n", len(attestData["attestation"].(string)))
-}
-```
-</CodeGroup>
-
-<Note>
-Always generate a fresh nonce per verification request. Without it, an attacker could replay an old valid quote from compromised hardware.
-</Note>
-
-## Step 2: Verify the hardware signature
-
-The TDX quote is signed by Intel hardware. Verify this signature to confirm the quote came from a genuine TEE. You have two options: use Phala's verification API for convenience, or verify locally for trustless verification.
-
-### Option A: Phala Cloud verification API
-
-The fastest approach. Sends your quote to Phala's service which checks it against Intel's root certificates.
-
-<CodeGroup>
-```typescript TypeScript
-const verifyResponse = await fetch(
-  'https://cloud-api.phala.com/api/v1/attestations/verify',
-  {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ hex: quote.toString('hex') }),
-  }
-);
-
-const result = await verifyResponse.json();
-
-if (!result.quote.verified) {
-  throw new Error('Hardware verification failed');
-}
-
-console.log('Hardware signature: valid');
-console.log('TDX version:', result.quote.body.tee_tcb_svn);
-```
-
-```python Python
-verify_response = requests.post(
-    "https://cloud-api.phala.com/api/v1/attestations/verify",
-    json={"hex": quote.hex()}
-)
-result = verify_response.json()
-
-assert result["quote"]["verified"], "Hardware verification failed"
-
-print(f"Hardware signature: valid")
-print(f"TDX version: {result['quote']['body']['tee_tcb_svn']}")
-```
-
-```bash curl
-curl -X POST "https://cloud-api.phala.com/api/v1/attestations/verify" \
-  -H "Content-Type: application/json" \
-  -d '{"hex": "YOUR_QUOTE_HEX"}'
-```
-</CodeGroup>
-
-### Option B: Local verification with dcap-qvl
-
-For trustless verification without relying on Phala's API, use the open-source [dcap-qvl](https://github.com/Phala-Network/dcap-qvl) verifier. This checks Intel's signature chain locally.
+Start [dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/verifier/README.md) on that machine:
 
 ```bash
-# Install dcap-qvl
-cargo install dcap-qvl
+docker run -d --name dstack-verifier -p 127.0.0.1:8080:8080 \
+  ghcr.io/dstack-tee/dstack-verifier:0.6.8
 
-# Verify a quote locally
-dcap-qvl verify --quote-hex "YOUR_QUOTE_HEX"
+curl -fsS http://127.0.0.1:8080/health
 ```
 
-### Option C: dstack-verifier
+You trust this program to tell you the truth, so run your own copy. For production, pin the image by the digest on its [release page](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-verifier%22&expanded=true).
 
-A [dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.7/dstack/verifier/README.md) takes the hex attestation as is. You do not decode anything. Post it to `/verify`:
+## Which values do I compare against?
+
+The attestation tells you what is running. Only you can say what should be running. Collect these values once, review them, and store them with your verification script. Do not read them from the CVM each time you verify, because a changed app would then approve itself.
+
+| Variable | Value | Where to get it |
+| --- | --- | --- |
+| `APP_URL` | The URL that serves `/attestation` | Your app's address |
+| `EXPECTED_APP_ID` | Your app ID | Your app in the [dashboard](https://cloud.phala.com) |
+| `EXPECTED_COMPOSE_HASHES` | SHA-256 of the app compose you reviewed | See below |
+| `EXPECTED_OS_IMAGE_HASHES` | Hashes of the OS images you accept | [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images) |
+| `EXPECTED_KMS_IDS` | Root CA public key of your app's KMS | `ca_pubkey` of your KMS, see below |
+
+The last three take a comma-separated list, so you can allow the old and the new version during an update.
+
+To get the compose hash, download the app compose, read it, then hash the exact file:
 
 ```bash
-curl -s -X POST http://localhost:8080/verify \
-  -H "Content-Type: application/json" \
-  -d '{"attestation": "<hex attestation from /attestation>"}'
+curl -fsS "$APP_URL/info" | jq -j .app_compose > app-compose.json
+sha256sum app-compose.json
 ```
 
-It checks the quote, replays the event log and checks the OS image together. Run your own copy of the verifier. Look up the expected `os_image_hash` and KMS approval status in [OS Image Reference Values](https://cloud.phala.com/reference-values/os-images) (see also [Phala Cloud Reference Values](https://cloud.phala.com/reference-values)). To verify MRTD and RTMR0-2, use `dstack-verifier` to recompute the expected measurements from the OS image and your VM configuration.
+Do not reformat the file. The hash covers its exact bytes. Read `docker_compose_file` and `pre_launch_script` in it, and check that every image is [pinned by digest](/phala-cloud/attestation/verify-your-application#step-2-verify-docker-image-digests).
 
-You can also paste your quote into the [TEE Attestation Explorer](https://proof.t16z.com/) for an interactive visual breakdown of all quote fields.
+To list the KMS public keys, and pick the one your app uses:
 
-## Step 3: Verify your application code
+```bash
+curl -fsS https://cloud-api.phala.com/api/v1/kms | jq '.items[] | {slug, ca_pubkey}'
+```
 
-Hardware verification proves the TEE is genuine. Now verify that your specific application is running inside it. The compose-hash in RTMR3 is a SHA256 hash of your entire Docker Compose configuration.
+You can check the key against [KMS Reference Values](https://cloud.phala.com/reference-values/kms).
+
+## The verification script
 
 <CodeGroup>
-```typescript TypeScript
-import { createHash } from 'crypto';
-
-// Calculate the compose hash from the app info
-const appCompose = appInfo.app_compose;
-const calculatedHash = createHash('sha256')
-  .update(appCompose)
-  .digest('hex');
-
-// Extract the attested hash from the runtime events (bytes after decoding)
-const composeEvent = doc.stack.data.runtime_events.find(
-  (e) => e.event === 'compose-hash'
-)!;
-const attestedHash = Buffer.from(composeEvent.payload).toString('hex');
-
-if (calculatedHash !== attestedHash) {
-  throw new Error(
-    `Compose hash mismatch: expected ${calculatedHash}, got ${attestedHash}`
-  );
-}
-
-console.log('Application code: verified');
-console.log('Compose hash:', calculatedHash);
-```
-
 ```python Python
-import hashlib
-
-# Calculate the compose hash from the app info
-app_compose = app_info["app_compose"]
-calculated_hash = hashlib.sha256(app_compose.encode()).hexdigest()
-
-# Extract the attested hash from the runtime events (bytes after decoding)
-events = doc["stack"]["data"]["runtime_events"]
-compose_event = next(e for e in events if e["event"] == "compose-hash")
-attested_hash = bytes(compose_event["payload"]).hex()
-
-assert calculated_hash == attested_hash, (
-    f"Compose hash mismatch: expected {calculated_hash}, got {attested_hash}"
-)
-
-print(f"Application code: verified")
-print(f"Compose hash: {calculated_hash}")
-```
-</CodeGroup>
-
-## Step 4: Verify the nonce binding
-
-Confirm that the quote contains your original nonce. This proves the attestation was freshly generated for your request.
-
-<CodeGroup>
-```typescript TypeScript
-// The attested report data should start with your nonce.
-// Read it from the decoded attestation, not from the JSON field.
-const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
-if (!reportData.startsWith(nonce)) {
-  throw new Error('Nonce mismatch: possible replay attack');
-}
-console.log('Freshness: verified');
-```
-
-```python Python
-# The attested report data should start with your nonce.
-# Read it from the decoded attestation, not from the JSON field.
-report_data = bytes(doc["stack"]["data"]["report_data"]).hex()
-assert report_data.startswith(nonce), "Nonce mismatch: possible replay attack"
-print("Freshness: verified")
-```
-</CodeGroup>
-
-## Complete verification script
-
-Here's everything combined into a single script you can drop into your project.
-
-<CodeGroup>
-```typescript TypeScript
-import crypto from 'crypto';
-import { createHash } from 'crypto';
-import { decode } from '@msgpack/msgpack';
-
-async function verifyCVM(cvmUrl: string): Promise<boolean> {
-  // 1. Generate fresh nonce
-  const nonce = crypto.randomBytes(32).toString('hex');
-
-  // 2. Fetch attestation and app info
-  const [attestRes, infoRes] = await Promise.all([
-    fetch(`${cvmUrl}/attestation?reportData=${nonce}`),
-    fetch(`${cvmUrl}/info`),
-  ]);
-  const attestData = await attestRes.json();
-  const appInfo = await infoRes.json();
-  const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
-    platform: { data: { quote: number[] } };
-    stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
-  };
-  const quote = Buffer.from(doc.platform.data.quote);
-
-  // 3. Verify hardware signature
-  const verifyRes = await fetch(
-    'https://cloud-api.phala.com/api/v1/attestations/verify',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hex: quote.toString('hex') }),
-    }
-  );
-  const verifyResult = await verifyRes.json();
-  if (!verifyResult.quote.verified) {
-    console.error('Hardware verification failed');
-    return false;
-  }
-
-  // 4. Verify compose hash
-  const appCompose = appInfo.app_compose;
-  const calculatedHash = createHash('sha256').update(appCompose).digest('hex');
-  const composeEvent = doc.stack.data.runtime_events.find(
-    (e) => e.event === 'compose-hash'
-  );
-  if (!composeEvent || calculatedHash !== Buffer.from(composeEvent.payload).toString('hex')) {
-    console.error('Compose hash mismatch');
-    return false;
-  }
-
-  // 5. Verify nonce freshness
-  const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
-  if (!reportData.startsWith(nonce)) {
-    console.error('Nonce mismatch');
-    return false;
-  }
-
-  console.log('All checks passed');
-  return true;
-}
-
-// Usage
-verifyCVM('https://your-app.example.com').then(console.log);
-```
-
-```python Python
-import hashlib
+import os
 import secrets
-import msgpack
+import sys
+
 import requests
 
+VERIFIER_URL = os.environ.get("VERIFIER_URL", "http://127.0.0.1:8080")
 
-def verify_cvm(cvm_url: str) -> bool:
-    # 1. Generate fresh nonce
+
+def allowed(name):
+    """Read a comma-separated list of expected hex values. Empty means failure."""
+    raw = os.environ.get(name, "").split(",")
+    values = {v.strip().lower().removeprefix("0x") for v in raw if v.strip()}
+    if not values:
+        raise SystemExit(f"FAILED: {name} is not set")
+    return values
+
+
+def check(ok, message):
+    if not ok:
+        raise SystemExit(f"FAILED: {message}")
+
+
+def main():
+    app_url = os.environ.get("APP_URL", "").rstrip("/")
+    check(app_url, "APP_URL is not set")
+    app_ids = allowed("EXPECTED_APP_ID")
+    compose_hashes = allowed("EXPECTED_COMPOSE_HASHES")
+    os_images = allowed("EXPECTED_OS_IMAGE_HASHES")
+    kms_ids = allowed("EXPECTED_KMS_IDS")
+
+    # Ask the app for an attestation that includes a nonce only you know.
     nonce = secrets.token_hex(32)
+    app = requests.get(f"{app_url}/attestation", params={"reportData": nonce}, timeout=60)
+    app.raise_for_status()
 
-    # 2. Fetch attestation and app info
-    attest_data = requests.get(
-        f"{cvm_url}/attestation?reportData={nonce}"
-    ).json()
-    app_info = requests.get(f"{cvm_url}/info").json()
-    doc = msgpack.unpackb(bytes.fromhex(attest_data["attestation"]))
-    quote = bytes(doc["platform"]["data"]["quote"])
+    # Your own dstack-verifier checks the quote, the event log, and the OS image.
+    reply = requests.post(
+        f"{VERIFIER_URL}/verify",
+        json={"attestation": app.json()["attestation"]},
+        timeout=600,
+    )
+    reply.raise_for_status()
+    result = reply.json()
+    check(result["is_valid"] is True, f"attestation is not valid: {result.get('reason')}")
 
-    # 3. Verify hardware signature
-    verify_result = requests.post(
-        "https://cloud-api.phala.com/api/v1/attestations/verify",
-        json={"hex": quote.hex()},
-    ).json()
-    if not verify_result["quote"]["verified"]:
-        print("Hardware verification failed")
-        return False
-
-    # 4. Verify compose hash
-    app_compose = app_info["app_compose"]
-    calculated_hash = hashlib.sha256(app_compose.encode()).hexdigest()
-    events = doc["stack"]["data"]["runtime_events"]
-    compose_event = next(e for e in events if e["event"] == "compose-hash")
-    if calculated_hash != bytes(compose_event["payload"]).hex():
-        print("Compose hash mismatch")
-        return False
-
-    # 5. Verify nonce freshness
-    report_data = bytes(doc["stack"]["data"]["report_data"]).hex()
-    if not report_data.startswith(nonce):
-        print("Nonce mismatch")
-        return False
-
-    print("All checks passed")
-    return True
+    # Compare what the verifier measured with what you expect.
+    details = result["details"]
+    info = details["app_info"]
+    check(details["tee_variant"] == "dstack-tdx", "not an Intel TDX CVM")
+    check(details["tcb_status"] == "UpToDate", f"TCB status is {details['tcb_status']}")
+    check(details["report_data"] == nonce + "00" * 32, "nonce mismatch")
+    check(info["app_id"] in app_ids, f"unexpected app ID {info['app_id']}")
+    check(info["compose_hash"] in compose_hashes, f"unexpected compose hash {info['compose_hash']}")
+    check(info["os_image_hash"] in os_images, f"unexpected OS image {info['os_image_hash']}")
+    check(details["key_provider"]["name"] == "kms", "the app does not get its keys from a KMS")
+    check(details["key_provider"]["id"] in kms_ids, "unexpected KMS")
+    print("VERIFIED")
 
 
 if __name__ == "__main__":
-    verify_cvm("https://your-app.example.com")
+    try:
+        main()
+    except Exception as error:
+        sys.exit(f"FAILED: {error!r}")
+```
+
+```typescript TypeScript
+import { randomBytes } from "node:crypto";
+
+const VERIFIER_URL = process.env.VERIFIER_URL ?? "http://127.0.0.1:8080";
+
+function check(ok: boolean, message: string): asserts ok {
+  if (!ok) throw new Error(message);
+}
+
+// Read a comma-separated list of expected hex values. Empty means failure.
+function allowed(name: string): Set<string> {
+  const values = (process.env[name] ?? "")
+    .split(",")
+    .map((v) => v.trim().toLowerCase().replace(/^0x/, ""))
+    .filter(Boolean);
+  check(values.length > 0, `${name} is not set`);
+  return new Set(values);
+}
+
+async function main() {
+  const appUrl = (process.env.APP_URL ?? "").replace(/\/+$/, "");
+  check(appUrl !== "", "APP_URL is not set");
+  const appIds = allowed("EXPECTED_APP_ID");
+  const composeHashes = allowed("EXPECTED_COMPOSE_HASHES");
+  const osImages = allowed("EXPECTED_OS_IMAGE_HASHES");
+  const kmsIds = allowed("EXPECTED_KMS_IDS");
+
+  // Ask the app for an attestation that includes a nonce only you know.
+  const nonce = randomBytes(32).toString("hex");
+  const app = await fetch(`${appUrl}/attestation?reportData=${nonce}`, {
+    signal: AbortSignal.timeout(60_000),
+  });
+  check(app.ok, `the app returned HTTP ${app.status}`);
+  const { attestation } = await app.json();
+
+  // Your own dstack-verifier checks the quote, the event log, and the OS image.
+  const reply = await fetch(`${VERIFIER_URL}/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attestation }),
+    signal: AbortSignal.timeout(600_000),
+  });
+  check(reply.ok, `the verifier returned HTTP ${reply.status}`);
+  const result = await reply.json();
+  check(result.is_valid === true, `attestation is not valid: ${result.reason}`);
+
+  // Compare what the verifier measured with what you expect.
+  const { details } = result;
+  const info = details.app_info;
+  check(details.tee_variant === "dstack-tdx", "not an Intel TDX CVM");
+  check(details.tcb_status === "UpToDate", `TCB status is ${details.tcb_status}`);
+  check(details.report_data === nonce + "00".repeat(32), "nonce mismatch");
+  check(appIds.has(info.app_id), `unexpected app ID ${info.app_id}`);
+  check(composeHashes.has(info.compose_hash), `unexpected compose hash ${info.compose_hash}`);
+  check(osImages.has(info.os_image_hash), `unexpected OS image ${info.os_image_hash}`);
+  check(details.key_provider.name === "kms", "the app does not get its keys from a KMS");
+  check(kmsIds.has(details.key_provider.id), "unexpected KMS");
+  console.log("VERIFIED");
+}
+
+main().catch((error) => {
+  console.error(`FAILED: ${error.message}`);
+  process.exit(1);
+});
 ```
 </CodeGroup>
 
-## Integrate verification into CI/CD
+Run it:
 
-Attestation verification fits naturally into deployment pipelines. Run it after every deployment to confirm your CVM booted correctly with the expected code.
+```bash
+export APP_URL="https://your-app.example.com"
+export EXPECTED_APP_ID="<app id>"
+export EXPECTED_COMPOSE_HASHES="<compose hash>"
+export EXPECTED_OS_IMAGE_HASHES="<os image hash>"
+export EXPECTED_KMS_IDS="<kms ca public key>"
 
-### GitHub Actions example
+pip install requests && python verify.py
+# or
+node --experimental-strip-types verify.ts
+```
+
+The script prints `VERIFIED` and exits with code 0 only when every check passes. The first run for an OS image takes longer, because the verifier downloads that image.
+
+## What does each check prove?
+
+| Check | What it proves | What it stops |
+| --- | --- | --- |
+| `is_valid` | Intel signed the quote, debug mode is off, the event log matches RTMR3, and the OS measurements match a dstack image | Fake TEE, edited event log |
+| `tcb_status` | The platform firmware has no known unpatched issue. `is_valid` does not cover this | Outdated firmware |
+| `report_data` | The attestation was made for this request | Replay of an old attestation |
+| `app_id` | The CVM belongs to your app | Another app answering for yours |
+| `compose_hash` | The app compose is one you reviewed | Changed code or settings |
+| `os_image_hash` | The OS image is one you accept | Development or unknown OS images |
+| `key_provider` | The app's keys come from the KMS you expect | Keys from a KMS someone else controls |
+
+The script does not prove two things:
+
+- **That your TLS connection ends in this CVM.** The nonce shows the attestation is fresh, not who relayed it. To cover the connection, use [Domain Attestation](/phala-cloud/networking/domain-attestation), or put a hash of a public key your app holds in `reportData` and check that key.
+- **That the KMS itself is sound.** See [Verify the Platform](/phala-cloud/attestation/verify-the-platform#3-key-management-verification).
+
+## How do I run it in CI?
+
+This GitHub Actions job runs dstack-verifier next to your script. Save the Python script as `scripts/verify.py`, and add the expected values as repository variables.
 
 ```yaml
-name: Verify CVM Attestation
+name: Verify CVM attestation
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 */6 * * *'  # Every 6 hours
+    - cron: '0 */6 * * *'
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      verifier:
+        image: ghcr.io/dstack-tee/dstack-verifier:0.6.8
+        ports:
+          - 8080:8080
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: pip install requests
+      - name: Wait for the verifier
+        run: curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/health
 
       - name: Verify attestation
         env:
-          CVM_URL: ${{ secrets.CVM_URL }}
-        run: python scripts/verify_attestation.py "$CVM_URL"
-
-      - name: Alert on failure
-        if: failure()
+          APP_URL: ${{ vars.APP_URL }}
+          EXPECTED_APP_ID: ${{ vars.EXPECTED_APP_ID }}
+          EXPECTED_COMPOSE_HASHES: ${{ vars.EXPECTED_COMPOSE_HASHES }}
+          EXPECTED_OS_IMAGE_HASHES: ${{ vars.EXPECTED_OS_IMAGE_HASHES }}
+          EXPECTED_KMS_IDS: ${{ vars.EXPECTED_KMS_IDS }}
         run: |
-          curl -X POST "${{ secrets.SLACK_WEBHOOK }}" \
-            -d '{"text": "CVM attestation verification failed!"}'
+          pip install requests
+          python scripts/verify.py
 ```
 
-### Continuous monitoring
+The job fails when a check fails or a variable is missing.
 
-For production systems, run verification checks on a schedule. Here's a lightweight monitoring approach:
+## How do I check only the quote signature?
 
-```python
-import time
-import logging
+These options check that Intel signed a quote. They do not check your app, your nonce, or the OS image, so do not use them alone to decide whether to trust an app. For how to take the quote out of an attestation, see [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation#how-do-i-get-the-quote-and-event-log-out-of-an-attestation).
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("attestation-monitor")
+**On your machine**, with the open-source [dcap-qvl](https://github.com/Phala-Network/dcap-qvl):
 
-CVM_URLS = [
-    "https://app1.example.com",
-    "https://app2.example.com",
-]
-
-CHECK_INTERVAL = 3600  # 1 hour
-
-while True:
-    for url in CVM_URLS:
-        try:
-            result = verify_cvm(url)
-            if result:
-                logger.info(f"PASS: {url}")
-            else:
-                logger.error(f"FAIL: {url}")
-                # Send alert to your monitoring system
-        except Exception as e:
-            logger.error(f"ERROR: {url} - {e}")
-
-    time.sleep(CHECK_INTERVAL)
+```bash
+cargo install dcap-qvl-cli
+dcap-qvl verify --hex quote.hex
 ```
 
-<Warning>
-Attestation verification must always run **outside** the CVM. Verification running inside the CVM provides no security guarantees because a compromised CVM could fake its own results.
-</Warning>
+`quote.hex` is a file with the quote in hex. Leave out `--hex` for a binary file such as the `quote.bin` you download from the dashboard. Read the `status` in the output: it must be `UpToDate`.
 
-## What each check proves
+**With the Phala Cloud API**, where you trust Phala to check the signature:
 
-Here's a quick reference for what you're verifying at each step and what attack it prevents.
+```bash
+curl -fsS -X POST "https://cloud-api.phala.com/api/v1/attestations/verify" \
+  -H "Content-Type: application/json" \
+  -d '{"hex": "YOUR_QUOTE_HEX"}' | jq -e '.verified == true'
+```
 
-| Check | What it proves | Attack prevented |
-|-------|---------------|-----------------|
-| Hardware signature | Quote came from genuine Intel TDX | Fake TEE simulation |
-| Compose hash | Your exact Docker images are running | Code substitution |
-| Nonce freshness | Quote was generated for this request | Replay of old quotes |
-| reportData binding | Custom data is attested by hardware | Data tampering |
-
-For advanced verification including RTMR3 event log replay, Docker digest pinning, on-chain governance, and source code provenance, see the [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust).
+**In a browser**, paste the quote into the [TEE Attestation Explorer](https://proof.t16z.com/) to see all its fields.
 
 ## Next steps
 
-Compare your CVM's measurements against published [Phala Cloud Reference Values](https://cloud.phala.com/reference-values) ([OS images](https://cloud.phala.com/reference-values/os-images), [KMS builds](https://cloud.phala.com/reference-values/kms), and [gateways](https://cloud.phala.com/reference-values/gateways)), or explore the guides below:
-
-<CardGroup cols={2}>
-  <Card
-    icon="code"
-    href="/phala-cloud/attestation/verify-your-application"
-    title="Verify Your Application"
-    arrow="true"
-  >
-    Advanced verification including RTMR3 replay and image digest checks
-  </Card>
-
-  <Card
-    icon="server"
-    href="/phala-cloud/attestation/verify-the-platform"
-    title="Verify the Platform"
-    arrow="true"
-  >
-    Verify OS, KMS, and infrastructure without trust assumptions
-  </Card>
-
-  <Card
-    icon="book"
-    href="/phala-cloud/attestation/attestation-fields"
-    title="Field Reference"
-    arrow="true"
-  >
-    Understand every field in the attestation quote
-  </Card>
-
-  <Card
-    icon="shield-check"
-    href="/phala-cloud/confidential-ai/verify/verify-attestation"
-    title="GPU Attestation"
-    arrow="true"
-  >
-    Verify GPU-specific attestation for confidential AI workloads
-  </Card>
-</CardGroup>
+- [Verify Your Application](/phala-cloud/attestation/verify-your-application): check images, on-chain policy and build provenance, or check RTMR3 without dstack-verifier.
+- [Verify the Platform](/phala-cloud/attestation/verify-the-platform): check the OS, KMS and gateway.
+- [Attestation Fields](/phala-cloud/attestation/attestation-fields): what each value in the quote means.
+- [Get GPU Attestation](/phala-cloud/attestation/get-gpu-attestation): check the GPU of a GPU CVM.

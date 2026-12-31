@@ -3,6 +3,9 @@ title: Pi
 description: "Run Pi on Phala through Private AI Proxy, or configure it by hand."
 ---
 
+import ApiKey from "/snippets/agents/api-key.mdx";
+import DirectConnection from "/snippets/agents/direct-connection.mdx";
+
 Pi speaks Chat Completions. Private AI Proxy configures it automatically.
 
 ## With Private AI Proxy
@@ -11,9 +14,9 @@ Pi speaks Chat Completions. Private AI Proxy configures it automatically.
 2. On the **Agents** screen, connect **Pi**.
 3. Start `pi`.
 
-The app writes the provider into Pi's settings with an agent-scoped token for its local API.
+The app writes the provider into `~/.pi/agent/models.json` with an agent-scoped token for its local API.
 When you disconnect or stop Protected, your earlier defaults come back and an inactive provider
-entry stays in Pi's settings.
+entry stays in the file.
 
 From the CLI, the same connection is:
 
@@ -23,7 +26,7 @@ pap agents connect pi
 
 ## Without the Proxy
 
-Create a key under **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+<ApiKey />
 
 Export your Phala API key, then add a custom provider to `~/.pi/agent/models.json`:
 
@@ -41,7 +44,7 @@ export PHALA_AI_API_KEY="YOUR_PHALA_API_KEY"
       "models": [{
         "id": "z-ai/glm-5.3",
         "contextWindow": 1048576,
-        "maxTokens": 1048576
+        "maxTokens": 131072
       }]
     }
   }
@@ -50,8 +53,9 @@ export PHALA_AI_API_KEY="YOUR_PHALA_API_KEY"
 
 Start `pi`, run `/model`, and select the model under `phala`. Opening `/model` reloads the file;
 press Ctrl+S on the model to save it as the default. The key is read from the process environment.
+For another model, copy `context_length` and `max_output_length` from the [model catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models).
 
-This path does not verify attestation locally; use [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy) or the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk). Every model on this endpoint runs in a TEE.
+<DirectConnection />
 
 ## Check the Connection
 

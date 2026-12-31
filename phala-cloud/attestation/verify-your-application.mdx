@@ -1,378 +1,227 @@
 ---
-description: Prove your exact Docker containers run unmodified in the TEE.
+description: Check the images, on-chain policy and build provenance of your app, or replay RTMR3 yourself.
 title: Verify Your Application
 ---
 
-Prove your exact Docker containers run unmodified in the TEE. Verify no one substituted different code.
+Start with the script in [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide). It proves that a CVM runs an app compose you reviewed, on an OS image you accept. This page covers the checks that come on top:
 
-## What Should You Verify?
+- [Every image is pinned by digest](#step-2-verify-docker-image-digests), so the compose hash covers your code.
+- [Your app contract allows the compose hash](#step-3-verify-on-chain-governance-optional), if you use Onchain KMS.
+- [Each image comes from source code you audited](#step-4-verify-source-code-provenance).
 
-**Basic verification:** Confirm your application code (reportData and compose-hash) runs in genuine TEE hardware. Suitable for most use cases.
+It also shows how to [replay RTMR3 yourself](#step-1-verify-rtmr3-event-log-replay) without dstack-verifier.
 
-**Advanced verification:** Everything from Basic, plus RTMR3 event log replay, on-chain governance checks, and source code provenance. Required for high-assurance applications (DeFi, confidential AI, sensitive data).
+<Warning>
+Run every check **outside** the CVM. A compromised CVM could fake its own result.
+</Warning>
 
-## Basic Verification
+## Step 1: Verify RTMR3 event log replay
 
-Verify your application code runs in genuine TEE hardware. This verification confirms:
-- Your specific data (reportData) is present in the quote
-- Your application configuration (compose-hash) matches what's deployed
-- The quote comes from genuine Intel TDX hardware
+dstack-verifier already does this step. Read on if you want to write your own verifier.
 
-<Note>
-This code runs on the **verifier side** (end users or auditors checking your CVM), not inside the CVM itself.
-</Note>
+The guest OS records boot events, such as the compose hash, in RTMR3. The event log is plain data that anyone can edit, so it means nothing until you replay it and get the RTMR3 value that Intel signed. For the list of events and the formula, see [RTMR3 events](/phala-cloud/attestation/attestation-fields#rtmr3-events).
 
-### Prerequisites
+Three rules keep the replay safe:
 
-Your application must expose attestation endpoints. See [Get CPU Attestation](/phala-cloud/attestation/get-cpu-attestation) for how to set this up inside your CVM.
+- Compute each event's digest from its name and payload. Never use the digest stored in the log. If you did, an edited payload would still replay to the right RTMR3.
+- Read the report data and RTMR3 from the **verified quote**. The copies elsewhere in the attestation, and the `report_data` field of the JSON, are not signed.
+- Accept only the first matching event before `system-ready`. Your containers can add their own events after that point.
 
-Fetch the attestation and the app config from your CVM. The `/attestation` route returns the attestation in hex. It is a MessagePack map, so decode it to reach the quote, the runtime events and the report data:
+This Python script checks the quote with [dcap-qvl](https://github.com/Phala-Network/dcap-qvl), then the nonce, the replay and the compose hash:
 
-<CodeGroup>
-```javascript TypeScript
-import { decode } from '@msgpack/msgpack';
+```python verify_quote.py
+import asyncio
+import hashlib
+import json
+import os
+import secrets
 
-// Fetch the attestation (hex) and decode it
-const attestResponse = await fetch('https://your-app.example.com/attestation');
-const attestData = await attestResponse.json();
-const doc = decode(Buffer.from(attestData.attestation, 'hex')) as {
-  platform: { data: { quote: number[]; event_log: unknown[] } };
-  stack: { data: { report_data: number[]; runtime_events: { event: string; payload: Uint8Array }[] } };
-};
-
-// The quote is an array of integers after decoding
-const quote = Buffer.from(doc.platform.data.quote);
-const reportData = Buffer.from(doc.stack.data.report_data).toString('hex');
-const runtimeEvents = doc.stack.data.runtime_events;
-
-// Fetch application configuration
-const infoResponse = await fetch('https://your-app.example.com/info');
-const appInfo = await infoResponse.json();
-const appComposeConfig = appInfo.app_compose;
-```
-
-```python Python
+import dcap_qvl
 import msgpack
 import requests
 
-# Fetch the attestation (hex) and decode it
-attest_response = requests.get('https://your-app.example.com/attestation')
-attest_data = attest_response.json()
-doc = msgpack.unpackb(bytes.fromhex(attest_data['attestation']))
+RUNTIME_EVENT_TYPE = 0x08000001
 
-# The quote is a list of integers after decoding
-quote = bytes(doc['platform']['data']['quote'])
-report_data = bytes(doc['stack']['data']['report_data']).hex()
-runtime_events = doc['stack']['data']['runtime_events']
 
-# Fetch application configuration
-info_response = requests.get('https://your-app.example.com/info')
-app_info = info_response.json()
-app_compose_config = app_info['app_compose']
-```
-</CodeGroup>
+def check(ok, message):
+    if not ok:
+        raise SystemExit(f"FAILED: {message}")
 
-Read `reportData` from the decoded attestation, not from the `report_data` field of the JSON. Only the decoded value is signed by the hardware. The agent pads your report data with zeros to 64 bytes.
 
-If you would rather not decode anything, post the hex `attestation` to a [dstack-verifier](https://github.com/Dstack-TEE/dstack/blob/v0.6.7/dstack/verifier/README.md) with `POST /verify` and the body `{"attestation": "<hex>"}`. It checks the quote and the event log for you.
+def event_digest(event):
+    """Compute an event digest from its name and payload."""
+    name, payload = event["event"], bytes(event["payload"])
+    version = event.get("version", 1)
+    if version == 1:
+        # The V1 format cannot tell "a:" + "b" from "a" + ":b".
+        check(":" not in name, f"event name {name!r} contains ':'")
+        data = RUNTIME_EVENT_TYPE.to_bytes(4, "little") + b":" + name.encode() + b":" + payload
+    elif version == 2:
+        # Canonical JSON (RFC 8785): sorted keys, no spaces, UTF-8.
+        data = json.dumps(
+            {"name": name, "payload": payload.hex(), "type": RUNTIME_EVENT_TYPE},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode()
+    else:
+        raise SystemExit(f"FAILED: unknown event version {version}")
+    return hashlib.sha384(data).digest()
 
-### Step 1: Verify reportData
 
-Check that reportData contains the expected challenge or public key:
+def replay_rtmr3(events):
+    rtmr3 = bytes(48)
+    for event in events:
+        rtmr3 = hashlib.sha384(rtmr3 + event_digest(event)).digest()
+    return rtmr3
 
-<CodeGroup>
-```javascript TypeScript
-import assert from 'assert';
 
-const expectedChallenge = 'your-expected-challenge-hex';
-assert(reportData.startsWith(expectedChallenge), 'reportData mismatch');
-```
+def boot_event(events, name):
+    """Return the first matching event the guest OS measured before your app started."""
+    for event in events:
+        if event["event"] == "system-ready":
+            break
+        if event["event"] == name:
+            return bytes(event["payload"])
+    raise SystemExit(f"FAILED: no {name} event before system-ready")
 
-```python Python
-expected_challenge = 'your-expected-challenge-hex'
-assert report_data.startswith(expected_challenge), 'reportData mismatch'
-```
-</CodeGroup>
 
-### Step 2: Verify compose-hash
+async def verify(attestation_hex, nonce, expected_compose_hash):
+    attestation = msgpack.unpackb(bytes.fromhex(attestation_hex.removeprefix("0x")))
+    check(attestation["version"] == 1, "unsupported attestation version")
+    check(attestation["platform"]["kind"] == "tdx", "not a TDX attestation")
+    quote = bytes(attestation["platform"]["data"]["quote"])
+    events = attestation["stack"]["data"]["runtime_events"]
 
-The compose-hash is a SHA256 hash of your app-compose.json configuration file (which includes your docker-compose.yaml plus metadata). This hash proves which exact Docker images are running. To verify platform-level fields such as `os_image_hash` or official pre-launch scripts alongside your app config, compare them against [Phala Cloud Reference Values](https://cloud.phala.com/reference-values) ([OS images](https://cloud.phala.com/reference-values/os-images) and [pre-launch scripts](https://cloud.phala.com/reference-values/prelaunch_scripts)).
+    # 1. Intel signed the quote, and the platform firmware is current.
+    result = await dcap_qvl.get_collateral_and_verify(quote)
+    check(result.status == "UpToDate", f"TCB status is {result.status}")
+    report = json.loads(result.to_json())["report"]
+    td15 = report.get("TD15")
+    td = td15["base"] if td15 else report["TD10"]
 
-Verify the configuration you fetch from the CVM matches what's attested in RTMR3:
+    # 2. Debug mode is off, and Intel signed the TDX module.
+    check(bytes.fromhex(td["td_attributes"])[0] & 1 == 0, "TDX debug mode is on")
+    check(bytes.fromhex(td["mr_signer_seam"]) == bytes(48), "unexpected TDX module signer")
+    check(not td15 or bytes.fromhex(td15["mr_service_td"]) == bytes(48), "a service TD is bound")
+    check(not td15 or bytes.fromhex(td15["mr_service_td"]) == bytes(48), "a service TD is bound")
 
-<CodeGroup>
-```javascript TypeScript
-import assert from 'assert';
-import { createHash } from 'crypto';
+    # 3. The quote answers this request.
+    check(bytes.fromhex(td["report_data"]) == nonce + bytes(32), "nonce mismatch")
 
-// Calculate SHA-256 hash of app-compose
-const calculatedHash = createHash('sha256')
-  .update(appComposeConfig)
-  .digest('hex');
+    # 4. The event log is the one the hardware measured.
+    check(replay_rtmr3(events) == bytes.fromhex(td["rt_mr3"]), "RTMR3 mismatch")
 
-// Extract attested hash from the runtime events (bytes after decoding)
-const composeEvent = runtimeEvents.find(e => e.event === 'compose-hash');
-const attestedHash = Buffer.from(composeEvent.payload).toString('hex');
+    # 5. The log contains the Compose file you expect.
+    check(boot_event(events, "compose-hash").hex() == expected_compose_hash, "compose hash mismatch")
 
-// Verify hashes match
-assert.strictEqual(calculatedHash, attestedHash, 'compose-hash mismatch');
-```
 
-```python Python
-import hashlib
+def main():
+    app_url = os.environ["APP_URL"].rstrip("/")
+    expected = os.environ["EXPECTED_COMPOSE_HASH"].lower().removeprefix("0x")
+    check(len(expected) == 64, "EXPECTED_COMPOSE_HASH must be 64 hex characters")
+    nonce = secrets.token_bytes(32)
+    response = requests.get(f"{app_url}/attestation", params={"reportData": nonce.hex()}, timeout=60)
+    response.raise_for_status()
+    asyncio.run(verify(response.json()["attestation"], nonce, expected))
+    print("Quote, nonce, RTMR3 event log, and compose hash verified")
 
-# Calculate SHA-256 hash of app-compose
-calculated_hash = hashlib.sha256(app_compose_config.encode()).hexdigest()
 
-# Extract attested hash from the runtime events (bytes after decoding)
-compose_event = next(e for e in runtime_events if e['event'] == 'compose-hash')
-attested_hash = bytes(compose_event['payload']).hex()
-
-# Verify hashes match
-assert calculated_hash == attested_hash, 'compose-hash mismatch'
-```
-</CodeGroup>
-
-### Step 3: Verify quote signature
-
-Verify the TDX quote was signed by genuine Intel hardware. This uses Phala Cloud's verification API (alternatively, you can use [dcap-qvl](https://github.com/Phala-Network/trust-center) locally for trustless verification):
-
-<CodeGroup>
-```javascript TypeScript
-import assert from 'assert';
-
-const verifyResponse = await fetch('https://cloud-api.phala.com/api/v1/attestations/verify', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ hex: quote.toString('hex') })
-});
-
-const result = await verifyResponse.json();
-assert(result.quote.verified, 'Hardware verification failed');
+if __name__ == "__main__":
+    main()
 ```
 
-```python Python
-import requests
+Run it with the compose hash you [computed from a reviewed app compose](/phala-cloud/attestation/verification-guide#which-values-do-i-compare-against):
 
-verify_response = requests.post(
-    'https://cloud-api.phala.com/api/v1/attestations/verify',
-    json={'hex': quote.hex()}
-)
-
-result = verify_response.json()
-assert result['quote']['verified'], 'Hardware verification failed'
-```
-</CodeGroup>
-
-You've verified your application code runs in genuine TEE hardware.
-
-## Advanced Verification
-
-For high-assurance applications, verify additional security properties beyond Basic Verification:
-- **RTMR3 event log replay**: Cryptographically prove the boot sequence
-- **Docker image digests**: Ensure images are pinned to specific versions
-- **On-chain governance**: Verify only authorized configs can run
-- **Source code provenance**: Link images back to audited source code
-
-<Note>
-All verification steps **must run outside the CVM**. Only verification that happens outside the TEE provides security guarantees.
-</Note>
-
-### Prerequisites
-
-Complete [Basic Verification](#basic-verification) first. You'll need the same data: the decoded attestation (quote, event log, runtime events), `app_compose` and the calculated hash.
-
-### Step 1: Verify RTMR3 event log replay
-
-RTMR3 uses a hash chain where each event extends the previous value. The event log records three events during boot:
-1. `compose-hash` - Your application configuration
-2. `instance-id` - Unique CVM instance identifier
-3. `key-provider` - KMS that distributed encryption keys
-
-The hash chain mechanism ensures no one can modify the event log without breaking the chain. Each new value is computed as: `RTMR3_new = SHA384(RTMR3_old || SHA384(event))`.
-
-To verify this:
-
-1. Take the event log from the decoded attestation (`platform.data.event_log`) and extract all RTMR3 events (where `imr` is 3). Each entry has `imr`, `event_type`, `digest`, `event` and `event_payload`, and `digest` and `event_payload` are bytes
-2. Start with initial RTMR3 value (48 zero bytes)
-3. For each event digest in order:
-   - Pad digest to 48 bytes if needed
-   - Compute: `RTMR3 = SHA384(RTMR3 || digest)`
-4. Compare final replayed RTMR3 with the `rtmr3` value from the quote
-
-<Note>
-**TODO**: The dstack SDK does not currently export a `replayRtmrs()` utility function for external verifiers. For production use, refer to the [Rust verification implementation](https://github.com/Dstack-TEE/dstack/blob/d3275d1e0a0f4e2191273f0d9df62986f3d6acca/verifier/src/verification.rs#L26-L149) or use [trust-center](https://github.com/Phala-Network/trust-center) for complete RTMR3 replay verification.
-</Note>
-
-### Step 2: Verify Docker image digests
-
-Docker images must be pinned by SHA256 digest, not mutable tags. Tags like `nginx:latest` can point to different images over time, breaking verification.
-
-Verify all images in your app-compose use immutable digests:
-
-<CodeGroup>
-```javascript TypeScript
-import assert from 'assert';
-
-// Parse app-compose and extract docker-compose
-const appCompose = JSON.parse(appComposeConfig);
-const dockerComposeYaml = appCompose.docker_compose_file;
-
-// Check all image lines use @sha256 digests
-const imageLines = dockerComposeYaml.split('\n').filter(line =>
-  line.trim().startsWith('image:')
-);
-
-for (const line of imageLines) {
-  assert(
-    line.includes('@sha256:'),
-    `Image not pinned by digest: ${line.trim()}`
-  );
-}
+```bash
+pip install dcap-qvl msgpack requests
+APP_URL="https://your-app.example.com" EXPECTED_COMPOSE_HASH="<compose hash>" python verify_quote.py
 ```
 
-```python Python
-import json
-import yaml
+<Warning>
+This script does not check the OS image. RTMR3 is written by the guest OS, so a modified OS could record any compose hash. Compare MRTD and RTMR0-2 with a known image too, or use dstack-verifier, which does it for you. See [Operating System Verification](/phala-cloud/attestation/verify-the-platform#2-operating-system-verification).
+</Warning>
 
-# Parse app-compose and extract docker-compose
-app_compose = json.loads(app_compose_config)
-docker_compose = yaml.safe_load(app_compose['docker_compose_file'])
+## Step 2: Verify Docker image digests
 
-# Check all services use @sha256 digests
-for service_name, service in docker_compose.get('services', {}).items():
-    image = service.get('image', '')
-    assert '@sha256:' in image, f'Image not pinned by digest: {service_name}'
-```
-</CodeGroup>
-
-Example of proper image pinning:
+A tag such as `nginx:latest` can point to a different image tomorrow. The compose hash covers the text of your Compose file, so it covers your code only when each image is pinned by its SHA-256 digest:
 
 ```yaml
 services:
   app:
-    # BAD: Mutable tag
-    image: nginx:latest
-
-    # GOOD: Immutable digest
+    # Do not use: the tag can move
+    # image: nginx:latest
     image: nginx@sha256:eee5eae48e79b2e75178328c7c585b89d676eaae616f03f9a1813aaed820745a
 ```
 
-Get the digest for any image:
+To get the digest of an image:
 
 ```bash
 docker pull nginx:latest
-docker inspect nginx:latest | grep -A 1 RepoDigests
+docker inspect --format '{{index .RepoDigests 0}}' nginx:latest
 ```
 
-### Step 3: Verify on-chain governance (optional)
+This script checks the `app-compose.json` file whose hash you verified. It also fails for a service that has no `image`, because an image built from the Compose file has no digest to pin:
 
-If your application uses on-chain governance, check that your app contract allows the compose hash. Only allowed application versions can boot. The call depends on your contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
+```python check_images.py
+import json
+import re
+
+import yaml
+
+with open("app-compose.json") as file:
+    app_compose = json.load(file)
+services = yaml.safe_load(app_compose["docker_compose_file"])["services"]
+if not services:
+    raise SystemExit("FAILED: no services found")
+
+for name, service in services.items():
+    image = service.get("image") or ""
+    if not re.search(r"@sha256:[0-9a-f]{64}$", image):
+        raise SystemExit(f"FAILED: {name} is not pinned by digest: {image or 'no image'}")
+print("All images are pinned by digest")
+```
+
+It needs `pip install pyyaml`. Read the rest of the file yourself, including `pre_launch_script`. You can compare the script with the [published pre-launch scripts](https://cloud.phala.com/reference-values/prelaunch_scripts).
+
+## Step 3: Verify on-chain governance (optional)
+
+If your app uses Onchain KMS, check that your app contract allows the compose hash. The call depends on the contract version. See [Which version is my app contract?](/phala-cloud/key-management/understanding-onchain-kms#which-version-is-my-app-contract)
+
+Set `RPC_URL` to an RPC endpoint of the chain your app contract is on.
 
 ```bash
-# Check if compose-hash is authorized in DstackApp contract. Returns true or false.
-# Epoch-capable contract (dstack 0.6.4 or newer): read the current epoch, then check the hash at that epoch
-EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)")
-cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" $EPOCH <COMPOSE_HASH>
+# Epoch-capable contract (dstack 0.6.4 or newer): check the hash at the current epoch
+EPOCH=$(cast call <DstackApp_ADDRESS> "currentAppEpoch()(uint256)" --rpc-url "$RPC_URL")
+cast call <DstackApp_ADDRESS> "allowedComposeHashesAtEpoch(uint256,bytes32)(bool)" "$EPOCH" 0x<COMPOSE_HASH> --rpc-url "$RPC_URL"
 
 # Legacy contract (dstack 0.6.3 or older)
-cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" <COMPOSE_HASH>
-
-# Monitor for new authorized versions
-# Legacy contract, or epoch 0 on an epoch-capable contract
-cast logs --address <DstackApp_ADDRESS> "ComposeHashAdded(bytes32)"
-
-# Epoch-capable contract, epochs other than 0
-cast logs --address <DstackApp_ADDRESS> "EpochPolicyChanged(bytes32,bytes32,uint256,bool)"
+cast call <DstackApp_ADDRESS> "allowedComposeHashes(bytes32)(bool)" 0x<COMPOSE_HASH> --rpc-url "$RPC_URL"
 ```
 
-### Step 4: Verify source code provenance
+The answer must be `true`. To see which versions were allowed over time, read the contract's events:
 
-Link Docker image digests back to audited source code using cryptographic build provenance.
+```bash
+# Legacy contract, or epoch 0 on an epoch-capable contract
+cast logs --address <DstackApp_ADDRESS> "ComposeHashAdded(bytes32)" --rpc-url "$RPC_URL"
 
-**Recommended: Sigstore for GitHub builds**
+# Epoch-capable contract, epochs other than 0
+cast logs --address <DstackApp_ADDRESS> "EpochPolicyChanged(bytes32,bytes32,uint256,bool)" --rpc-url "$RPC_URL"
+```
 
-Sigstore cryptographically links container images to specific GitHub commits and workflows. When you build images via GitHub Actions, Sigstore automatically signs the build with GitHub's identity, creating unforgeable proof.
+If your RPC endpoint limits the block range, add `--from-block`.
 
-Platform components use Sigstore:
-- [dstack-gateway releases](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-gateway%22&expanded=true)
-- [dstack-kms releases](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-kms%22&expanded=true)
-- [dstack-verifier releases](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-verifier%22&expanded=true)
+Also check who owns the contract and who can upgrade it. The owner can allow other compose hashes.
 
-Set up Sigstore signing in your GitHub Actions workflow to provide the same cryptographic build provenance for your applications.
+## Step 4: Verify source code provenance
 
-**Alternative: Reproducible builds**
+A digest shows which image runs, not which source code it was built from. Two methods connect them:
 
-For maximum verifiability, use reproducible builds where anyone can rebuild from source and get identical digests. Publish your Dockerfile and build instructions.
+- **Signed builds.** GitHub Actions can sign an image with [Sigstore](https://www.sigstore.dev/), which ties its digest to a repository, commit and workflow. You then trust GitHub's build service.
+- **Reproducible builds.** Publish your Dockerfile and build steps so anyone can rebuild the image and get the same digest. You then trust no build service.
 
-This requires careful environment control but removes the need to trust any build service.
+dstack publishes signed builds of its own components: [dstack-gateway](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-gateway%22&expanded=true), [dstack-kms](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-kms%22&expanded=true) and [dstack-verifier](https://github.com/Dstack-TEE/dstack/releases?q=%22dstack-verifier%22&expanded=true).
 
-## Attack Scenarios Prevented
+## Next steps
 
-**Compromised Docker registry:** The TEE verifies image digests against compose-hash before pulling. Even if the registry serves malicious images, digest verification fails.
-
-**Code substitution:** The compose-hash in RTMR3 is recorded by TEE hardware during boot. No one can modify it without invalidating the attestation quote signature.
-
-**Unauthorized updates:** On-chain governance (if enabled) ensures only whitelisted compose hashes can boot. Malicious developers cannot deploy unapproved versions.
-
-**Event log tampering:** RTMR3 event log replay cryptographically proves the events are authentic. Modification causes replay to produce different RTMR3 that won't match the quote.
-
-## Verification Checklist
-
-Complete application verification requires checking:
-
-- [ ] All Docker images use SHA256 digests (not tags)
-- [ ] Calculated compose-hash matches expected value
-- [ ] RTMR3 event log replays to quoted RTMR3 value
-- [ ] Attested compose-hash matches calculated hash
-- [ ] compose-hash is whitelisted on-chain (if using governance)
-- [ ] reportData contains expected challenge/public key
-- [ ] Image digests link to audited source code (Sigstore or reproducible builds)
-
-## Tools and Resources
-
-- **[Phala Cloud Reference Values](https://cloud.phala.com/reference-values)**: Published platform measurements including [OS images](https://cloud.phala.com/reference-values/os-images) and [pre-launch scripts](https://cloud.phala.com/reference-values/prelaunch_scripts)
-- **[dstack SDK](https://www.npmjs.com/package/@phala/dstack-sdk)** - `getComposeHash()` and `replayRtmrs()` methods
-- **[RTMR3 Calculator](https://rtmr3-calculator.vercel.app/)** - Web tool for compose-hash calculation
-- **[Verification Script](https://github.com/Dstack-TEE/dstack-examples/blob/main/attestation/rtmr3-based/verify.py)** - Complete Python example
-- **[trust-center](https://github.com/Phala-Network/trust-center)** - Reference implementation
-
-## Next Steps
-
-<CardGroup cols={2}>
-  <Card
-    icon="server"
-    href="/phala-cloud/attestation/verify-the-platform"
-    title="Verify the Platform"
-    arrow="true"
-  >
-    Verify OS, KMS, and infrastructure security
-  </Card>
-
-  <Card
-    icon="list-check"
-    href="/phala-cloud/attestation/chain-of-trust"
-    title="Complete Security Checklist"
-    arrow="true"
-  >
-    Security audit checklist for 100% verification
-  </Card>
-
-  <Card
-    icon="book"
-    href="/phala-cloud/attestation/attestation-fields"
-    title="Field Reference"
-    arrow="true"
-  >
-    Understand all quote fields and measurements
-  </Card>
-
-  <Card
-    icon="code"
-    href="/phala-cloud/phala-cloud-api/attestations"
-    title="API Reference"
-    arrow="true"
-  >
-    Complete verification service documentation
-  </Card>
-</CardGroup>
+- [Verify the Platform](/phala-cloud/attestation/verify-the-platform): check the OS, KMS and gateway.
+- [Complete Chain of Trust](/phala-cloud/attestation/chain-of-trust): the full checklist for an audit.
+- [Attestation Fields](/phala-cloud/attestation/attestation-fields): what each value in the quote means.

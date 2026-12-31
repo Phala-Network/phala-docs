@@ -40,7 +40,7 @@ Witness Data (Private) → TEE [zkVM Prover] → ZK Proof (Public)
 1. **Complete Witness Privacy**: No one, including the prover operator, can see witness data
 2. **Hardware-Level Security**: Data encrypted at the silicon level (Intel TDX, AMD SEV, AWS Nitro)
 3. **Developer-Friendly**: Write private applications in Rust using familiar zkVM frameworks
-4. **Performance**: Confidential GPU (H200) provides hardware acceleration for fast proof generation
+4. **Performance**: Confidential GPU provides hardware acceleration for fast proof generation
 5. **Verifiable Security**: Remote attestation cryptographically proves the secure execution environment
 
 **Impact**: Private proving transforms privacy from a specialized technical challenge into a standard feature. As Succinct states: "With Succinct, privacy will be a standard rather than an exception."
@@ -53,12 +53,12 @@ Learn more about Private Proving from Succinct Labs' [Private Proving announceme
 
 | Feature | Traditional ZK | Private Proving (ZK in TEE) |
 |---------|---------------|----------------------------|
-| **Proof Correctness** | ✅ Cryptographic | ✅ Cryptographic |
-| **Witness Privacy** | ❌ Exposed to prover | ✅ Hardware encrypted |
-| **Verifiable Execution** | ❌ No guarantees | ✅ TEE attestation |
-| **Developer Experience** | Circuit development | ✅ No code changes (Rust/zkVM) |
-| **Performance** | Fast | Minimal overhead with GPU TEE |
-| **GPU Acceleration** | ✅ Yes | ✅ Yes (H100/H200) |
+| **Proof Correctness** | Cryptographic | Cryptographic |
+| **Witness Privacy** | Exposed to prover | Hardware encrypted |
+| **Verifiable Execution** | No guarantees | TEE attestation |
+| **Developer Experience** | Circuit development | No code changes (Rust/zkVM) |
+| **Performance** | Fast | See the [SP1 benchmark](https://phala.com/posts/performance-benchmark-running-sp1-zkvm-in-tee-h200-with-low-overhead) |
+| **GPU Acceleration** | Yes | Yes |
 | **Trust Assumptions** | Cryptography only | Cryptography + hardware |
 
 ## Private Proving in Production
@@ -67,69 +67,17 @@ Learn more about Private Proving from Succinct Labs' [Private Proving announceme
 
 Phala Cloud provides production-ready infrastructure for private proving with Confidential GPU:
 
-<table data-card-size="large" data-view="cards">
-  <thead>
-    <tr>
-      <th></th>
-      <th data-hidden data-card-cover data-type="files"></th>
-      <th data-hidden data-card-target data-type="content-ref"></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f680">
-          🚀
-        </span>{" "}
-        Phala Network: Run zk-Rollup STF (state transition function) in TEE
-      </td>
-      <td>
-        <a href="/images/Use-Cases-Multi-Proof.png">
-          Use-Cases-Multi-Proof.png
-        </a>
-      </td>
-      <td>
-        <a href="https://phala.com/posts/introducing-phala-sgxprover-a-twofactor-authentication-solution-for-zkrollups">
-          Phala SGXProver
-        </a>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f512">
-          🔒
-        </span>{" "}
-        Primus: Build Trustless zkTLS with TEE
-      </td>
-      <td>
-        <a href="/images/tee_zktls.png">tee_zktls.png</a>
-      </td>
-      <td>
-        <a href="https://medium.com/@primuslabs/primus-x-phala-network-build-trustless-zktls-with-tee-332a26d48c83">
-          Primus zkTLS
-        </a>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <span data-gb-custom-inline data-tag="emoji" data-code="1f4be">
-          💾
-        </span>{" "}
-        Running SP1 zkVM in TEE H200 with Low Overhead
-      </td>
-      <td>
-        <a href="/images/zkvm-sp1-in-gpu-tee.jpg">
-          zkvm-sp1-in-gpu-tee.jpg
-        </a>
-      </td>
-      <td>
-        <a href="https://phala.com/posts/performance-benchmark-running-sp1-zkvm-in-tee-h200-with-low-overhead">
-          SP1 zkVM in TEE
-        </a>
-      </td>
-    </tr>
-  </tbody>
-</table>
+<CardGroup cols={2}>
+  <Card title="Phala Network" href="https://phala.com/posts/introducing-phala-sgxprover-a-twofactor-authentication-solution-for-zkrollups">
+    Run zk-Rollup STF (state transition function) in TEE
+  </Card>
+  <Card title="Primus" href="https://medium.com/@primuslabs/primus-x-phala-network-build-trustless-zktls-with-tee-332a26d48c83">
+    Build Trustless zkTLS with TEE
+  </Card>
+  <Card title="SP1 zkVM in TEE" href="https://phala.com/posts/performance-benchmark-running-sp1-zkvm-in-tee-h200-with-low-overhead">
+    Running SP1 zkVM in TEE H200 with Low Overhead
+  </Card>
+</CardGroup>
 
 ## Multi-Proof Systems: Defense-in-Depth (SP1-2FA)
 

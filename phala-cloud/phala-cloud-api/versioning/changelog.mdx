@@ -1,0 +1,78 @@
+---
+title: API version changelog
+sidebarTitle: Changelog
+description: Release history, lifecycle status, and sunset schedule for each Phala Cloud API version date.
+---
+
+Each date below is a frozen API contract. For version selection rules, response headers, and key pin upgrades, see [API versioning](/phala-cloud/phala-cloud-api/versioning/overview).
+
+## Lifecycle summary
+
+Under the planned support cycle, each superseded version remains supported for **1 calendar year from the release date of its immediate successor** (after an announced transition period). Always rely on the `Deprecation` and `Sunset` response headers for authoritative cutoff dates.
+
+| Version | Status | Superseded by | Sunset |
+|---------|--------|---------------|--------|
+| `2027-01-25` | Upcoming (preview open) | — | None |
+| `2026-12-25` | Current platform default | `2027-01-25` *(scheduled)* | Not scheduled |
+| `2026-11-11` | Supported | `2026-12-25` | Not scheduled |
+| `2026-06-23` | Supported | `2026-11-11` | Not scheduled |
+| `2026-05-22` | Supported | `2026-06-23` | Not scheduled |
+| `2026-01-21` | Supported | `2026-05-22` | Not scheduled |
+| `2025-10-28` | Deprecated (sunset) | `2026-01-21` | Scheduled (see `Sunset` header) |
+| `2025-05-31` | Deprecated (sunset) | `2025-10-28` | Scheduled (see `Sunset` header) |
+
+## Upcoming
+
+Scheduled versions become the active platform default at `00:00 UTC` on their release date.
+
+### `2027-01-25`
+
+`GET /api/v1/auth/me` and `GET /api/v1/auth/authenticated` omit billing fields completely. The keys are removed rather than returned as `null` or zero.
+
+Version `2026-12-25` still retains those fields. Explicit preview is open via `X-Phala-Version: 2027-01-25`. Move balance checks to [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) before selecting this version. Authentication does not change.
+
+## Active
+
+### `2026-12-25` (current platform default)
+
+Active platform default since `00:00 UTC` on 2026-12-25.
+
+`GET /api/v1/billing/balance` returns the Billing page snapshot: `balance` matches the Billing page, and `workspace_balance` holds the workspace ledger. `billing_mode` replaces `is_post_paid`, `outstanding_debt` and `unbilled_amount` replace `outstanding_amount`, and the response adds `balance_status`, `balance_mode`, `currency`, `is_stale`, and `read_at`.
+
+Identity routes still keep billing fields in this version. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance) for all fields and error handling.
+
+### `2026-11-11`
+
+`GET /api/v1/cvms/{cvm_id}` omits `compose_file` by default. Add `?include_compose=true` if your client needs the compose file.
+
+### `2026-06-23`
+
+`GET /api/v1/kms` lists KMS contracts instead of nodes. Use the contract slug in `GET /api/v1/kms/{slug}` and list its nodes with `GET /api/v1/kms/{slug}/nodes`. Earlier versions keep the node-based response.
+
+### `2026-05-22`
+
+Many integer resource IDs became prefixed opaque strings (hashids). Treat IDs as opaque strings. Do not parse them as numbers, and do not assume every ID field changed in this release.
+
+### `2026-01-21`
+
+CVM, app, and identity responses group related fields into nested objects. For example, `/auth/me` moved numeric `credits` and `granted_credits` to `credits.balance` and `credits.granted_balance` as decimal strings. Update your parser using the [schema reference](/phala-cloud/references/cloud-js-sdk/schema-reference).
+
+## Deprecated and scheduled for sunset
+
+These 2025 versions are marked for sunset. Upgrade pinned API keys and clients to a supported 2026 version before retirement. Responses for deprecated versions emit `Deprecation` and `Sunset` headers; see [Deprecation and sunset](/phala-cloud/phala-cloud-api/versioning/overview#deprecation-and-sunset).
+
+### `2025-10-28`
+
+`GET /api/v1/teepods/available` excludes legacy dstack v0.3.x nodes by default. Identity responses still use flat credit fields.
+
+### `2025-05-31`
+
+Compatibility version for API keys created before date-based versioning.
+
+Not every SDK accepts this date. For example, the current JavaScript and Python SDKs only type dates from `2025-10-28` onward. Test the response format before moving an older integration to an SDK.
+
+## Retired
+
+No API versions have been retired yet.
+
+At `00:00 UTC` on a version's sunset date, requests that select it (by header or saved key pin) return HTTP `410 Gone` with the `Sunset` header.

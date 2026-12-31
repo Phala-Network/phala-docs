@@ -1,0 +1,38 @@
+---
+title: "help"
+description: "Show help topics bundled with the CLI"
+---
+
+### Command: `phala help`
+
+#### Syntax
+
+```
+phala help [<topic>]
+```
+
+#### Description
+
+Show help topics bundled with the CLI. Without a topic, it lists them. For the options of one command, run `phala <command> --help`.
+
+#### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<topic>?` | `envs`, `gpu-policy`, or `port-policy` |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+#### Examples
+
+* List the topics
+
+```bash
+phala help
+```
+
+* Show every environment variable the CLI reads
+
+```bash
+phala help envs
+```

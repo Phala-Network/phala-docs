@@ -53,18 +53,7 @@ Avoid replicas when:
 
 ## Cost Model
 
-Each replica is billed as an independent CVM at the full rate of its instance type. Three `tdx.medium` replicas cost three times one `tdx.medium`. There is no bulk discount for adding replicas. Factor this into your scaling budget before raising the replica count.
-
-Stopping a replica pauses compute billing but keeps its disk allocation, which is billed separately. Deleting a replica releases both.
-
-## How to Create Replicas
-
-The concrete steps live in [Replicating CVMs](/phala-cloud/cvm/replicating-cvms), which covers:
-
-- The dashboard **Scale** dialog on the app detail page
-- The `phala cvms replicate` CLI command
-- Onchain KMS workflows for contract-governed apps
-- The replicate API for custom integrations
+Each replica is billed as its own CVM. See [how billing works](https://cloud.phala.com/about/billing), also for stopped CVMs.
 
 ## Related Documentation
 

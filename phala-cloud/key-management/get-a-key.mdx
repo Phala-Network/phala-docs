@@ -3,11 +3,12 @@ title: Get a Deterministic Key
 description: Generate deterministic keys for cryptographic operations in Phala Cloud
 ---
 
-Generate deterministic 256-bit keys from your application's root key in the TEE. Keys are unique to your application ID, and the same input parameters always produce the same key.
+Ask the guest agent for a 32-byte key that belongs to your app. The same inputs always return the same key, also after a restart or an update. Another app gets different keys for the same inputs.
 
 ## Prerequisites
 
-Your application must be running in the Phala Cloud TEE environment with access to the dstack socket. In your `docker-compose.yml`:
+- A CVM on dstack OS 0.6.0 or newer. An older OS answers the calls below with `404`.
+- The dstack socket mounted into your container:
 
 ```yaml
 services:
@@ -17,14 +18,20 @@ services:
       - /var/run/dstack.sock:/var/run/dstack.sock
 ```
 
+<Warning>
+**Does your app already have keys?** Stay on the client it uses now. SDK 0.6 and the older API return **different keys** for the same name. If you switch, your app can no longer open its old data, and its wallets get other addresses. See [How do I keep my existing keys?](#how-do-i-keep-my-existing-keys)
+</Warning>
+
 ## Quick Start
+
+These examples use SDK 0.6.
 
 <CodeGroup dropdown>
 ```javascript index.js
 import { DstackClient } from '@phala/dstack-sdk';
 
 const client = new DstackClient();
-const result = await client.getKey('my-app/encryption/v1');
+const result = await client.getKey('my-app/encryption/v1', 'secp256k1');
 const keyBytes = result.key; // Uint8Array(32)
 ```
 
@@ -32,8 +39,52 @@ const keyBytes = result.key; // Uint8Array(32)
 from dstack_sdk import DstackClient
 
 client = DstackClient()
+result = client.get_key('my-app/encryption/v1', 'secp256k1')
+key_bytes = result.key  # 32 bytes
+```
+
+```bash curl.sh
+curl --unix-socket /var/run/dstack.sock -X POST \
+  http://dstack/v1/GetKey \
+  -H 'Content-Type: application/json' \
+  -d '{"domain": "my-app/encryption/v1", "algorithm": "secp256k1"}'
+```
+</CodeGroup>
+
+## Parameters
+
+- **`domain`** (required): A name for the key. Use slashes to organize names, for example `app-name/feature/version`.
+- **`algorithm`** (required): `secp256k1` or `ed25519`. There is no default.
+
+Both values change the key. The same domain with another algorithm gives another key.
+
+If you need raw bytes, for example for AES-256 or HMAC, pick either algorithm and keep it.
+
+## Tips
+
+- Use one domain for each purpose. Do not encrypt and sign with the same key.
+- Put a version in the domain, such as `/v1`, so you can move to a new key later.
+- Never log a key or send it out of the CVM.
+
+## How do I keep my existing keys?
+
+Use the client your keys came from. In SDK 0.6 it is called `DstackClientV0`:
+
+<CodeGroup dropdown>
+```javascript index.js
+import { DstackClientV0 } from '@phala/dstack-sdk';
+
+const client = new DstackClientV0();
+const result = await client.getKey('my-app/encryption/v1');
+const keyBytes = result.key;
+```
+
+```python main.py
+from dstack_sdk import DstackClientV0
+
+client = DstackClientV0()
 result = client.get_key('my-app/encryption/v1')
-key_bytes = result.decode_key()  # 32 bytes
+key_bytes = result.decode_key()
 ```
 
 ```bash curl.sh
@@ -44,47 +95,6 @@ curl --unix-socket /var/run/dstack.sock -X POST \
 ```
 </CodeGroup>
 
-## Parameters
+It works on dstack OS 0.5.x and on 0.6.0 or newer. Keep the same path as before.
 
-- **`path`** (required): Unique identifier for the key. Use forward slashes to organize: `app-name/feature/version`
-
-The same path always generates the same key. Different paths generate different keys.
-
-<Tip>
-**Advanced: Purpose Parameter**
-
-The `getKey()` method accepts an optional second parameter called `purpose`:
-
-```javascript
-const result = await client.getKey('wallet/ethereum', 'mainnet');
-```
-
-The `purpose` parameter is purely for organization and signature chain management. It doesn't affect the returned key material (only `path` participates in key derivation). `getKey()` returns an ECDSA-based signature chain where `purpose` is hased into the signed message to isolate the namespace. Please leave it empty it if you are not sure what it does.
-</Tip>
-
-## Key Properties
-
-- **Application-specific**: Keys are derived from your app's unique master key (tied to app ID)
-- **Deterministic**: Same `path` always generates the same key
-- **Isolated**: Different applications cannot derive each other's keys
-- **32 bytes**: Raw key material suitable for various cryptographic operations
-
-## Common Use Cases
-
-The 32-byte key can be used as:
-- AES-256 encryption key
-- HMAC secret
-- Random number generator seed
-- Input for key derivation functions (KDF)
-- Signing key for custom protocols
-
-## Best Practices
-
-- Use descriptive paths: `app-name/feature/version`
-- Never log or expose keys outside TEE
-- Use different paths for different purposes
-- Version your keys in the path (e.g., `/v1`, `/v2`)
-
-## Migration from v0.3.x
-
-If you're upgrading from dstack v0.3.x, see the [Migration from dstack v0.3](/phala-cloud/references/migration-from-dstack-v03) guide for breaking changes and upgrade instructions.
+If your app comes from dstack v0.3.x, read [Migration from dstack v0.3](/phala-cloud/references/migration-from-dstack-v03) first.

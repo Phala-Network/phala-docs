@@ -1,6 +1,6 @@
 export const E2EeGuideExample1 = ({ site }) => <CodeBlock language="bash">{`curl -s "${site.baseUrl}/aci/attestation?nonce=$(openssl rand -hex 32)" \\
   -H "Authorization: Bearer $${site.keyEnv}" \\
-  | jq -r '.attestation.workload_keyset.e2ee_public_keys[] | select(.key_id=="dstack-kms-e2ee-x25519-v1") | .public_key'`}</CodeBlock>;
+  | jq -r '.attestation.workload_keyset.e2ee_public_keys[] | select(.algo=="x25519-aes-256-gcm-hkdf-sha256") | .public_key'`}</CodeBlock>;
 
 E2EE encrypts selected request and response fields between your client and the attested gateway.
 TLS still protects the connection; E2EE adds field-level encryption whose public key comes from the

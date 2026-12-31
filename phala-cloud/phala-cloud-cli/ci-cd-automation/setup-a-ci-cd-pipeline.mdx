@@ -3,12 +3,12 @@ title: Set Up a CI/CD Pipeline
 description: Automate CVM deployments with GitHub Actions, GitLab CI, and Phala Cloud SDKs.
 ---
 
-Automating deployments means every push to your main branch updates your CVM without manual intervention. This guide covers four approaches: the Phala CLI in GitHub Actions, the JS SDK in GitHub Actions, a GitLab CI pipeline, and Terraform in CI.
+Automating deployments means every push to your main branch updates your CVM without manual intervention. This guide covers the Phala CLI in GitHub Actions, the JS SDK in GitHub Actions, a GitLab CI pipeline, and Terraform in CI.
 
 ## Prerequisites
 
 - A Git repository with your application code and a `docker-compose.yml`
-- A [Phala Cloud account](https://cloud.phala.com/register) with an [API key](/phala-cloud/phala-cloud-api/overview)
+- A [Phala Cloud account](https://cloud.phala.com/register) with an [API key](/phala-cloud/phala-cloud-cli/start-from-cloud-cli#create-an-api-key)
 - A container registry account (Docker Hub, GHCR, or similar)
 
 ## Secrets Management
@@ -26,7 +26,7 @@ Regardless of which CI platform you use, store your Phala Cloud API key as a sec
 **GitLab:** Go to **Settings > CI/CD > Variables** and add the same values as masked variables.
 
 <Warning>
-Rotate your API key immediately if it's ever exposed in logs or committed to a repository. Generate a new one from **Settings > API Keys** in the Phala Cloud dashboard.
+Rotate your API key immediately if it's ever exposed in logs or committed to a repository. [Create a new one](/phala-cloud/phala-cloud-cli/start-from-cloud-cli#create-an-api-key) in the Phala Cloud dashboard.
 </Warning>
 
 ## GitHub Actions with the deploy action
@@ -87,102 +87,15 @@ services:
       - "80:80"
 ```
 
-`--cvm-id` names the CVM to update, so each push updates `my-tee-app` in place and `--wait` waits for the update to finish. The CLI does not look up an existing CVM by `--name`: `phala deploy -n my-tee-app` always creates a new CVM, on every run. With `--wait`, a new CVM waits until it is running, but it is still a new CVM, not an update. Create the CVM once before the first pipeline run, for example with `phala deploy -n my-tee-app -c docker-compose.yml`.
+`--cvm-id` names the CVM to update, so each push updates `my-tee-app` in place. See [`phala deploy`](/phala-cloud/phala-cloud-cli/deploy) for what `--wait` waits for. The CLI does not look up an existing CVM by `--name`: `phala deploy -n my-tee-app` always creates a new CVM, on every run. Create the CVM once before the first pipeline run, for example with `phala deploy -n my-tee-app -c docker-compose.yml`.
 
 ## GitHub Actions with JS SDK
 
-If you need more control over the deployment (conditional logic, custom error handling, multi-step provisioning), use the SDK directly in a Node.js script.
+If you need more control over the deployment (conditional logic, custom error handling, multi-step provisioning), write a Node.js script with the [JS SDK](/phala-cloud/references/cloud-js-sdk/overview). To create a CVM, see [provisionCvm](/phala-cloud/references/cloud-js-sdk/provision-cvm). To update one, see [updateDockerCompose](/phala-cloud/references/cloud-js-sdk/update-docker-compose).
 
-<Steps>
-<Step>
-### Create a deploy script
-
-Add `scripts/deploy.mjs` to your repository:
-
-```javascript
-import { createClient } from "@phala/cloud";
-
-const client = createClient({
-  apiKey: process.env.PHALA_CLOUD_API_KEY,
-});
-
-const imageTag = process.env.IMAGE_TAG;
-const appName = process.env.APP_NAME || "my-tee-app";
-
-const compose = `
-services:
-  app:
-    image: ${imageTag}
-    ports:
-      - "80:80"
-`;
-
-// Check if CVM already exists
-const cvms = await client.getCvmList();
-const existing = cvms.items.find((c) => c.name === appName);
-
-if (existing) {
-  // Update existing CVM
-  await client.updateDockerCompose({
-    id: existing.id,
-    dockerCompose: compose,
-  });
-  await client.restartCvm({ id: existing.id });
-  console.log(`Updated CVM: ${existing.id}`);
-} else {
-  // Provision new CVM
-  const provision = await client.provisionCvm({
-    name: appName,
-    composeFile: { dockerComposeFile: compose },
-    vcpu: 2,
-    memory: 4096,
-    diskSize: 20,
-  });
-
-  const cvm = await client.commitCvmProvision({
-    appId: provision.appId,
-    composeHash: provision.composeHash,
-    transactionHash: provision.transactionHash,
-  });
-  console.log(`Created CVM: ${cvm}`);
-}
-```
-</Step>
-
-<Step>
-### Create the workflow
+Build and push the image as in the CLI workflow, then replace its last two steps with these. They run your script, here `scripts/deploy.mjs`:
 
 ```yaml
-name: Deploy with SDK
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Log in to Docker Registry
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
-          password: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
-
-      - name: Build and Push Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ secrets.DOCKER_REGISTRY_USERNAME }}/my-app:${{ github.sha }}
-
       - name: Install dependencies
         run: npm install @phala/cloud
 
@@ -193,8 +106,6 @@ jobs:
           APP_NAME: my-tee-app
         run: node scripts/deploy.mjs
 ```
-</Step>
-</Steps>
 
 ## GitLab CI
 
@@ -220,7 +131,7 @@ build:
 
 deploy:
   stage: deploy
-  image: node:20
+  image: node:22
   script:
     - npm install -g phala
     - sed -i "s|\${DOCKER_IMAGE}|$IMAGE_TAG|g" docker-compose.yml
@@ -237,7 +148,7 @@ GitLab's built-in container registry works well here. The `$CI_REGISTRY_*` varia
 
 ## Terraform in CI
 
-For infrastructure-as-code workflows, run Terraform in your pipeline. This is especially useful when you manage replicas, instance types, or environment variables declaratively.
+For infrastructure-as-code workflows, run Terraform in your pipeline. This is especially useful when you manage instance types or environment variables declaratively.
 
 ```yaml
 name: Deploy with Terraform
@@ -268,33 +179,7 @@ jobs:
         working-directory: ./infra
 ```
 
-Your `infra/main.tf` would look something like this:
-
-```hcl
-variable "image_tag" {
-  type = string
-}
-
-resource "phala_app" "web" {
-  name      = "my-tee-app"
-  size      = "tdx.medium"
-  region    = "US-WEST-1"
-  image     = "dstack-dev-0.5.7-9b6a5239"
-  disk_size = 40
-  replicas  = 1
-
-  docker_compose = <<-YAML
-    services:
-      app:
-        image: myregistry/my-app:${var.image_tag}
-        ports:
-          - "80:80"
-  YAML
-
-  wait_for_ready       = true
-  wait_timeout_seconds = 900
-}
-```
+In `infra/`, declare an `image_tag` variable and use it in the `docker_compose` of a `phala_app` resource. See [phala_app Resource](/phala-cloud/references/terraform-provider/app-resource) for its attributes.
 
 <Note>
 Store your Terraform state in a remote backend (S3, GCS, or Terraform Cloud) so that CI runs can access the same state file. Without remote state, each pipeline run would try to create a new CVM instead of updating the existing one.
@@ -318,6 +203,6 @@ phala cvms get my-tee-app
 
 **Build failures:** Ensure your Dockerfile builds locally with `docker build .` before pushing to CI.
 
-**Deploy timeouts:** `--wait` waits up to 5 minutes. If it times out, the update or the new CVM may still be starting. Check the dashboard or run `phala cvms get my-tee-app` to see the current status.
+**Deploy timeouts:** If `--wait` times out, the update or the new CVM may still be starting. Check the dashboard or run `phala cvms get my-tee-app` to see the current status.
 
 **Image pull errors:** Verify the image tag in your compose file matches what was pushed to the registry. For private registries, set `DSTACK_DOCKER_USERNAME` and `DSTACK_DOCKER_PASSWORD` as [encrypted secrets](/phala-cloud/cvm/set-secure-environment-variables) on the CVM.

@@ -43,7 +43,7 @@ Then install the SDK for your language:
 
 - **JavaScript/TypeScript:** [@phala/dstack-sdk](https://www.npmjs.com/package/@phala/dstack-sdk)
 - **Python:** [dstack-sdk](https://pypi.org/project/dstack-sdk/)
-- **Go:** [github.com/Dstack-TEE/dstack](https://github.com/Dstack-TEE/dstack/tree/master/sdk/go)
+- **Go:** [github.com/Dstack-TEE/dstack](https://github.com/Dstack-TEE/dstack/tree/next/sdk/go)
 
 The SDK connects to `/var/run/dstack.sock` on its own. SDK 0.6 and the guest agent API it uses (v1) need dstack OS 0.6.0 or newer. An older OS answers with a 404. If your CVM runs an older OS, see [What if my CVM runs dstack OS 0.5.x?](#what-if-my-cvm-runs-dstack-os-05x).
 
@@ -79,7 +79,7 @@ The report data must be bytes, not a string. It must be 1 to 64 bytes long. An e
 
 The attestation already holds the TDX quote and the event log. Version 0.6 of the SDK has no `getQuote()`, because `attest()` replaces it.
 
-The attestation is a MessagePack map. The quote and the event log are in `platform.data`, and your report data is in `stack.data.report_data`. Decode the map with any MessagePack library:
+The attestation is a MessagePack map. The quote and the event log are in `platform.data`. Decode the map with any MessagePack library:
 
 <CodeGroup>
 ```javascript TypeScript
@@ -103,7 +103,11 @@ event_log = doc["platform"]["data"]["event_log"]
 
 The quote comes out of the map as a list of byte values, so the code turns it into bytes. On Phala Cloud, `platform.kind` is `tdx`. You do not have to decode the attestation to verify it. A verifier such as `dstack-verifier` takes the attestation as is, in hex.
 
-## How do I attach my own data (reportData)?
+<Warning>
+The map also holds copies of values, such as `stack.data.report_data` and `stack.data.runtime_events`. The hardware does not sign these copies. Trust the report data only from a verified quote, and trust the events only after you replay them to RTMR3. See [Verify RTMR3 event log replay](/phala-cloud/attestation/verify-your-application#step-1-verify-rtmr3-event-log-replay).
+</Warning>
+
+## How do I attach my own data (reportData)? {#how-do-i-attach-my-own-data-reportdata}
 
 The quote has a 64-byte `reportData` field. Whatever you pass to `attest()` is signed into it. This proves the quote was made for your request, so an old quote cannot be replayed.
 
@@ -232,9 +236,9 @@ if __name__ == '__main__':
 ```
 </CodeGroup>
 
-The caller picks the nonce and checks that it comes back inside the attestation. That proves the attestation is fresh. See [Verify Your Application](/phala-cloud/attestation/verify-your-application) for how verifiers use these routes.
+The caller picks the nonce and checks that it comes back inside the verified quote. That proves the attestation is fresh. See [End-to-End Attestation Verification](/phala-cloud/attestation/verification-guide) for a script that uses this route.
 
-## What if my CVM runs dstack OS 0.5.x?
+## What if my CVM runs dstack OS 0.5.x? {#what-if-my-cvm-runs-dstack-os-05x}
 
 SDK 0.6 cannot talk to dstack OS 0.5.x. You have two choices:
 
@@ -306,6 +310,6 @@ print(quote.quote, quote.event_log)
     title="Complete Security Checklist"
     arrow="true"
   >
-    Complete verification with no trust assumptions
+    One checklist for auditing a CVM
   </Card>
 </CardGroup>

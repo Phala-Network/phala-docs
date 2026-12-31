@@ -1,32 +1,20 @@
 ---
 title: Deploy Your First CVM
-description: Go from zero to a running Confidential VM on Phala Cloud using the Dashboard, CLI, or SDK.
+description: Deploy an nginx web server to a Confidential VM with the Phala Cloud CLI, open it and verify it.
 ---
 
-You can deploy a CVM on Phala Cloud in under five minutes. This guide walks you through the full flow — sign up, write a compose file, deploy, and verify — using whichever tool you prefer.
+This guide deploys an nginx web server with the CLI. The same steps work for any Docker image.
 
-We'll deploy an nginx web server as the example app. The same steps apply to any Docker image.
+To use the browser instead, follow [CVM Deployment](/phala-cloud/getting-started/start-from-cloud-ui). To deploy from code, see [Deploy with an SDK](#deploy-with-an-sdk).
 
 ## Prerequisites
 
-- A [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account)
-- For CLI/SDK: an [API key](/phala-cloud/phala-cloud-api/overview) from **Settings > API Keys** in the dashboard
+- A [Phala Cloud account](/phala-cloud/getting-started/sign-up-for-cloud-account) with a card or Balance
+- Node.js 18 or newer
 
-## Choose an Instance Type
+## Write your compose file
 
-Phala Cloud offers several instance sizes. For a simple web server, `tdx.small` is plenty.
-
-| Instance Type | vCPU | RAM | Good For |
-|---------------|------|-----|----------|
-| `tdx.small` | 2 | 4 GB | Lightweight services, testing |
-| `tdx.medium` | 4 | 8 GB | Production APIs, small databases |
-| `tdx.large` | 8 | 16 GB | Multi-container apps, ML inference |
-
-See all options with [`phala instance-types`](/phala-cloud/phala-cloud-cli/instance-types).
-
-## Write Your Docker Compose File
-
-Create a `docker-compose.yml` that defines your services. Here's a minimal nginx example:
+Create a `docker-compose.yml`:
 
 ```yaml
 services:
@@ -36,192 +24,74 @@ services:
       - "80:80"
 ```
 
-Every service in the compose file runs inside the same CVM, so containers can communicate over `localhost`.
+All services in the file run inside the same CVM.
 
-## Deploy
-
-Pick the method that fits your workflow. All three produce the same result: a running CVM with a public HTTPS endpoint.
-
-### Option A — Dashboard UI
+## Deploy with the CLI
 
 <Steps>
-<Step>
-### Open the Deploy page
-
-Navigate to your workspace and click **Deploy** in the top-right corner of the CVMs page.
-</Step>
-
-<Step>
-### Configure the CVM
-
-Enter a name (e.g. `my-nginx`), paste your `docker-compose.yml` into the editor, select **Phala** as the key provider, pick a region, and choose **tdx.small** as the instance type.
-</Step>
-
-<Step>
-### Click Deploy
-
-You'll be redirected to the CVMs page. The status changes from **starting** to **running** in about one to two minutes.
-</Step>
-</Steps>
-
-### Option B — CLI
-
-<Steps>
-<Step>
-### Install the CLI
-
+<Step title="Install the CLI and log in">
 ```bash
 npm install -g phala
+phala login
 ```
+
+In scripts and CI, set `PHALA_CLOUD_API_KEY` instead of logging in. Create the key in the dashboard under **Settings > API Tokens**.
 </Step>
 
-<Step>
-### Deploy
-
-Run `phala deploy` from the directory containing your `docker-compose.yml`. The CLI auto-selects a region and instance type if you don't specify them.
+<Step title="Deploy">
+Run this in the directory that has your `docker-compose.yml`:
 
 ```bash
-export PHALA_CLOUD_API_KEY="phak_your_key"
-
-phala deploy -n my-nginx -t tdx.small
+phala deploy -n my-nginx -t tdx.small --wait
 ```
 
-The command returns once the CVM is created. The CVM keeps booting after that; run `phala cvms get my-nginx` or open the dashboard to see when it is running. Add `--wait` to make the command wait until the CVM is running.
+With `--wait`, the command returns when the CVM is running. Without it, the command returns once the CVM is created. The CLI picks a region for you. To see other sizes, run [`phala instance-types`](/phala-cloud/phala-cloud-cli/instance-types).
 </Step>
-</Steps>
 
-### Option C — SDK
-
-<CodeGroup>
-
-```typescript JavaScript
-import { createClient } from "@phala/cloud";
-
-const client = createClient({ apiKey: process.env.PHALA_CLOUD_API_KEY });
-
-const provision = await client.provisionCvm({
-  name: "my-nginx",
-  vcpu: 2,
-  memory: 4096,
-  diskSize: 20,
-  composeFile: {
-    dockerComposeFile: `
-services:
-  web:
-    image: nginx:stable
-    ports:
-      - "80:80"
-`,
-  },
-});
-
-const cvm = await client.commitCvmProvision({
-  appId: provision.appId,
-  composeHash: provision.composeHash,
-  transactionHash: provision.transactionHash,
-});
-
-console.log("CVM deployed:", cvm);
-```
-
-```python Python
-from phala_cloud import create_client
-
-client = create_client()  # reads PHALA_CLOUD_API_KEY from env
-
-result = client.provision_cvm({
-    "name": "my-nginx",
-    "compose_file": {
-        "docker_compose_file": "services:\n  web:\n    image: nginx:stable\n    ports:\n      - '80:80'",
-    },
-    "vcpu": 2,
-    "memory": 4096,
-    "disk_size": 20,
-})
-
-cvm = client.commit_cvm_provision({
-    "app_id": result.app_id,
-    "compose_hash": result.compose_hash,
-    "transaction_hash": result.transaction_hash,
-})
-
-print("CVM deployed:", cvm)
-```
-
-```go Go
-package main
-
-import (
-	"context"
-	"fmt"
-	"log"
-
-	phala "github.com/Phala-Network/phala-cloud/go"
-)
-
-func main() {
-	client, err := phala.NewClient()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	result, err := client.ProvisionCVM(context.Background(), &phala.ProvisionCVMRequest{
-		Name: "my-nginx",
-		ComposeFile: &phala.ComposeFile{
-			DockerComposeFile: "services:\n  web:\n    image: nginx:stable\n    ports:\n      - \"80:80\"",
-		},
-		VCPU:     phala.Int(2),
-		Memory:   phala.Int(4096),
-		DiskSize: phala.Int(20),
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	cvm, err := client.CommitCVMProvision(context.Background(), &phala.CommitCVMProvisionRequest{
-		AppID:           result.AppID,
-		ComposeHash:     result.ComposeHash,
-		TransactionHash: result.TransactionHash,
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	fmt.Printf("CVM deployed: %+v\n", cvm)
-}
-```
-
-</CodeGroup>
-
-## Verify Your Deployment
-
-Once the status shows **running**, your CVM has a public endpoint. The URL follows this pattern:
-
-```text
-https://<app-id>-<port>.dstack-pha-<node>.phala.network
-```
-
-You can find the exact URL in the dashboard under **CVM > Home > INGRESS**, or in the `endpoints` field from the CLI:
+<Step title="Open your app">
+Get the public URL from the `endpoints` field:
 
 ```bash
 phala cvms get my-nginx --json
 ```
 
-Open the endpoint in your browser. You should see the nginx welcome page.
+It looks like this:
 
-<Note>
-Endpoints may take 30 to 60 seconds to become reachable after the CVM enters the running state.
-</Note>
+```text
+https://<app-id>-<port>.dstack-pha-<node>.phala.network
+```
 
-## Verify TEE Attestation
+Open it in your browser. You see the nginx welcome page. If it does not load yet, wait a moment and try again.
+</Step>
 
-Every CVM generates a remote attestation report proving it runs inside a genuine TEE. Navigate to **Attestations** in the CVM sidebar and click **Check Attestation** to verify it in the [TEE Attestation Explorer](https://proof.t16z.com/).
+<Step title="Verify it runs in a TEE">
+```bash
+phala cvms attestation my-nginx
+```
 
-For details, see [Get Attestation and Verify](/phala-cloud/getting-started/attestation).
+To check the quote, see [Get and Verify Attestation](/phala-cloud/getting-started/attestation).
+</Step>
+
+<Step title="Clean up">
+Delete the CVM when you no longer need it, to stop all charges:
+
+```bash
+phala cvms delete my-nginx
+```
+</Step>
+</Steps>
+
+## Deploy with an SDK
+
+An SDK deploys in two calls: provision, then commit. Each page has a full example:
+
+- [JavaScript](/phala-cloud/references/cloud-js-sdk/provision-cvm)
+- [Python](/phala-cloud/references/cloud-python-sdk/cvm-lifecycle#provision_cvm)
+- [Go](/phala-cloud/references/cloud-go-sdk/cvm-lifecycle#provisioncvm)
 
 ## Next Steps
 
-- [Environment Variables](/phala-cloud/cvm/set-secure-environment-variables) — pass secrets securely to your CVM
-- [Docker Compose Configuration](/phala-cloud/cvm/create-with-docker-compose) — multi-service setups and private registries
-- [Set Up CI/CD](/phala-cloud/phala-cloud-cli/ci-cd-automation/setup-a-ci-cd-pipeline) — automate deployments on every push
-- [Scale with Replicas](/phala-cloud/cvm/multi-replica-scaling) — run multiple copies of your app
+- [Environment Variables](/phala-cloud/cvm/set-secure-environment-variables)
+- [Docker Compose Configuration](/phala-cloud/cvm/create-with-docker-compose)
+- [Set Up CI/CD](/phala-cloud/phala-cloud-cli/ci-cd-automation/setup-a-ci-cd-pipeline)
+- [Scale with Replicas](/phala-cloud/cvm/multi-replica-scaling)

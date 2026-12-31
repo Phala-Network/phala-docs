@@ -3,7 +3,7 @@ description: Common issues and solutions for Phala Cloud deployments.
 title: Troubleshooting Guide
 ---
 
-Join our support groups: 🌍 [Global](https://t.me/+nbhjx1ADG9EyYmI9), 🇨🇳 [Chinese](https://t.me/+4PcAE9qTZ1kzM2M9)
+Join our support groups: [Global](https://t.me/+nbhjx1ADG9EyYmI9), [Chinese](https://t.me/+4PcAE9qTZ1kzM2M9)
 
 ## Deployment Errors
 
@@ -20,10 +20,6 @@ This error indicates no available nodes for deployment.
 2. Delete unused CVMs to free up capacity
 3. Upgrade to a higher tier for more resources
 4. Try again later if nodes are temporarily at capacity
-
-<Frame caption="No available nodes found error">
-    <img src="/images/error-no-available-nodes.png" alt="No available nodes found" />
-</Frame>
 
 ### Can't deploy more CVMs - tier limit reached
 
@@ -103,11 +99,11 @@ Error: /var/run/dstack.sock: No such file or directory
 Only mount the socket file, NOT the lock file:
 
 ```yaml
-# ✅ Correct
+# Correct
 volumes:
   - /var/run/dstack.sock:/var/run/dstack.sock
 
-# ❌ Wrong - remove this line
+# Wrong - remove this line
 # - /var/run/dstack.sock.lock:/var/run/dstack.sock.lock
 ```
 
@@ -169,5 +165,5 @@ If you encounter API errors with codes like `ERR-01-xxx` or `ERR-02-xxx`, see th
 
 - Join our [Global Telegram](https://t.me/+nbhjx1ADG9EyYmI9)
 - Join our [Chinese Telegram](https://t.me/+4PcAE9qTZ1kzM2M9)
-- Email: cloud@phala.network
+- Email: support@phala.network
 - [GitHub Issues](https://github.com/Phala-Network/phala-cloud/issues)

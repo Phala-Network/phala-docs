@@ -11,8 +11,7 @@ Use `https://inference.phala.com/v1` as your SDK base URL. This host serves TEE-
 | --- | --- |
 | `GET /v1/models` or `GET /v1/embeddings/models` | Returns only `is_tee: true` models |
 | `?tee=false` or `?tee=1` on either catalog | Host overrides the query and still returns only TEE-capable models |
-| `?zdr=true` | Additionally filters to routes with zero data retention |
-| Other `zdr` query values, including `false` | `400` |
+| `?zdr=true` on either catalog | Also filters by zero data retention; see [query parameters](/phala-cloud/confidential-ai/confidential-model/api-reference/models#query-parameters) |
 | Request for an unknown or non-TEE model | `404` |
 | TEE-capable model with a live verified provider | Served over a bound channel |
 | No eligible attested provider | `503` (`upstream_verification_failed`); no prompt is forwarded |

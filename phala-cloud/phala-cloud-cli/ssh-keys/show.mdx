@@ -1,0 +1,44 @@
+---
+title: "ssh-keys show"
+description: "Show the SSH keys a CVM is configured to authorize"
+---
+
+## Command: `phala ssh-keys show`
+
+### Syntax
+
+```
+phala ssh-keys show [options] [<cvm_id>]
+```
+
+### Description
+
+Show the SSH keys a CVM is configured to authorize
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<cvm_id>?` | CVM identifier (UUID, app_id, instance_id, or name) |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `-i, --interactive` | Enable interactive mode |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Show keys for a CVM
+
+```bash
+phala ssh-keys show app_123
+```
+
+* Show keys from phala.toml
+
+```bash
+phala ssh-keys show
+```

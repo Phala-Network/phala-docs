@@ -20,19 +20,20 @@ Deploy new CVM or update existing one
 | Option | Description |
 | ------ | ----------- |
 | `-n, --name <value>` | CVM name (defaults to directory name) |
-| `-c, --compose <value>` | Path to Docker Compose file (default: docker-compose.yml) |
+| `-c, --compose <value>` | Path to Docker Compose file (default: docker-compose.yml). For a CVM that uses the `bash` runner, the file is sent as its `bash_script`. |
 | `-t, --instance-type <value>` | Instance type (e.g., tdx.small, auto-selected if omitted) |
 | `-r, --region <value>` | Preferred region (e.g., us-west, auto-selected if omitted) |
 | `-e, --env <value>` | Environment variable (KEY=VALUE) or env file path (repeatable) |
-| `--kms <value>` | KMS type: phala (default), ethereum/eth, or base |
-| `--wait` | Wait for the deployment to finish and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update |
-| `--ssh-pubkey <value>` | SSH public key path (default: ~/.ssh/id_rsa.pub) |
-| `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, picks the newest dstack release. On dstack 0.6 and newer, adds a `dev-box` service and saves it to your local compose file. On older releases (with `--image`), deploys the dev image |
+| `--kms <value>` | KMS contract slug (default: phala; e.g. phala, eth, fast-eth, base). Run `phala kms list` to see available contracts. |
+| `--wait` | Wait for the deployment to finish, including on-chain finality when required, and fail if it failed. New CVM: wait until it is running. Update (--cvm-id): wait until the CVM is running again, or stays stopped if it was not running before the update. With --commit, requires an API key that can read the CVM |
+| `--dev, --dev-os, --no-dev-os` | Enable SSH access. Without `--image`, picks the newest dstack release. On dstack 0.6 and newer, adds a `dev-box` service and saves it to your local compose file before deploying (a diff is shown). On older releases (with `--image`), deploys the dev image. An update without the flag keeps it |
 | `--public-logs, --no-public-logs` | Make CVM logs publicly accessible (default: true) |
 | `--public-sysinfo, --no-public-sysinfo` | Make CVM system info publicly accessible (default: true) |
 | `--public-tcbinfo, --no-public-tcbinfo` | Make attestation data publicly accessible (default: true) |
 | `--secure-time, --no-secure-time` | Enable secure time (default: false) |
 | `--listed, --no-listed` | List CVM on the public Trust Center (default: false) |
+| `--confirm-close 8090\|22\|ALL` | Confirm newly blocking a gateway port or all ports (repeatable). See [Confirm closing a port](/phala-cloud/phala-cloud-cli/port-policy#confirm-closing-a-port). |
+| `-i, --interactive` | Enable interactive mode |
 
 #### Advanced Options
 
@@ -41,21 +42,21 @@ Deploy new CVM or update existing one
 | `--debug` | Enable debug logging |
 | `--disk-size <value>` | Disk size with unit (e.g., 50G, default: 40GB) |
 | `--fs <value>` | Filesystem for the data disk: zfs (default) or ext4. ext4 has lower I/O overhead; only zfs detects a modified block on the encrypted disk. |
-| `--image <value>` | OS image version (auto-selected if omitted) |
-| `--node <value>` | Physical node name, such as `usw5` (auto-selected if omitted). Run `phala nodes` to list the nodes you can use. |
+| `--image <value>` | OS image name (the newest production image if omitted; name a dev image to use one) |
+| `--node <value>` | Physical node name, such as `usw5` (auto-selected if omitted). Run `phala nodes list` to list the nodes you can use. |
 | `--kms-contract <value>` | KMS contract address |
 | `--kms-contract-id <value>` | KMS contract ID |
 | `--key-provider-mode <value>` | Key provider mode: kms or local |
-| `--experimental-key-provider-type <value>` | Set key_provider in compose (kms, local, tpm). Backend resolves key_provider_id for kms; local/tpm require manual key_provider_id. Computes and displays mr_config_id after provision. |
+| `--experimental-key-provider-type <value>` | Set key_provider in compose (kms, local, tpm). Backend resolves key_provider_id for kms; local/tpm require manual key_provider_id. Reports the MrConfigV3 measurement after provision. Its instance_id is minted on first boot, so before then only the document inputs are known. |
 | `--skip-gateway` | Skip gateway matching |
-| `--custom-app-id <value>` | Custom App ID (requires --nonce for PHALA KMS) |
+| `--custom-app-id <value>` | Custom App ID (requires --nonce for PHALA KMS) or an existing on-chain app contract |
 | `--nonce <value>` | Nonce for deterministic app_id (requires --custom-app-id, PHALA KMS only) |
-| `--pre-launch-script <value>` | Path to pre-launch script |
-| `--no-pre-launch-script` | Deploy without any pre-launch script. This also skips the automatic local SSH key, unless you pass `--dev-os` or `--ssh-pubkey`. |
+| `--pre-launch-script <value>` | Path to pre-launch script (an empty file uses the Phala Cloud default) |
+| `--no-pre-launch-script` | Deploy without any pre-launch script (do not use the Phala Cloud default) |
 | `--runner <value>` | App runner: docker-compose (default), nerdctl-compose, or bash. With bash, --compose is the script to run. nerdctl-compose and bash need the compose_advanced feature. Create only. |
 | `--app-compose <value>` | Path to a whole app-compose JSON file, sent instead of --compose and the compose flags. Needs the compose_advanced feature. Create only. |
-| `--init-script <value>` | Platform init script to run on every boot: docker_cleanup (repeatable). On update, replaces the current set. |
-| `--clear-init-scripts` | Remove every platform init script from an existing CVM. Cannot be combined with --init-script. Update only. |
+| `--init-script <value>` | Init script provided by Phala Cloud to run on every boot (repeatable), e.g. docker_cleanup. Run `phala cvms init-scripts <cvm>` to see what is available. On update, replaces the current set. |
+| `--clear-init-scripts` | Remove every init script from an existing CVM. Cannot be combined with --init-script. Update only. |
 | `--launch-token <value>` | Launch token (at least 32 bytes) the CVM must boot with. Create only. |
 | `--generate-launch-token` | Gate the CVM with a launch token Phala Cloud generates for a new app (shown once), or with the app's existing token. Create only. |
 | `--launch-token-hash <value>` | Set requirements.launch_token_hash of an existing CVM and restart it now; "" removes it. To stage the change and apply it later, use `phala apps launch-token set`. Update only. |
@@ -63,11 +64,13 @@ Deploy new CVM or update existing one
 | `--ephemeral-data-disk, --no-ephemeral-data-disk` | Format the data disk on every boot (dstack OS 0.6.3+). Turning it on for an existing CVM needs --confirm-data-wipe. |
 | `--gpu-policy <value>` | GPU CVMs: set requirements.gpu_policy to attestation-off or devtools. On update, replaces the stored policy. See [gpu-policy](/phala-cloud/phala-cloud-cli/gpu-policy). |
 | `--gpu-policy-file <value>` | GPU CVMs: set requirements.gpu_policy to the JSON object in the file, sent exactly as written. Cannot be combined with --gpu-policy. |
+| `--platform <value>` | Attestation platform the CVM may boot on (repeatable, or comma-separated): dstack-tdx, dstack-gcp-tdx, dstack-amd-sev-snp, dstack-nitro-enclave or dstack-aws-nitro-tpm, or the aliases tdx, gcp, sev/snp, nitro and tpm. Sets requirements.platforms (dstack OS 0.6.0+); without it the CVM boots on any platform the KMS admits. On update, replaces the current list. |
 | `--gateway, --no-gateway` | Route the CVM through the gateway (default: true) |
-| `--confirm-data-wipe` | Confirm an update that turns on docker_cleanup or --ephemeral-data-disk, which erase data on every boot. Update only. |
+| `--confirm-data-wipe` | Confirm an update that turns on an init script or --ephemeral-data-disk that erases data or leaves existing container data on disk unused. Update only. |
 | `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
 | `--rpc-url <value>` | RPC URL for on-chain KMS transactions (or set ETH_RPC_URL env var) |
-| `--prepare-only` | Prepare the update and generate a commit token. Skips all on-chain operations. Intended for multisig workflows. |
+| `--force-stop` | Force stop an existing CVM instead of requesting graceful shutdown |
+| `--prepare-only` | Check an update without applying it. Returns the compose hash and generates a commit token only when on-chain registration is needed. |
 | `--commit` | Commit a previously prepared update using a commit token. Requires --token; --compose-hash and --transaction-hash are read from the token when omitted. |
 | `--token <value>` | Commit token from a prepare-only update. |
 | `--compose-hash <value>` | Compose hash from a prepare-only update. Optional in --commit mode when the token can provide it. |
@@ -81,21 +84,9 @@ Deploy new CVM or update existing one
 | `--vcpu <value>` | Use --instance-type instead |
 | `--memory <value>` | Use --instance-type instead |
 | `--env-file <value>` | Use -e instead |
-| `--kms-id <value>` | Use --kms instead |
+| `--ssh-pubkey <value>` | [DEPRECATED] Inject a local public key via DSTACK_AUTHORIZED_KEYS. Prefer `phala ssh-keys add` and `phala ssh-keys grant`. |
 
-#### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `-v, --version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `-j, --json, --no-json` | Output in JSON format |
-| `-i, --interactive` | Enable interactive mode |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
-| `--timeout SECONDS` | Request timeout in seconds (default 60) |
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 #### Examples
 
@@ -123,6 +114,12 @@ phala deploy -e .env
 phala deploy --instance-type tdx.medium
 ```
 
+* Deploy to a physical node
+
+```bash
+phala deploy --node usw5
+```
+
 * Deploy to specific region
 
 ```bash
@@ -135,16 +132,34 @@ phala deploy --region us-west
 phala deploy --app-compose app-compose.json
 ```
 
+* Deploy without a pre-launch script
+
+```bash
+phala deploy --no-pre-launch-script
+```
+
 * Deploy with a generated launch token
 
 ```bash
 phala deploy --generate-launch-token
 ```
 
+* Deploy with SSH access (newest dstack release)
+
+```bash
+phala deploy --dev
+```
+
 * Deploy with Ethereum KMS
 
 ```bash
-phala deploy --kms ethereum --private-key <key> --rpc-url <url>
+phala deploy --kms eth --private-key <key> --rpc-url <url>
+```
+
+* Deploy with Fast Ethereum KMS
+
+```bash
+phala deploy --kms fast-eth --private-key <key> --rpc-url <url>
 ```
 
 * Update existing CVM by ID
@@ -165,7 +180,7 @@ phala deploy --cvm-id my-app --compose ./new-docker-compose.yml -e .env
 phala deploy --wait
 ```
 
-On a new CVM, `--wait` waits up to 5 minutes for the CVM to run. If it does not start, the command fails with the boot error and the CVM ID. The CVM exists even then, so check it with `phala cvms get <cvm-id>`.
+On a new CVM, `--wait` waits up to 5 minutes for the CVM to run. If the deployment waits for on-chain finality, the limit is the estimated finality time plus 15 minutes, or 45 minutes if there is no estimate. If it does not start, the command fails with the boot error and the CVM ID. The CVM exists even then, so check it with `phala cvms get <cvm-id>`.
 
 * Update CVM and wait for completion
 
@@ -173,7 +188,7 @@ On a new CVM, `--wait` waits up to 5 minutes for the CVM to run. If it does not 
 phala deploy --cvm-id app_abc123 --wait
 ```
 
-On an update, `--wait` first waits for the update operation. If the update fails, the command stops at once with the operation's status and error message. Otherwise it then waits for the CVM to settle. If the CVM was running before the update, it waits until the CVM is running again. In any other state before the update (stopped, error, and so on), it waits until the CVM is stopped. For a CVM that uses the `bash` runner, `--compose` (`-c`) sends the file as the CVM's `bash_script`.
+On an update, `--wait` first waits for the update operation. If the update fails, the command stops at once with the operation's status and error message. Otherwise it then waits for the CVM to settle. If the CVM was running before the update, it waits until the CVM is running again. In any other state before the update (stopped, error, and so on), it waits until the CVM is stopped.
 
 * Update CVM from phala.toml
 
@@ -216,4 +231,3 @@ phala deploy --cvm-id app_123 --prepare-only -c docker-compose.yml
 ```bash
 phala deploy --cvm-id app_123 --commit --token <token> --compose-hash 0x... --transaction-hash 0x...
 ```
-

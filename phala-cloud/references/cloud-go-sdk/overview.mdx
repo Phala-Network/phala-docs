@@ -1,13 +1,13 @@
 ---
 title: Cloud Go SDK
-description: Go client for the Phala Cloud API — manage CVMs, deployments, and infrastructure programmatically.
+description: Go client for the Phala Cloud API. Manage CVMs, deployments, and infrastructure in code.
 ---
 
 <Note>
 The Go SDK is currently in **beta**. The API surface may change between releases.
 </Note>
 
-The `phala` Go package provides a strongly-typed client for the Phala Cloud API. It handles authentication, automatic retries with exponential backoff, and structured error responses out of the box.
+The `phala` Go package is a typed client for the Phala Cloud API. It authenticates, retries with exponential backoff, and returns structured errors.
 
 ## Installation
 
@@ -75,8 +75,8 @@ Every option is a function passed to `NewClient`. They follow Go's functional op
 |--------|---------|-------------|
 | `WithAPIKey(key)` | `PHALA_CLOUD_API_KEY` env var | API key for authentication |
 | `WithBaseURL(url)` | `https://cloud-api.phala.com/api/v1` | API base URL (or `PHALA_CLOUD_API_PREFIX` env var) |
-| `WithAPIVersion(v)` | `"2026-06-23"` | API version header value |
-| `WithTimeout(d)` | no timeout | HTTP client timeout as `time.Duration` |
+| `WithAPIVersion(v)` | `2026-11-11` (`2026-12-25` next release) | Exact `YYYY-MM-DD` date sent as `X-Phala-Version` (except version-pinned methods such as KMS contract methods, `*V20260121` methods, and log helpers). |
+| `WithTimeout(d)` | `60s` (`DefaultTimeout`) | HTTP client timeout as `time.Duration` |
 | `WithMaxRetries(n)` | `30` | Maximum retries for retryable errors (409/429/503) |
 | `WithHTTPClient(hc)` | `&http.Client{}` | Custom `*http.Client` for full control |
 | `WithUserAgent(ua)` | `DefaultUserAgent()` | Replace the User-Agent header |
@@ -132,15 +132,14 @@ The SDK automatically normalizes CVM identifiers before sending them to the API.
 - **40-char hex app ID** — `app_` prefix is added
 - **Integer ID, hashed ID, or name** — used as-is
 
-This means you never need to worry about converting between ID formats yourself.
-
 ## Available Methods
 
 ### Authentication & User
 
 | Method | Description |
 |--------|-------------|
-| `GetCurrentUser(ctx)` | Get current user, workspace, and credits |
+| `GetCurrentUser(ctx)` | Get the current identity and workspace. Do not read balance here; see [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance). |
+| `GetBillingBalance(ctx)` *(upcoming)* | Get workspace billing balance (`GET /api/v1/billing/balance`) |
 
 ### CVM Lifecycle
 
@@ -365,7 +364,7 @@ func (c *Client) FollowCVMLogEntries(ctx context.Context, cvmID string, source L
 
 `LogEntry` has two fields: `Channel` (`"stdout"`, `"stderr"`, `"console"`, or `"stdin"`) and `Message`. `console` appears for containers started with a TTY. `Message` is exactly what the container wrote, usually ending in a newline. An empty message stays an empty string.
 
-**Container names:**
+#### Container names
 
 The SDK resolves the container name once at the start of a follow, with one composition call. It tries these steps in order:
 

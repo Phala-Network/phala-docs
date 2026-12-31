@@ -8,20 +8,20 @@ Phala Confidential Inference serves OpenAI-compatible inference at `https://infe
 The [live catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models) lists available models, pricing, and capabilities. This endpoint requires TEE-capable models and attested serving for every request. See [Endpoint policy](/phala-cloud/confidential-ai/confidential-model/endpoint-policy) for routing and refusal behavior.
 
 <CardGroup cols={2}>
-  <Card title="Start with the API" icon="webhook" href="/phala-cloud/confidential-ai/confidential-model/confidential-ai-api">
+  <Card title="Start with the API" icon="/images/icons/code.svg" href="/phala-cloud/confidential-ai/confidential-model/confidential-ai-api">
     Create a Phala API key and make an OpenAI-compatible request.
   </Card>
-  <Card title="Use in agents" icon="terminal" href="/phala-cloud/confidential-ai/agents/private-ai-proxy">
+  <Card title="Use in agents" icon="/images/icons/agent.svg" href="/phala-cloud/confidential-ai/agents/private-ai-proxy">
     Connect an agent through a locally verified API with Private AI Proxy.
   </Card>
-  <Card title="How it works" icon="shield-check" href="/phala-cloud/confidential-ai/confidential-model/how-it-works">
+  <Card title="How it works" icon="/images/icons/trust.svg" href="/phala-cloud/confidential-ai/confidential-model/how-it-works">
     Understand the gateway attestation, signed receipt, and upstream session.
   </Card>
-  <Card title="Verify a response" icon="receipt" href="/phala-cloud/confidential-ai/verify/typescript-sdk">
+  <Card title="Verify a response" icon="/images/icons/proof.svg" href="/phala-cloud/confidential-ai/verify/typescript-sdk">
     Verify before traffic, pin the TLS channel, and audit a receipt.
   </Card>
 </CardGroup>
 
 Attestation identifies the measured workload and its keys. A receipt binds one exchange to that keyset. Provider sessions describe the upstream evidence boundary, which varies between model Confidential VMs (CVMs), routers, and brokers. Read [Trust Boundary](/phala-cloud/confidential-ai/confidential-model/trust-boundary) before deciding which claims meet your policy.
 
-To run your own workload on dedicated hardware, use [Confidential GPU](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify) in the Phala Cloud section. [GPU benchmarks](/phala-cloud/confidential-ai/benchmark) and [Confidential GPU FAQs](/phala-cloud/confidential-ai/confidential-gpu/faqs) cover that deployment path.
+To run your own workload on dedicated hardware, use [Confidential GPU](/phala-cloud/confidential-ai/confidential-gpu/deploy-and-verify) in the Phala Cloud section. [GPU benchmarks](/phala-cloud/confidential-ai/benchmark) show the cost of TEE mode.

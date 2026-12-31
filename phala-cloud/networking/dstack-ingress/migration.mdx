@@ -107,7 +107,7 @@ Setting `ACME_PROFILE=shortlived` switches certificates to ~6-day (160-hour) lif
 - Existing certificates with an original validity period longer than 10 days are re-issued on the next certificate-management pass.
 - Unset `RENEW_INTERVAL` defaults to `21600` seconds (6 hours) instead of `43200`.
 - `RENEW_DAYS_BEFORE` must be `1`–`4` or unset (`0` and values `>= 5` fail startup).
-- Multi-replica apps with two or more independent replicas can hit or exceed Let's Encrypt's 5-certificates-per-7-days limit under `shortlived`, and separate CVMs with a `cert-data` named volume do **not** share storage across CVMs. Switching to `ACME_PROFILE=tlsserver` (45 days) or `ACME_PROFILE=classic` (currently 90 days) reduces issuance frequency, but independent replicas with `SET_CAA=true` can still overwrite each other's account-bound CAA records. Coordinate certificate issuance and CAA management across replicas; see [Does shortlived work with multiple replicas?](/phala-cloud/networking/dstack-ingress/certificates#does-shortlived-work-with-multiple-replicas).
+- Apps with two or more independent replicas can hit Let's Encrypt's rate limit and overwrite each other's CAA records. See [Does shortlived work with multiple replicas?](/phala-cloud/networking/dstack-ingress/certificates#does-shortlived-work-with-multiple-replicas).
 
 ### Update log monitoring for `[dstack-ingress]` events
 

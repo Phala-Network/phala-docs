@@ -8,13 +8,7 @@ title: Deployment Cheat Sheet
 
 ### Build Docker Images on x86 Linux
 
-When developing on Mac ARM (M1/M2/M3), build your Docker images for `linux/amd64` before deploying. Phala Cloud runs x86_64 — ARM images will fail to start.
-
-**Resources:**
-
-* [Docker Multi-platform Builds](https://docs.docker.com/build/building/multi-platform/)
-* [Building x86 Docker Images on M1 Macs](https://blog.jaimyn.dev/how-to-build-multi-architecture-docker-images-on-an-m1-mac/)
-* [Running x86\_64 Docker Images on Apple Silicon](https://nesin.io/blog/x86-x86-amd64-docker-mac)
+CVMs run on x86_64, so ARM images fail to start. If you build on Apple Silicon, build for `linux/amd64`. See [the fix in Troubleshooting](/phala-cloud/troubleshooting/troubleshooting) and [Docker multi-platform builds](https://docs.docker.com/build/building/multi-platform/).
 
 ## Performance Optimization
 

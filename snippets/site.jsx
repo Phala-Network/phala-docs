@@ -6,7 +6,7 @@ export const site = {
   privateAiProxy: {
     installOrigin: "https://phala.com",
     provider: "phala",
-    supportEmail: "cloud@phala.network",
+    supportEmail: "support@phala.network",
   },
   paths: {
     attestation: "/phala-cloud/confidential-ai/verify/verify-attestation",

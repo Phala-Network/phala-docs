@@ -13,10 +13,10 @@ Currently supported GPU models:
 
 Deployment is divided into **two major stages**:
 
-1. **Enable TDX in BIOS, configure the system environment, and install Dstack (with GPU stack enabled)**
+1. **Enable TDX in BIOS, configure the system environment, and install dstack (with GPU stack enabled)**
 2. **Run the Phala GPU Mining service inside the server via Docker and connect to Phala Cloud**
 
-## 1. Enable TDX & Install Dstack
+## 1. Enable TDX & Install dstack
 
 ### 1.1 Enable TDX in BIOS
 
@@ -31,9 +31,9 @@ Before installing or booting the OS, enter the server BIOS and enable:
 
 ### 1.2 Configure TDX System Environment
 
-Follow Intel’s / Dstack’s official instructions to configure the TDX system environment:
+Follow Intel’s / dstack’s official instructions to configure the TDX system environment:
 
-- Dstack repo & basic setup:  
+- dstack repo & basic setup:  
   **https://github.com/Dstack-TEE/dstack**
 
 If you encounter errors related to **Intel modules** (for example, TDX module installation failures), refer to Intel’s enabling guide:
@@ -57,14 +57,14 @@ After installation, verify that the GPU is correctly recognized:
 nvidia-smi
 ```
 
-### 1.4 Install and Run Dstack
+### 1.4 Install and Run dstack
 
-The base deployment of Dstack follows the official documentation:
+The base deployment of dstack follows the official documentation:
 
-- Dstack repo:  
+- dstack repo:  
   **https://github.com/Dstack-TEE/dstack**
 
-> By default, the Dstack GitHub documentation focuses on **Confidential CPU** only.  
+> By default, the dstack GitHub documentation focuses on **Confidential CPU** only.  
 > To run **Phala GPU Mining**, you must additionally enable and configure the **GPU Stack**.
 
 #### 1.4.1 Update `vmm.toml` for GPU Stack
@@ -83,7 +83,6 @@ kms_urls = ["<your own kms installation path>"]
 gateway_urls = ["<your own gateway url>"]
 cid_start = 672000
 cid_pool_size = 1000
-max_disk_size = 2000
 qemu_single_pass_add_pages = false
 qemu_pic = false
 qemu_pci_hole64_size = 1125899906842624
@@ -117,52 +116,38 @@ auto_start = false
 - `kms_url` / `kms_urls`  
   - Replace with your actual KMS installation address or domain.
 - `gateway_urls`  
-  - Replace with your actual Dstack gateway URL(s).
+  - Replace with your actual dstack gateway URL(s).
 - `qemu_path`  
   - In some environments, `qemu` is **not** located at `/opt/qemu-xxx`.  
-    Check the actual QEMU location and ensure your Dstack configuration points to the correct path.
+    Check the actual QEMU location and ensure your dstack configuration points to the correct path.
 - `image_path` / `run_path`  
   - Use paths where your VM images and runtime files will be stored.
 
-#### 1.4.2 Start Dstack Services
+#### 1.4.2 Start dstack Services
 
-Once configuration is complete, start the core Dstack components in the following order:
+The VMM runs on the host. The KMS and the gateway each run in their own CVM. Start them in this order, as described in the [dstack deployment guide](https://github.com/Dstack-TEE/dstack/blob/next/docs/deployment.md):
 
-1. **Start KMS**
+1. VMM
+2. KMS
+3. Gateway
 
-```bash
-./dstack-kms -c kms.toml
-```
+#### 1.4.3 Verify dstack Setup
 
-2. **Start Gateway**
+dstack is considered correctly deployed if:
 
-```bash
-sudo ./dstack-gateway -c gateway.toml
-```
-
-3. **Start VMM**
-
-```bash
-./dstack-vmm -c vmm.toml
-```
-
-#### 1.4.3 Verify Dstack Setup
-
-Dstack is considered correctly deployed if:
-
-- All three processes (**KMS**, **Gateway**, **VMM**) run without critical errors.
-- You can access the Dstack web UI via its URL (dashboard loads successfully).
-- GPU devices are visible/usable through Dstack after enabling `[cvm.gpu]`.
+- The VMM on the host and the **KMS** and **Gateway** CVMs run without critical errors.
+- You can access the dstack web UI via its URL (dashboard loads successfully).
+- GPU devices are visible/usable through dstack after enabling `[cvm.gpu]`.
 
 If these are met, your **Confidential CPU + GPU Stack environment is ready**.
 
 ## 2. Run the Phala GPU Mining Service
 
-After Dstack and the GPU stack are running correctly, you can start deploying the Phala GPU Mining service.
+After dstack and the GPU stack are running correctly, you can start deploying the Phala GPU Mining service.
 
 The mining backend is a Docker-based service that:
 
-- Connects to your local Dstack instance
+- Connects to your local dstack instance
 - Registers the node with **Phala Cloud**
 - Exposes your GPU resources for Phala GPU mining
 
@@ -187,7 +172,7 @@ cd dstack-mining-backend
 
 Edit `docker-compose.yaml` and update necessary fields:
 
-- Dstack gateway and KMS endpoints  
+- dstack gateway and KMS endpoints  
 - Phala Cloud API credentials  
 - Optional: volume mounts, logging, etc.  
 
@@ -200,7 +185,7 @@ docker compose up -d
 This will:
 
 - Launch the backend container
-- Connect it to your local Dstack instance
+- Connect it to your local dstack instance
 - Register your GPU node with Phala Cloud
 
 ### 2.4 Confirm Mining Is Active
@@ -219,7 +204,7 @@ docker compose logs -f
 
 Your setup is successful when:
 
-- Backend connects to Dstack gateway & KMS  
+- Backend connects to dstack gateway & KMS  
 - GPUs (H100 / H200 / B200) are detected  
 - Your node registers on Phala Cloud  
 - Mining jobs begin to run  
@@ -237,7 +222,7 @@ Common issues:
 - **QEMU path issue**  
   → Verify QEMU location on your OS.
 
-- **Backend cannot reach Dstack**  
+- **Backend cannot reach dstack**  
   → Confirm gateway/KMS URLs and firewall settings.
 
 - **Docker device permission issues**  

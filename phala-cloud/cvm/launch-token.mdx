@@ -63,7 +63,7 @@ phala cvms draft apply <vm_uuid> --wait
 
 Turning the token on changes each CVM's compose, so the CVM restarts when the change is applied.
 
-## Why doesn't my CVM restart right away?
+## Why doesn't my CVM restart right away? {#why-doesnt-my-cvm-restart-right-away}
 
 Because you staged the change. Staging saves the change as a draft on each CVM and does not restart anything. The CVM keeps running its current compose until you deploy the draft. **Apply now** in the drawer is the only path that restarts running CVMs at once.
 

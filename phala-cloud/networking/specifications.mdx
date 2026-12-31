@@ -50,11 +50,11 @@ Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need d
 
 | Protocol | Default Mode | TLS Passthrough Mode | Egress Traffic |
 |----------|--------------|----------------------|----------------|
-| HTTP/1.1 | ✅ | ✅ | ✅ |
-| HTTP/2 | ✅ (with `g` suffix) | ✅ | ✅ |
-| WebSocket | ✅ | ✅ | ✅ |
-| TCP | ❌ | ✅ (with `s` suffix) | ✅ |
-| UDP | ⚠️  (NAT traversal) | N/A | ✅ |
+| HTTP/1.1 | Yes | Yes | Yes |
+| HTTP/2 | Yes (with `g` suffix) | Yes | Yes |
+| WebSocket | Yes | Yes | Yes |
+| TCP | No | Yes (with `s` suffix) | Yes |
+| UDP | Limited (NAT traversal) | N/A | Yes |
 
 ## Rate Limits
 

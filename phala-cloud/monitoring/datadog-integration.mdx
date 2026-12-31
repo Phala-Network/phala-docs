@@ -97,16 +97,16 @@ The `namespace: "dstack"` prefix goes in front of every collected metric. `syste
 Any of these formats work:
 
 ```yaml
-# ✅ Correct: instances as top-level key
+# Correct: instances as top-level key
 instances:
   - openmetrics_endpoint: ...
 
-# ✅ Also correct: init_config is just empty, instances is at root level
+# Also correct: init_config is just empty, instances is at root level
 init_config:
 instances:
   - openmetrics_endpoint: ...
 
-# ❌ Wrong: instances nested under init_config
+# Wrong: instances nested under init_config
 init_config:
   instances:
     - openmetrics_endpoint: ...

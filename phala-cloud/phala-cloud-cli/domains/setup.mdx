@@ -1,0 +1,53 @@
+---
+title: "domains setup"
+description: "Add the dstack-ingress sidecar for a domain to your local compose file"
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala domains setup`
+
+### Syntax
+
+```
+phala domains setup [options] <domain>
+```
+
+### Description
+
+Add the dstack-ingress sidecar for a domain to your local compose file
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<domain>` | Domain name, for example app.example.com |
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--app-id <value>` | App ID (hex identifier). Defaults to app_id in phala.toml. |
+| `--port <value>` | External HTTPS port the domain is served on (default 443). |
+| `--dns-provider <value>` | DNS provider the ingress uses for certificates (default cloudflare). |
+| `-c, --compose <value>` | Compose file to edit. Defaults to compose_file in phala.toml, then docker-compose.yml. |
+| `-y, --yes` | Write the change without asking. Required when the CLI cannot prompt. |
+| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name); selects the CVM's app. |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Add the ingress sidecar to docker-compose.yml
+
+```bash
+phala domains setup app.example.com --app-id <app-id>
+```
+
+* Edit a specific compose file without a prompt
+
+```bash
+phala domains setup app.example.com --app-id <app-id> -c ./compose.prod.yml --yes
+```

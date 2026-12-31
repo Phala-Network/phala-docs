@@ -17,20 +17,7 @@ Yes. Bind the domain to your target port (default `443`), publish the DNS record
 
 ## Which DNS records do I need?
 
-Phala Cloud routes encrypted TLS traffic to your CVM. The DNS records you need depend on your app's network configuration. Use the records shown on the **Domains** page. Some apps require only a `CNAME` record; others also require a `TXT` record.
-
-### Dashboard DNS requirements
-
-Dashboard self-serve DNS checks look for a `CNAME` record and, when required, a `TXT` record containing `<app_id>:<port>`.
-
-| Type | Name | Value |
-| --- | --- | --- |
-| TXT (when required) | `_dstack-app-address.<your domain>` | `<app_id>:<port>` |
-| CNAME | `<your domain>` | `<target shown on Domains page>` (for example, `gateway.<gateway base domain>`) |
-
-When a `TXT` record is required, add it before the `CNAME` record so resolvers do not cache a missing lookup. Turn off Cloudflare proxy so the `CNAME` stays **DNS only**.
-
-When your `CNAME` target uses a gateway hostname (`GATEWAY_DOMAIN`), use `gateway.<gateway base domain>`. Android rejects hostnames whose first label starts with an underscore (`_`).
+Use the records shown on the **Domains** page: always a `CNAME`, and for some apps also a `TXT`. If you need both, add the `TXT` first. Turn off the Cloudflare proxy for the `CNAME`. See [Create the DNS records](/phala-cloud/networking/setup-custom-domain#create-the-dns-records) for names, values, and steps.
 
 ### Standalone dstack-ingress DNS behavior
 

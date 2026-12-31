@@ -1,23 +1,29 @@
 ---
 title: Data Sources
-description: Reference for all Phala Cloud Terraform data sources — discover account info, sizes, regions, images, nodes, and attestation data.
+description: Read-only Terraform data sources for account, sizes, regions, images, nodes, and attestation.
 ---
 
-The Phala Cloud provider includes seven read-only data sources. Use them to discover valid configuration values (sizes, regions, images, nodes) and to inspect account or attestation state. Data sources are refreshed on every `terraform plan` and `terraform apply`.
+The Phala Cloud provider includes eight read-only data sources (including `phala_app_preflight`), plus upcoming `phala_billing_balance`. Use them to discover valid sizes, regions, images, and nodes, and to inspect account or attestation state. Data sources refresh on every `terraform plan` and `terraform apply`.
+
+## phala_billing_balance (upcoming)
+
+Added in the next Terraform provider release (which also updates the provider default `api_version` to `2026-12-25`). Use `phala_billing_balance` instead of reading `credit_*` attributes on `phala_account`.
+
+```hcl
+data "phala_billing_balance" "current" {}
+```
+
+Requires a workspace API key. See [Billing balance API](/phala-cloud/phala-cloud-api/workspace/billing-balance).
 
 ## phala_account
 
-Returns current account info including user profile, Balance, and active workspace linkage.
+Returns the current user and active workspace. Credit attributes below still return values on `2026-12-25` and earlier versions, and return `null` on `2027-01-25`. Do not use them for balance checks.
 
 ```hcl
 data "phala_account" "current" {}
 
 output "username" {
   value = data.phala_account.current.username
-}
-
-output "credit_balance" {
-  value = data.phala_account.current.credit_balance
 }
 ```
 
@@ -34,10 +40,10 @@ output "credit_balance" {
 | `has_password` | Boolean | Whether a password is set. |
 | `totp_enabled` | Boolean | Whether TOTP 2FA is enabled. |
 | `has_backup_codes` | Boolean | Whether backup codes exist. |
-| `credit_balance` | String | Current Balance. |
-| `credit_granted_balance` | String | Gifted credits balance. |
-| `credit_outstanding_amount` | String | Amount the workspace owes. |
-| `credit_is_post_paid` | Boolean | Whether the account is post-paid. |
+| `credit_balance` | String | Workspace ledger balance on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. Use `phala_billing_balance`. |
+| `credit_granted_balance` | String | Gifted credits on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
+| `credit_outstanding_amount` | String | Amount the workspace owes on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
+| `credit_is_post_paid` | Boolean | Whether the account is post-paid on `2026-12-25` and earlier. Returns `null` on `2027-01-25`. |
 | `workspace_id` | String | Active workspace ID. |
 | `workspace_name` | String | Active workspace name. |
 | `workspace_slug` | String | Active workspace slug. |

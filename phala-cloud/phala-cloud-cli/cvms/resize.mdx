@@ -33,6 +33,7 @@ Resize resources for a CVM
 | `-m, --memory <value>` | Memory in MB |
 | `-d, --disk-size <value>` | Disk size in GB |
 | `-y, --yes` | Skip confirmation |
+| `-i, --interactive` | Enable interactive mode |
 
 ### Deprecated Options
 
@@ -40,19 +41,7 @@ Resize resources for a CVM
 | ------ | ----------- |
 | `-r, --allow-restart <value>` | Deprecated and ignored: the CVM restarts when the resize needs it |
 
-### Global Options
-
-| Option | Description |
-| ------ | ----------- |
-| `-h, --help` | Show help information for the current command |
-| `--version` | Show CLI version |
-| `--api-token TOKEN, --api-key TOKEN` | API token for authenticating with Phala Cloud |
-| `--json` | Output in JSON format |
-| `-i, --interactive` | Enable interactive mode |
-| `--cvm-id <value>` | CVM identifier (UUID, app_id, instance_id, or name) |
-| `--profile PROFILE` | Temporarily use a different auth profile for this command |
-| `--api-version <value>` | API version to use (e.g. 2026-01-21, 2026-05-22, 2026-06-23) |
-| `--timeout SECONDS` | Request timeout in seconds (default 60) |
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
 
 ### Examples
 
@@ -67,4 +56,3 @@ phala cvms resize
 ```bash
 phala cvms resize app_123 --vcpu 4 --memory 4096 --disk-size 120 --yes
 ```
-

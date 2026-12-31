@@ -1,0 +1,150 @@
+---
+title: "cvms draft"
+description: "Stage and apply CVM changes together"
+---
+
+## Command: `phala cvms draft`
+
+### Syntax
+
+```
+phala cvms draft <command> [options]
+```
+
+### Description
+
+Stage several changes to a CVM, then apply them as one update, so a running CVM restarts once. See [How do I stage several changes and restart once?](/phala-cloud/update/update-cvm-configuration#how-do-i-stage-several-changes-and-restart-once) for how staged changes combine and expire.
+
+You can also stage from [`phala gpu-policy`](/phala-cloud/phala-cloud-cli/gpu-policy) with `--stage` and from [`phala apps launch-token`](/phala-cloud/phala-cloud-cli/apps/launch-token).
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Subcommands
+
+| Command | Description |
+| ------- | ----------- |
+| `list` | List CVMs with staged changes in this workspace |
+| `show` | Show the diff for each staged change, oldest first |
+| `stage` | Stage a change without updating the running CVM |
+| `undo` | Undo the newest staged change without changing on-chain registrations |
+| `discard` | Discard all staged changes without changing on-chain registrations |
+| `apply` | Apply all staged changes as one update. This can register a compose hash on-chain. |
+
+### Arguments
+
+Every subcommand except `list` takes the CVM:
+
+| Argument | Description |
+| -------- | ----------- |
+| `<cvm_id>` | CVM identifier (UUID, app_id, instance_id, or name) |
+
+## Command: `phala cvms draft list`
+
+### Syntax
+
+```
+phala cvms draft list
+```
+
+## Command: `phala cvms draft show`
+
+### Syntax
+
+```
+phala cvms draft show <cvm_id>
+```
+
+## Command: `phala cvms draft stage`
+
+### Syntax
+
+```
+phala cvms draft stage [options] <cvm_id>
+```
+
+### Options
+
+Pass exactly one of these:
+
+| Option | Description |
+| ------ | ----------- |
+| `-c, --compose <value>` | Path to a Docker Compose file |
+| `--patch-file <value>` | Path to a JSON file containing CVM update fields |
+
+### Examples
+
+* Stage a Compose change
+
+```bash
+phala cvms draft stage my-cvm --compose docker-compose.yml
+```
+
+* Stage a CVM update
+
+```bash
+phala cvms draft stage my-cvm --patch-file update.json
+```
+
+## Command: `phala cvms draft undo`
+
+### Syntax
+
+```
+phala cvms draft undo <cvm_id> [<entry_id>]
+```
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<entry_id>?` | Require the newest entry to have this ID |
+
+## Command: `phala cvms draft discard`
+
+### Syntax
+
+```
+phala cvms draft discard [options] <cvm_id>
+```
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--expected-entry-id <value>` | Require the draft to match the reviewed entry IDs. Repeat for each ID, oldest first. |
+
+## Command: `phala cvms draft apply`
+
+### Syntax
+
+```
+phala cvms draft apply [options] <cvm_id>
+```
+
+### Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--expected-entry-id <value>` | Require the draft to match the reviewed entry IDs. Repeat for each ID, oldest first. |
+| `--wait` | Wait until Phala Cloud finishes applying this update |
+
+### Advanced Options
+
+| Option | Description |
+| ------ | ----------- |
+| `--private-key <value>` | Private key for signing on-chain transactions (or set PRIVATE_KEY env var) |
+| `--rpc-url <value>` | RPC URL for on-chain KMS transactions (or set ETH_RPC_URL env var) |
+| `--compose-hash <value>` | Hash from a prior on-chain registration for this draft (use with --transaction-hash) |
+| `--transaction-hash <value>` | Transaction hash proving on-chain compose hash registration. Pass `already-registered` to skip the proof and rely on state-only verification. |
+
+<Warning>
+Registering a compose hash on-chain is irreversible. Undoing or discarding the draft does not remove the registration or take back keys already released.
+</Warning>
+
+### Examples
+
+* Apply and wait for the update
+
+```bash
+phala cvms draft apply my-cvm --wait
+```

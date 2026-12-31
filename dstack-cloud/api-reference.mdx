@@ -1,195 +1,53 @@
 ---
 title: API Reference
-description: API reference for Guest Agent (Unix Socket), KMS Onboard API, and management endpoints.
+description: Find the guest agent and KMS APIs used by dstack-cloud deployments.
 ---
 
-# API Reference
+Your app uses the guest agent API. KMS operators use the KMS setup API. The dstack repository has the full specifications.
 
-dstack-cloud exposes three API surfaces: the Guest Agent's Unix socket (for apps inside the CVM), the KMS RPC (for key delivery over RA-TLS (Remote Attestation TLS)), and the Onboard HTTP endpoints (for first-time KMS bootstrap).
+## Guest agent
 
-## Guest Agent API (Unix Socket)
+The guest agent listens on `/var/run/dstack.sock` in a CVM. Mount the socket into each container that needs it. It does not exist in a Nitro Enclave.
 
-The Guest Agent runs inside each dstack CVM and provides local APIs via a Unix socket at `/var/run/dstack.sock`.
+| Method | Purpose |
+|--------|---------|
+| `POST /v1/GetKey` | Get an app key for a `domain` and `algorithm` (`secp256k1` or `ed25519`) |
+| `POST /v1/Attest` | Get an attestation with up to 64 bytes of `report_data` |
+| `POST /v1/AttestGpu` | Get GPU evidence for a nonce |
+| `POST /v1/IssueCert` | Get a certificate with a new key |
+| `GET /v1/Info` | Get the app's identity and configuration |
+| `GET /v1/Version` | Get the agent version |
 
-### Get TDX Quote
+See the [guest API v1 specification](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/guest-api-v1.md) for all fields, and [SDK examples](/dstack/local-development#programming-language-support) for JavaScript, Python, Go and Rust.
 
-Obtain a TDX attestation quote from the hardware.
+<Warning>
+- Any process that can reach the socket can get your app's keys. Mount it only where you need it.
+- v1 derives different keys from the older v0 API. If your app already has keys or wallets from v0, stay on `DstackClientV0`. Use the v1 `DstackClient` for new apps.
+</Warning>
 
-**GCP (TDX) only.**
+## KMS
 
-```bash
-curl --unix-socket /var/run/dstack.sock \
-  "http://localhost/GetQuote?report_data=0x1234deadbeef"
-```
+Workloads call the KMS over RA-TLS through dstack OS or `dstack-util`, so your app doesn't call it directly.
 
-**Parameters:**
+| Method | Purpose |
+|--------|---------|
+| `GetAppKey` | Release app keys to a verified and authorized workload |
+| `SignCert` | Sign a certificate for a verified workload |
+| `GetAppEnvEncryptPubKey` | Get the public key that encrypts an app's environment variables |
+| `GetMeta` | Get public keys, the root certificate, the contract address and the chain ID |
+| `GetTempCaCert` | Get the temporary client CA, and the root certificate in `ca_cert` |
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `report_data` | string (hex) | Optional challenge value (32 bytes). Used to prevent replay attacks. |
+A failed check returns an error and no key. The [runbook](/dstack-cloud/runbook#the-kms-refuses-to-release-keys) explains the common reasons.
 
-**Response:**
+## KMS setup
 
-```json
-{
-  "quote": "<base64-encoded TDX Quote>",
-  "rtmr0": "...",
-  "rtmr1": "...",
-  "rtmr2": "...",
-  "rtmr3": "..."
-}
-```
+These endpoints work over plain HTTP, and only until you finish the setup. See [Run dstack-kms on GCP](/dstack-cloud/run-kms-on-gcp) for the safe order.
 
-### Get NSM Attestation
+| Endpoint | Purpose |
+|----------|---------|
+| `/prpc/Onboard.GetAttestationInfo?json` | Get the KMS measurements to authorize |
+| `/prpc/Onboard.Bootstrap?json` | Create root keys. Takes `domain`; returns `ca_pubkey`, `k256_pubkey` and `attestation`. |
+| `/prpc/Onboard.Onboard?json` | Copy root keys from another KMS. Takes `source_url`, `source_token` and `domain`. |
+| `/finish` | End the setup and switch to HTTPS |
 
-Obtain a Nitro Attestation Document from the NSM.
-
-**AWS Nitro only.**
-
-```bash
-curl --unix-socket /var/run/dstack.sock \
-  "http://localhost/GetAttestation?user_data=0x1234deadbeef"
-```
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `user_data` | string (hex) | Optional challenge value. |
-
-**Response:**
-
-```json
-{
-  "document": "<base64-encoded NSM Attestation Document>"
-}
-```
-
-### Get Attestation (HTTP)
-
-External attestation endpoint, accessible via HTTPS.
-
-```bash
-curl https://your-app.example.com/attestation
-```
-
-**Response:** Full attestation data (Quote or Document) for external verification.
-
----
-
-## KMS API
-
-The KMS exposes an RPC interface for key management. All communication uses RA-TLS — the KMS verifies the workload's attestation before processing any request.
-
-### getKey(name)
-
-Request a key from the KMS.
-
-```bash
-# Called from within the application via dstack SDK
-# Not directly callable via curl (requires RA-TLS handshake)
-```
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `name` | string | The name of the requested key. Keys are scoped per application. |
-
-**Returns:** The requested key as raw bytes.
-
-**Error Codes:**
-
-| Error | Description |
-|-------|-------------|
-| `UNAUTHORIZED` | Workload attestation verification failed. The workload is not running in a verified TEE. |
-| `MEASUREMENT_NOT_FOUND` | The workload's measurement is not registered on-chain. |
-| `KEY_NOT_FOUND` | No key exists for the requested name. |
-| `INTERNAL_ERROR` | KMS encountered an internal error. |
-
-### How Applications Use getKey
-
-Applications retrieve keys through the dstack SDK, which handles attestation and the RA-TLS connection automatically:
-
-**Python:**
-```python
-from dstack import DstackClient
-
-client = DstackClient()
-key = client.get_key("my-api-key")
-```
-
-**TypeScript:**
-```typescript
-import { DstackClient } from '@dstack/sdk';
-
-const client = new DstackClient();
-const key = await client.getKey("my-api-key");
-```
-
-**Rust:**
-```rust
-use dstack_sdk::DstackClient;
-
-let client = DstackClient::new()?;
-let key = client.get_key("my-api-key")?;
-```
-
----
-
-## KMS Onboard API (HTTP, Bootstrap Only)
-
-These endpoints are only available during the first-time bootstrap (Onboard mode). After bootstrap is completed, KMS switches to RA-TLS-only mode.
-
-### Onboard.Bootstrap
-
-Generate the KMS key pair and obtain attestation information.
-
-```bash
-curl -s "http://<KMS_URL>:12001/prpc/Onboard.Bootstrap?json" \
-  -d '{"domain": "<KMS_DOMAIN>"}'
-```
-
-**Parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `domain` | string | The domain name or IP address where KMS is accessible. Used in the attestation data. |
-
-**Response:**
-```json
-{
-  "publicKey": "...",
-  "attestation": "...",
-  "measurement": "..."
-}
-```
-
-### /finish
-
-Complete the bootstrap process. KMS restarts and switches to Normal mode (HTTPS + RA-TLS).
-
-```bash
-curl "http://<KMS_URL>:12001/finish"
-```
-
-**Response:** HTTP 200 on success.
-
----
-
-## Docker Compose Volume for Guest Agent
-
-To access the Guest Agent from within a Docker container, mount the socket:
-
-```yaml
-services:
-  my-app:
-    image: my-app:latest
-    volumes:
-      - /var/run/dstack.sock:/var/run/dstack.sock
-```
-
-## Next Steps
-
-- **[Configuration Reference](/dstack-cloud/configuration)** — Configuration file formats
-- **[Glossary](/dstack-cloud/glossary)** — Term definitions
+See the [KMS README](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/README.md) for the admin API and authorization protocol.

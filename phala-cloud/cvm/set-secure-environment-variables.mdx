@@ -38,7 +38,7 @@ dashboard and the CLI.
     ```
 
     > **Important:** Do not use double quotation marks around variables:\
-    > ❌ `OPENAI_API_KEY="${OPENAI_API_KEY_IN_ENV}"`
+    > `OPENAI_API_KEY="${OPENAI_API_KEY_IN_ENV}"`
 2.  **Set Values in Encrypted Secrets**
 
     Configure the actual values in the **Encrypted Secrets** section of the dashboard.
@@ -194,7 +194,7 @@ private registry authentication, root access setup, and injecting environment va
 reference in your `docker-compose.yml`.
 
 The built-in variables documented below are provided by the **default pre-launch script**. If you
-replace it with a custom script via [`--pre-launch-script`](/phala-cloud/phala-cloud-cli/deploy#deploy-with-pre-launch-script), these variables will no
+replace it with a custom script via [`--pre-launch-script`](/phala-cloud/phala-cloud-cli/deploy#advanced-options), these variables will no
 longer be available unless your script implements them.
 
 <Note>

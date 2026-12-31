@@ -3,6 +3,9 @@ title: Cline
 description: Run Cline on Confidential Inference through Private AI Proxy, or configure it by hand.
 ---
 
+import ApiKey from "/snippets/agents/api-key.mdx";
+import DirectConnection from "/snippets/agents/direct-connection.mdx";
+
 Cline uses Chat Completions through its **OpenAI Compatible** provider. Private AI Proxy does not configure it automatically; enter the app's Local API values by hand.
 
 ## With Private AI Proxy
@@ -13,16 +16,16 @@ Cline uses Chat Completions through its **OpenAI Compatible** provider. Private 
    | Field | Value |
    | --- | --- |
    | Base URL | `http://127.0.0.1:4180/v1` |
-   | API Key | The client key from the app's Overview screen |
+   | API Key | The **API token** from the app's Overview screen |
    | Model ID | `z-ai/glm-5.3`, or another chat model from the app's verified catalog |
 
 3. Start a task.
 
-Requests succeed only while Protected is on. From the CLI, `pap token show` prints the client key and `pap models list` lists the catalog. Keep the client key private.
+Requests succeed only while Protected is on. From the CLI, `pap token show` prints the Local API token and `pap models list` lists the catalog. Keep the token private.
 
 ## Without the Proxy
 
-Create a key under **Private AI → API Keys** in the [Phala dashboard](https://cloud.phala.com/dashboard).
+<ApiKey />
 
 Open Cline's settings (gear icon) and select **OpenAI Compatible** under **API Provider**, then enter the following [provider settings](https://docs.cline.bot/provider-config/openai-compatible):
 
@@ -34,7 +37,7 @@ Model ID: z-ai/glm-5.3
 
 Choose another chat model from [`/v1/models`](https://inference.phala.com/v1/models) and copy its context and output limits when entering a model by hand.
 
-This path does not verify attestation locally; use [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy) or the [TypeScript ACI Verifier](/phala-cloud/confidential-ai/verify/typescript-sdk). Every model on this endpoint runs in a TEE.
+<DirectConnection />
 
 ## Check the Connection
 
@@ -44,7 +47,7 @@ Send a short read-only request in a disposable repository and confirm the select
 
 | Symptom | Check |
 | --- | --- |
-| Requests fail with the Proxy | Protected must be on; copy the client key again. |
+| Requests fail with the Proxy | Protected must be on; copy the **API token** again. |
 | Requests fail without the Proxy | Keep `/v1` in the base URL and check the API key. |
 | Tool calls fail | Choose a model that declares `tools` in the live catalog and send the request again. |
 

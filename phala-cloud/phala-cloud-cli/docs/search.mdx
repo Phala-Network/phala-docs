@@ -1,0 +1,42 @@
+---
+title: "docs search"
+description: "Search the live Phala documentation. Returns titles, links, and content excerpts. Use `phala docs read <page>` to read a full page."
+---
+
+<Note>
+This command is marked as unstable and may change in future releases.
+</Note>
+
+## Command: `phala docs search`
+
+### Syntax
+
+```
+phala docs search [options] <query...>
+```
+
+### Description
+
+Search the live Phala documentation. Returns titles, links, and content excerpts. Use `phala docs read <page>` to read a full page.
+
+### Arguments
+
+| Argument | Description |
+| -------- | ----------- |
+| `<query...>` | Search query (multiple words are joined) |
+
+This command also accepts the [global flags](/phala-cloud/phala-cloud-cli/overview#global-flags).
+
+### Examples
+
+* Search the docs
+
+```bash
+phala docs search deploy a CVM with GPU
+```
+
+* Search and output JSON
+
+```bash
+phala docs search "on-chain KMS" --json
+```

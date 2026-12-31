@@ -16,14 +16,14 @@ Transcribe an audio file using `multipart/form-data`. Responses are buffered JSO
 
 The live [model catalog](/phala-cloud/confidential-ai/confidential-model/api-reference/models) lists transcription models with `transcription` in `output_modalities` and USD-per-second rates in `pricing.audio_transcription`.
 
-| Model ID | Provider | Response formats | Current price per second |
-| --- | --- | --- | --- |
-| `openai/whisper-large-v3` | NEAR AI | `json`, `verbose_json` | $0.0001 |
-| `mistralai/voxtral-small-24b-2507` | Tinfoil | `json` only | $0.00005 |
-| `qwen/qwen3-asr-1.7b` | Phala | `json` only | $0.0000075 |
-| `qwen/qwen3-asr-0.6b` | Phala | `json` only | $0.00000333 |
+Response formats differ by model, and the catalog does not list them:
 
-Check the catalog for current availability and pricing. Audio is billed per started second: `2.965` seconds is billed as `3` seconds.
+| Model ID | Response formats |
+| --- | --- |
+| `openai/whisper-large-v3` | `json`, `verbose_json` |
+| `mistralai/voxtral-small-24b-2507` | `json` only |
+| `qwen/qwen3-asr-1.7b` | `json` only |
+| `qwen/qwen3-asr-0.6b` | `json` only |
 
 ## Request Body
 
@@ -146,7 +146,7 @@ For the [Private AI Proxy example](https://github.com/Dstack-TEE/private-ai-gate
 
 ## Response
 
-Illustrative JSON response for three billable seconds of Whisper audio at the current rate:
+Illustrative JSON response for three billable seconds of Whisper audio:
 
 ```json
 {
@@ -157,7 +157,7 @@ Illustrative JSON response for three billable seconds of Whisper audio at the cu
 
 `json` returns `text`, `usage`, and optional `languages: [{"code":"en"}]`. A successful Whisper `verbose_json` response includes `duration` and `language` alongside `text` and `usage`. Word-level timestamps are not returned. With `verbose_json`, Whisper responses may include `segments`; they can be absent.
 
-`usage.seconds` is an integer rounded up to the next whole second; verbose `duration` retains the raw value. The gateway adds `usage.cost` in USD when audio pricing is available: billable seconds times the model's `pricing.audio_transcription` rate. Without a valid duration, the transcript is withheld with `502` and no audio is billed.
+`usage.seconds` is an integer rounded up to the next whole second: `2.965` seconds is billed as `3`. Verbose `duration` retains the raw value. The gateway adds `usage.cost` in USD when audio pricing is available: billable seconds times the model's `pricing.audio_transcription` rate. Without a valid duration, the transcript is withheld with `502` and no audio is billed.
 
 ## Verification
 

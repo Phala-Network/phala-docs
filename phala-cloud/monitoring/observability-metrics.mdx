@@ -59,11 +59,11 @@ With user-mode networking, the host can see only the bytes your CVM sends. It ca
 
 ### What does the GPU PCIe link chart show?
 
-It shows how fast the connection to each GPU is, not how much data moves over it. For each GPU slot, the chart plots the link speed (in GT/s) times the link width, divided by 8, in GB/s. A dashed line marks the full capability of all slots together.
+It shows how fast the connection to each GPU is, not how much data moves over it. The values are in GB/s, and a dashed line marks the full capability of all slots together.
 
 A slot that runs below its maximum speed or width is marked "Below maximum". The numbers are the link's capacity, so a quiet GPU still shows a full link.
 
-Under the chart is a list of the current slots. Each slot shows its full PCI address on the host. In this list, each slot also shows the same GPU number as the GPU utilization and GPU memory charts (GPU 0, GPU 1, and so on) when Phala Cloud can match them. Otherwise, the list shows only the PCI address. The history lines and chart tooltips always use the PCI address.
+Under the chart is a list of the current slots. Each slot shows its PCI address on the host and, when Phala Cloud can match them, the GPU number that the other GPU charts use.
 
 <Frame caption="GPU PCIe link chart with the slot list below it">
   <img src="/images/cloud-observability-gpu-pcie-link.png" alt="GPU PCIe link chart at full capability, with two slots listed below as GPU 1 and GPU 0, each next to its PCI address and link speed and width" />
@@ -71,9 +71,7 @@ Under the chart is a list of the current slots. Each slot shows its full PCI add
 
 ### How are GPU memory and GPU utilization calculated?
 
-Both come from the NVIDIA driver in the CVM (NVML). In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. On a CVM with several GPUs, each chart has one row per GPU. All rows share the same scale, so you can spot one busy GPU among idle ones. With a single GPU, the chart is one line.
-
-The panel's GPU utilization counts only the GPUs that returned a reading. When available, the GPU utilization tooltip also shows temperature (°C) and power (W). The GPU memory tooltip shows used and total memory.
+Both come from the NVIDIA driver in the CVM. In the panel, GPU memory is the sum over all GPUs, shown as used of total. GPU utilization is the mean over all GPUs. On a CVM with several GPUs, each chart has one row per GPU. All rows share the same scale, so you can spot one busy GPU among idle ones. With a single GPU, the chart is one line.
 
 ## Where do the numbers come from?
 
@@ -95,9 +93,9 @@ The Memory, GPU utilization and GPU memory charts are drawn from the readings th
 
 Each refresh asks for new readings. With Refresh set to 10s, the tab asks for new readings every 10 seconds. If you set Refresh to Off, the tab stops asking on a timer.
 
-The stored charts have about 120 points across the selected range, so each point covers the range divided by about 120. On 1h that is about 30 seconds per point. On 7d it is about 84 minutes per point. A chart has fewer points when data is missing. Use a short range to look at a recent change.
+Each point on a stored chart covers a longer time when you pick a longer range. Use a short range to look at a recent change.
 
-GPU utilization and GPU memory come from the last sample the guest agent took. The guest agent takes a new sample when it is asked, so the first reading after you open the tab can be old. An old reading is shown dimmed in the current values with "as of" and the time it was taken. It is not drawn as a new point on the charts. While the browser tab is visible, the tab asks again about 6 seconds later, even with Refresh set to Off. The old value is replaced once a fresh sample arrives.
+GPU utilization and GPU memory come from the last sample the guest agent took. The first reading after you open the tab can be old. An old reading is dimmed and shows "as of" with the time it was taken. A fresh one replaces it on the next update.
 
 ## Why does a value show "—" or a chart disappear?
 
