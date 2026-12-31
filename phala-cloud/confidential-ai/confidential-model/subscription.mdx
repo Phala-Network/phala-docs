@@ -3,11 +3,31 @@ title: Subscription
 description: "Pay for Confidential Inference with a monthly Private AI plan instead of your workspace Balance."
 ---
 
-A Private AI subscription covers API keys and Private AI Proxy at a fixed monthly price. The plans are Lite, Pro, and Max. Each has a weekly usage allowance. See the [pricing page](https://phala.com/pricing) for prices, limits, and included models.
+A Private AI plan covers your API keys and Private AI Proxy at a fixed monthly price, with a weekly usage allowance. It is for one person and is paid by card.
+
+## Plans
+
+| Plan | Price per month | Weekly usage | Concurrent requests |
+| --- | --- | --- | --- |
+| Lite | $10 | Base allowance | 5 |
+| Pro | $40 | 4× Lite | 10 |
+| Max | $100 | 10× Lite | 20 |
+
+Each plan allows five active subscription keys, including the ones that Private AI Proxy uses.
+
+Prices do not include sales tax. Checkout shows the tax before you pay.
+
+All plans include the same models. Some models are marked **5×** or **2×**. Their tokens count toward your weekly allowance at a fifth or half of their pay-as-you-go price. See the [pricing page](https://phala.com/pricing) for the current models and rates.
 
 ## Subscribe
 
-Open [Billing](https://cloud.phala.com/private-ai/subscription) in the console and choose a plan under **Token Plan**. Plans are for the personal workspace you created, and you pay by card. Other workspaces pay for Confidential Inference from their Balance.
+You buy and manage a plan in your personal workspace, which is the oldest workspace you own. Your other workspaces, and other members of this one, pay from [Balance](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api#billing) and cannot use your plan.
+
+1. Verify your email address.
+2. Open [Billing](https://cloud.phala.com/private-ai/subscription) in the console.
+3. Under **Token Plan**, click **Choose plan**, pick a plan, and pay by card.
+
+Your workspace Balance and Gifted credits do not pay for a plan.
 
 ## Create a subscription key
 
@@ -18,11 +38,13 @@ Open [Billing](https://cloud.phala.com/private-ai/subscription) in the console a
 
 Use the key like any other Phala API key. See [On-demand API](/phala-cloud/confidential-ai/confidential-model/confidential-ai-api#make-your-first-request) for a first request.
 
-## When weekly usage runs out
+For [Private AI Proxy](/phala-cloud/confidential-ai/agents/private-ai-proxy#profiles-and-sign-in), you choose Subscription or Balance on the page where you approve the sign-in. To change it later, sign in to the proxy again.
 
-Subscription keys stop until the next weekly reset. A key with **Use balance beyond the plan** on continues at pay-as-you-go prices from your Balance. The same setting covers models outside your plan. You can give the key a spending limit.
+## Check your usage
 
-Check what is left with the key itself:
+**Billing** shows the percentage of your weekly allowance you have used and when it resets. The allowance resets every seven days, separately from your monthly billing date. Unused usage does not carry over.
+
+You can also ask with the key itself:
 
 ```bash
 curl https://inference.phala.com/v1/usage \
@@ -31,10 +53,30 @@ curl https://inference.phala.com/v1/usage \
 
 For a subscription key, `quota.used` is the percentage of the weekly allowance you have used, and `rate_limits` holds the time it resets.
 
+## When weekly usage runs out
+
+What happens depends on the key's **Use balance beyond the plan** setting:
+
+- **Off (default).** The key stops until the next weekly reset, and it works only with the models in your plan.
+- **On.** The key continues at pay-as-you-go prices, and it also works with models outside your plan. This usage is paid from your Balance, or billed through your provider if your workspace has direct billing. Without a spending limit on the key, this usage has no cap.
+
+## Errors
+
+| Status | Cause | What to do |
+| --- | --- | --- |
+| `402` | Your plan is not active, or your Balance cannot pay for usage beyond the plan. | Update your card, or top up your Balance. |
+| `403` | The model is not in your plan, or the key has spent its spending limit. | Turn on **Use balance beyond the plan**, use a Balance key, or raise the limit. |
+| `429` | You reached the weekly allowance or the concurrent request limit. | Wait for the weekly reset, or for a running request to finish. |
+
+`error.message` tells which one it is. See [Error Handling](/phala-cloud/confidential-ai/confidential-model/error-handling) for the format.
+
 ## Change or cancel
 
-You can change or cancel a plan at any time:
+Manage your plan under **Token Plan** on the Billing page.
 
-- An upgrade starts a new billing month, restarts your weekly usage, and credits the unused time on your current plan.
-- A downgrade applies at your next renewal.
-- After you cancel, the plan runs until the end of the month you paid for.
+- **Upgrade.** It starts at once. You pay the new price minus the unused time on your current plan. A new billing month and a new weekly allowance start.
+- **Downgrade.** It applies at your next renewal. You can undo it until then.
+- **Cancel.** The plan runs until the end of the month you paid for. You can resume it until then. After that, subscription keys stop and Balance keys keep working.
+- **Failed payment.** Subscription keys pause until the payment goes through. Update your card to retry it. Balance keys keep working.
+
+Invoices and receipts are on the Billing page, under **History & invoices**.

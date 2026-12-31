@@ -17,7 +17,17 @@ Verify a fresh <a href={site.paths.attestation}>attestation report</a>, then sel
 <E2EeExample1 site={site} />
 
 
-This page covers E2EE v2. The report lists every version the service supports in `service_capabilities.supported_e2ee_versions`, and the keyset can hold keys for those versions too. For v2, use an entry whose `algo` is one of these:
+The report lists every version the service supports in `service_capabilities.supported_e2ee_versions`. The keyset can hold keys for all of them.
+
+| Version | Use it for |
+| --- | --- |
+| `3` | New clients. It uses standard [Oblivious HTTP](https://www.rfc-editor.org/rfc/rfc9458) at `/.well-known/ohttp-gateway` and encrypts the whole request and response, including the path and headers. It covers the whole API, including Responses, Messages, images, and audio. The specification is still a draft. |
+| `2.1` | New clients that encrypt selected fields of a JSON request. |
+| `2` | Existing clients only. Version 2 does not protect against an intermediary that can rewrite the headers and the body. |
+
+Versions 2 and 2.1 stay supported until at least February 10, 2027. See the specifications of [E2EE v3](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/ohttp-e2ee.md) and [E2EE v2.1](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/e2ee-v2.md).
+
+The rest of this page covers E2EE v2. For v2, use an entry whose `algo` is one of these:
 
 | Key id | Algorithm | Ephemeral public-key encoding |
 | --- | --- | --- |
@@ -34,7 +44,7 @@ X25519 is recommended for browser-native clients. The secp256k1 suite remains su
 | `/v1/completions` | Buffered and streaming |
 | `/v1/embeddings` | Buffered |
 
-Only these three inference endpoints support E2EE v2. Every other inference endpoint implemented by this gateway rejects authenticated E2EE requests with `400 e2ee_unsupported_endpoint`. Authentication checks can run first; a missing bearer token can return `401`.
+Only these three inference endpoints support E2EE v2. Every other inference endpoint implemented by this gateway rejects authenticated requests that carry E2EE v2 headers with `400 e2ee_unsupported_endpoint`. Authentication checks can run first; a missing bearer token can return `401`.
 
 Encrypt at least one content-bearing request field. Use the [protocol's field locations](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/spec/e2ee-v2.md#5-encrypted-fields) for chat messages, completion prompts, and embedding input.
 

@@ -40,8 +40,9 @@ except APIStatusError as e:
 
 Retry only transient errors:
 
-- Retry `429`, `500`, `502`, and `503` with exponential backoff.
-- Do not retry `400` or `401` until you fix the request or key.
+- Retry `429`, `500`, `502`, `503`, and `504` with exponential backoff. Wait for `Retry-After` when it is present.
+- Do not retry a `429` whose message starts with `Subscription usage limit reached`. The key stays blocked until the weekly reset.
+- Do not retry `400`, `401`, `402`, `403`, or `404` until you fix the cause.
 - For `412 session_not_accepted`, refresh and verify an accepted session before retrying; do not retry the same stale pin.
 - If a confidential upstream verification fails, treat it as a failed security condition, not a normal retry loop, unless the API response documents it as transient.
 
@@ -55,7 +56,9 @@ def with_retry(call, max_retries=3):
             return call()
         except (RateLimitError, APIError) as e:
             status = getattr(e, "status_code", 500)
-            if status in (429, 500, 502, 503) and attempt < max_retries - 1:
+            if "Subscription usage limit reached" in str(e):
+                raise
+            if status in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
                 time.sleep(2 ** attempt)
                 continue
             raise
@@ -77,7 +80,7 @@ def with_retry(call, max_retries=3):
     Parameter support depends on the model and serving route. The catalog advertises `supported_parameters`; handle unsupported-parameter errors returned by the request rather than assuming every advertised combination works.
   </Accordion>
   <Accordion title="Rate limited">
-    Back off and retry. For sustained high volume, use dedicated Confidential GPU capacity.
+    By default, a workspace can send 300 requests per minute, shared by its keys. Wait for the time in `Retry-After`, then retry. For sustained high volume, use dedicated Confidential GPU capacity.
   </Accordion>
   <Accordion title="Upstream unavailable">
     Retry after backoff or choose another model. For sensitive prompts, confirm the replacement model returns `upstream.verified.result = verified`.
@@ -86,7 +89,7 @@ def with_retry(call, max_retries=3):
 
 ## Best Practices
 
-- Branch on HTTP status and `error.type`, not message text.
+- Branch on HTTP status and `error.type`. For a `429` on a subscription key, also read `error.message`.
 - Keep API keys in environment variables or a secret manager.
 - Never log request bodies for sensitive prompts.
 - Verify `x-receipt-id` when the response is security-sensitive.

@@ -14,6 +14,13 @@ decryption key belongs to the attested workload; it does not hide the request fr
 the upstream to be attested too, use a <a href={site.paths.models}>private model</a>.
 </Note>
 
+<Warning>
+This guide covers E2EE v2, for existing clients. Build new clients on v3 or v2.1: v2 does not protect
+against an intermediary that can rewrite the headers and the body. Versions 2 and 2.1 stay
+supported until at least February 10, 2027. See
+<a href={site.paths.e2ee + "#get-an-attested-encryption-key"}>E2EE versions</a>.
+</Warning>
+
 ## When to use it
 
 Use E2EE when you want field-level encryption bound to a key you can trace to the attestation
@@ -24,7 +31,7 @@ without these headers.
 
 E2EE v2 is supported only on `/v1/chat/completions` and `/v1/completions` for buffered or streaming
 responses, and on `/v1/embeddings` for buffered responses. Every other inference endpoint rejects
-authenticated E2EE requests with `400` and type `e2ee_unsupported_endpoint`. A missing bearer token
+authenticated requests that carry E2EE v2 headers with `400` and type `e2ee_unsupported_endpoint`. A missing bearer token
 can be rejected with `401` before the E2EE check. See the
 [gateway endpoint handlers](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/src/http/app/handlers.rs).
 

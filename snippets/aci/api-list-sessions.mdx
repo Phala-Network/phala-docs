@@ -1,9 +1,9 @@
-export const ApiListSessionsExample = ({ site }) => <CodeBlock language="bash">{`curl "${site.baseUrl}/aci/sessions?upstream_name=chutes"`}</CodeBlock>;
+export const ApiListSessionsExample = ({ site }) => <CodeBlock language="bash">{`curl "${site.baseUrl}/aci/sessions?model=z-ai/glm-5.3"`}</CodeBlock>;
 
 Lists the current <a href={site.paths.upstreams + "#attested-sessions"}>attested sessions</a>
 accepted for pins at the time of the query. The verifier cache can expire or replace an entry
 before the session's `expires_at`; a later request evaluates it again.
-The endpoint is public. `upstream_name` is a service-chosen route label such as `chutes` or `phala-267`, rather than a catalog provider id. Use it as a preflight survey: inspect the verified identity, channel binding, and claims for a model
+The endpoint is public. `upstream_name` is a service-chosen route label such as `phala-267`, rather than a catalog provider id. Use it as a preflight survey: inspect the verified identity, channel binding, and claims for a model
 before sending a prompt.
 
 <ApiListSessionsExample site={site} />

@@ -20,14 +20,13 @@ verifies is the value it enforces on the connection before forwarding.
 | --- | --- | --- |
 | `tls_spki_sha256` | SHA-256 of the upstream's TLS public key (SPKI). | Pins the upstream HTTPS connection to that key. |
 | `e2ee_public_key_sha256` | SHA-256 of the upstream's end-to-end public key. | Encrypts the request body to that key, so only the attested enclave can decrypt it. |
-| `proxy_image_sha256` (Privatemode) | `provider`, `proxy_image_digest`, and `credential_sha256` identify a co-deployed proxy and its credential. | Checks the credential and forwards only to the private proxy pinned in the gateway's measured deployment; the proxy verifies and encrypts the provider hop. |
+| `proxy_image_sha256` | `provider`, `proxy_image_digest`, and `credential_sha256` identify a co-deployed proxy and its credential. | Checks the credential and forwards only to the private proxy pinned in the gateway's measured deployment; the proxy verifies and encrypts the provider hop. |
 
 The proxy binding covers the measured proxy deployment, not the specific provider workload that
 served a request. An observed provider manifest alone does not establish that workload binding.
 
 Every verified session carries at least one enforceable binding. A "verified" result without an enforceable binding is rejected in the gateway itself:
-a provider can never be verified but unpinned. Which provider uses which binding is on the
-<a href={site.paths.providers}>Confidential providers</a> page.
+an upstream can never be verified but unpinned. The session records which binding was used.
 
 The receipt’s `upstream.verified.required` records endpoint or request policy. It is `true` on a
 TEE-only endpoint or with an ACI serving constraint; otherwise it is `false`, even when verification
@@ -125,17 +124,16 @@ a `source` and a `reason`, so a hardware-proven fact and an operator's assertion
 | `serving_software_known_good` | Does the serving software meet this verifier’s software acceptance policy? |
 | `model_weights_provenance` | Are the served weights and quantization what they claim to be? |
 
-Privatemode reports `tee_attested: asserted` with `source: verifier_derived` under
-`privatemode-proxy/co-deployed-contrast/v1`. It relies on the measured co-deployed proxy and its
-Contrast-attested secret path rather than a provider quote verified directly by the gateway.
-Its other common claims remain `unknown`.
+An upstream reached through a co-deployed proxy reports `tee_attested: asserted` with
+`source: verifier_derived`. The claim relies on the measured proxy and its attested secret path rather
+than on a quote that the gateway verified directly. Its other common claims remain `unknown`.
 
 ### TCB freshness
 
 When a verifier reports a separate TCB status, `tcb_up_to_date` is tri-state: `UpToDate` asserts
-it, another reported status refutes it, and an absent status leaves it `unknown`. Tinfoil is an
-exception: its verifier requires an up-to-date TCB but exposes no separate status, so a verified
-result asserts the claim with source `verifier_derived`.
+it, another reported status refutes it, and an absent status leaves it `unknown`. A
+verifier that requires an up-to-date TCB but exposes no separate status asserts the claim with source
+`verifier_derived`.
 
 ### Accelerators
 
@@ -153,11 +151,9 @@ claim but a fact in `extra`, such as `num_gpus`.
 
 A Phala-direct session asserts it as `hardware_proven` when the attested VM configuration passes in
 no NVSwitches and turns PCI hotplug off, and dstack OS attested every GPU at boot in per-GPU
-confidential-computing mode or the CVM has no GPUs. A Tinfoil session asserts it as
-`verifier_derived` from its verified, GPU-free router, whose signed code forwards only to enclaves
-it verifies. A Chutes session refutes it when its GPUs report Protected PCIe mode. Every other
-session leaves it `unknown`, and
-the [gateway's claim derivation](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/attested-session-system.md#accelerators)
+confidential-computing mode or the CVM has no GPUs. A session of a
+verified, GPU-free router asserts it as `verifier_derived` when the router's signed code forwards
+only to enclaves it verifies. The claim can be `refuted` or `unknown` for other sessions, and the [gateway's claim derivation](https://github.com/Dstack-TEE/private-ai-gateway/blob/main/docs/attested-session-system.md#accelerators)
 gives each reason. Their GPU check results, such as `gpu_verified`, stay in `extra`.
 
 For Phala direct, the claim rests on a boot-time attestation: measured code inside the CVM attests
@@ -168,8 +164,7 @@ every attached accelerator is attested.
 If your policy requires direct hardware proof, require `tee_attested: asserted` with source
 `hardware_proven`. To keep your prompt away from unattested accelerators, also require
 `no_unattested_accelerators: asserted`. Evaluate software, TCB, and model-weight claims
-independently. See <a href={site.paths.providers}>Confidential providers</a> for the coverage of
-each adapter.
+independently.
 
 ### Fields to check in `extra`
 
