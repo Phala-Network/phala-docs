@@ -75,7 +75,8 @@ curl https://inference.phala.com/v1/models
 | `providers` | Provider identifiers for active deployments that can serve the model; confidentiality is described by `is_tee`, not by this field alone. |
 | `input_modalities` | Supported input types, such as `text` or `image` |
 | `output_modalities` | Supported output types, such as `text`, `image`, `transcription`, `embeddings`, or `decisions` |
-| `supported_endpoints` | API paths that serve the model |
+| `supported_endpoints` | API paths that serve the model. A model that lists `/v1/chat/completions` also serves `/v1/messages` and `/v1/responses` |
+| `deprecation_date` | When the model is retired, as a UTC time. Absent when no date is set. Move to another model before then |
 | `supported_parameters` | Request parameters accepted by the model |
 | `supported_features` | Higher-level capabilities declared by the model, such as `tools`, `reasoning`, or `structured_outputs` |
 | `uncensored` | `true` on models the service marks as uncensored; omitted otherwise |

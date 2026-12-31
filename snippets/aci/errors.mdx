@@ -42,16 +42,20 @@ The `type` field is the machine-readable discriminator. Common values:
 | 402 | Account quota exhausted |
 | 403 | Forbidden, including an API key that has spent its spending limit |
 | 404 | An unknown model (`model_not_found`), an existing non-TEE model on a TEE-only endpoint, no eligible route under request constraints, or an unknown/expired receipt or session |
+| 408 | An audio or image upload took too long |
 | 412 | None of the pinned attested sessions could serve the request (`session_not_accepted`) |
-| 429 | Rate limit exceeded |
+| 413 | The request body is too large |
+| 422 | The upstream provider rejected the request as invalid |
+| 429 | Rate limit exceeded, or a subscription's weekly usage is used up |
 | 500 | Server error |
 | 502 | Upstream provider unavailable |
 | 503 | Service temporarily unavailable, including required upstream verification failure (`upstream_verification_failed`) |
 | 504 | The upstream timed out |
 
 Use the gateway request id when reporting an inference error: `x-request-id` on OpenAI-compatible
-routes and `request-id` on `/v1/messages`. A `429` or `503` returned for an upstream can carry
-that upstream's `Retry-After` delay in seconds.
+routes, `request-id` on `/v1/messages`, and `x-typesafe-request-id` on `/v1/systemone`. A `429` for a
+rate limit carries `Retry-After` and `X-RateLimit-*` headers. A `429` or `503` returned for an upstream
+can carry that upstream's `Retry-After` delay in seconds.
 
 For OpenAI-shaped `503 upstream_verification_failed` errors, `error.code` can identify the
 verification failure, such as `evidence_unavailable` or `binding_mismatch`. Read the
