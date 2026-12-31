@@ -16,7 +16,7 @@ resp=$(curl -s -X POST "https://cloud-api.phala.com/api/v1/cvms/<cvm-id>/ssh-cer
   -d "{\"public_key\": \"$(cat ~/.ssh/id_ed25519.pub)\"}")
 ```
 
-Use an Ed25519, ECDSA or RSA key. DSA keys are not supported.
+Use an Ed25519, ECDSA or RSA key. DSA keys are not supported. With the CLI, `phala ssh-keys certificate <cvm> --key-file <private key> --output <cert file>` does steps 1 and 2 for you.
 
 You need permission to manage the CVM's SSH keys, and the key must be allowed on that CVM. The response has these fields:
 
@@ -50,7 +50,8 @@ Host my-cvm
     Port 443
     IdentityFile ~/.ssh/id_ed25519
     CertificateFile ~/.ssh/id_ed25519-cert.pub
-    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
+    IdentitiesOnly yes
+    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error 2>/dev/null
 ```
 
 ```bash
@@ -68,4 +69,4 @@ ssh my-cvm
 | 400 | `ERR-21-003` | The public key is not valid, or it is a DSA key. | Send the contents of a `.pub` file from a supported key type. |
 | 403 | `ERR-21-002` | The key is not allowed on this CVM. | Save the key to your account, then run `phala ssh-keys grant`. |
 | 404 | | The CVM was not found in this workspace. | Check the CVM ID and your workspace. |
-| 503 | | Certificate signing is unavailable. | Try again later. |
+| 503 | `ERR-21-001` | Certificate signing is unavailable. | Try again later. |

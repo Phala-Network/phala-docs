@@ -1,39 +1,55 @@
 ---
 title: Legacy Dev Boxes
-description: Dev boxes that run the key-based image, and how to move to the certificate image
+description: Key-based dev boxes keep working, and how to upgrade them to certificates
 ---
 
-## What is a legacy dev box?
-
-It is a dev box whose compose uses the key-based image:
+A legacy dev box is one whose compose uses this image, which reads authorized keys instead of certificates:
 
 ```text
 ghcr.io/dstack-tee/dstack-dev-box:sha-7725235@sha256:0dc661ea51fcbd70007d117b9e60883d9a96bac510a80683f5bdd6b7947b0291
 ```
 
-This image reads authorized keys, not certificates. It needs dstack 0.6.0 or newer. Phala Cloud still recognizes it and does not change it.
+It keeps working as before, and nothing changes until you upgrade. Normal compose updates keep it, and `phala ssh` still connects to it over plain SSH.
 
-## Does updating my compose switch it to certificates?
+## Before you upgrade
 
-No. A CVM keeps the dev box image written in its compose until you change that part of the compose. Updating other parts of the compose, such as your own services or environment variables, does not change the dev box image.
+Save your SSH key on your account and allow it on the CVM. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect#step-1-save-your-ssh-key).
 
-## How do I move to the certificate image?
+## Upgrade with the CLI
 
-Deploy again with the current dev box. With the CLI, remove the old `dev-box` service from your compose and run `phala deploy --dev`. The dashboard's dev box option does the same when you add a dev box.
+```bash
+phala deploy --cvm-id <cvm> --dev --upgrade-dev-box
+```
 
-Before you do, make sure at least one SSH key is selected for the CVM. Save your keys on the [SSH keys page](https://cloud.phala.com/account/settings/ssh-keys), then select them for the CVM. See [Connect with the CLI](/phala-cloud/networking/dev-box/connect).
+The CVM restarts and keeps its OS image, SSH host key and `/root`. Then connect with `phala ssh <cvm>`.
 
-Changing the dev box changes your compose hash. If your app uses on-chain KMS, authorize the new hash first.
+## Upgrade without the CLI
 
-## How do keys reach a legacy dev box?
+Replace the `dev-box` service in your compose file with this one. Don't add an `environment` block, because Phala Cloud adds it. Keep the top-level `ssh-host-keys` and `home` volumes.
 
-Two ways, and both work as before:
+```yaml
+  dev-box:
+    image: ghcr.io/dstack-tee/dstack-dev-box:sha-a376de0@sha256:e72009ef18668fdb9ed02f10faffb528592e0274923a1a04f5aa733232b59e53
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    network_mode: host
+    uts: host
+    volumes:
+      - /:/host:rslave
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - /dev/pts:/dev/pts
+      - ssh-host-keys:/etc/ssh/host-keys
+      - home:/root
+```
 
-- The keys saved in your account. Phala Cloud writes them to the CVM when it starts.
-- The `DSTACK_AUTHORIZED_KEYS` environment variable, which the dev box reads through `SSH_AUTHORIZED_KEYS`.
+## What changes after the upgrade
 
-A key you remove from your account stops reaching the CVM at the next start. A copy you put in an environment variable or in the compose file stays until you remove it yourself.
+- The compose hash changes. With on-chain KMS, authorize the new hash first.
+- Plain public keys stop working.
+- Port `22` is reached only through the Phala Cloud gateway, so a direct port mapping to `22` stops working.
 
 ## What about dstack 0.5 and older?
 
-Those versions have no dev box. SSH comes from a dev OS image, and your saved keys work as before. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).
+Those versions have no dev box. Their dev OS images are not affected, and your saved keys work as before. See [Enable SSH Access](/phala-cloud/networking/enable-ssh-access).

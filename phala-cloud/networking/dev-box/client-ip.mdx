@@ -5,15 +5,13 @@ description: Let the dev box see each user's real IP address, and set it up for 
 
 ## Why does every user look like the same address?
 
-By default the dev box listens for plain SSH on port `22`. Behind the gateway, every connection then comes from the gateway's address. That is fine for most people.
-
-If you want SSH to see the real address of each client, for example to limit a login to certain addresses, the gateway must send the client address in a PROXY protocol header.
+A dev box that listens for plain SSH sees every connection come from the gateway's address. To see the real address of each client, for example to limit a login to certain addresses, the gateway must send it in a PROXY protocol header.
 
 ## Do I need to set this up?
 
-Not if you use the dev box that Phala Cloud adds with the certificate image. It already turns this on, and it sets the port policy for you.
+Not if you use the certificate dev box that Phala Cloud sets up with its own CA. It already sees your real client IP, and the port policy is set for you.
 
-You need to set it up yourself when you write your own dev box compose, with your own signing keys. The [dev box README](https://github.com/Dstack-TEE/dstack-examples/tree/main/dev-box) covers the full setup.
+You need to set it up yourself when you write your own dev box compose, or [use your own CA](/phala-cloud/networking/dev-box/own-ca). The [dev box README](https://github.com/Dstack-TEE/dstack-examples/tree/main/dev-box) covers the full setup.
 
 ## How do I turn it on?
 
