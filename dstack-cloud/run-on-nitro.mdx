@@ -30,9 +30,7 @@ Attestation checks and the contract policy still apply. Changing `kms.toml` chan
 ## Step 2: Create your app from the template
 
 ```bash
-gh repo create my-enclave-app \
-  --template Phala-Network/dstack-nitro-enclave-app-template \
-  --private --clone
+git clone https://github.com/Phala-Network/dstack-nitro-enclave-app-template.git my-enclave-app
 cd my-enclave-app
 ```
 
@@ -77,7 +75,7 @@ Always pass `--root-ca` to `dstack-util get-keys`, as the template does. Without
 Build `dstack-util` from the dstack release:
 
 ```bash
-git clone --branch v0.6.8 https://github.com/Dstack-TEE/dstack.git ../dstack
+git clone --branch v0.6.9 https://github.com/Dstack-TEE/dstack.git ../dstack
 rustup target add x86_64-unknown-linux-musl
 (cd ../dstack/dstack && cargo build --release -p dstack-util --target x86_64-unknown-linux-musl)
 ```

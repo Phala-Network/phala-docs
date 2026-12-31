@@ -33,7 +33,7 @@ Approvals belong to an epoch. A function that ends in `AtEpochs` takes the first
 | Change the owner | `transferOwnership(address)`, then `acceptOwnership()` from the new owner |
 | Block upgrades for good | `disableUpgrades()` |
 
-App contracts deployed before app epochs existed have setters without an epoch. See [Apps deployed before app epochs](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/onchain-governance.md#apps-deployed-before-app-epochs).
+App contracts deployed before app epochs existed have setters without an epoch. See [Apps deployed before app epochs](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/onchain-governance.md#apps-deployed-before-app-epochs).
 
 ## Make a change
 
@@ -43,7 +43,7 @@ This example allows an OS image in root epoch 0.
 
 ```bash
 CALLDATA=$(cast calldata "addOsImageHashAtEpochs(uint256,uint256,bytes32)" 0 0 0xOS_IMAGE_HASH)
-SALT=$(cast keccak "allow-dstack-0.6.8")
+SALT=$(cast keccak "allow-dstack-0.6.9")
 ```
 
 **2. Schedule it.** In the [Safe](https://app.safe.global) app, create a **Contract interaction** with the timelock address and call `schedule`:

@@ -19,7 +19,7 @@ Reference: https://github.com/Dstack-TEE/dstack/blob/next/dstack/kms/src/onboard
 The KMS contract allows for customizable ownership and governance:
 
 * During deployment, you can specify an owner
-* After deployment, ownership can be transferred using transferOwnership function\
+* After deployment, the owner calls `transferOwnership(address)`. On contracts from dstack 0.6.0 or newer, the new owner must then call `acceptOwnership()`, and the old owner keeps control until then. On older contracts, the transfer takes effect at once\
   Reference: https://github.com/Dstack-TEE/dstack/blob/next/dstack/kms/auth-eth/contracts/DstackKms.sol
 
 ## Where can I find KMS deployment instructions?

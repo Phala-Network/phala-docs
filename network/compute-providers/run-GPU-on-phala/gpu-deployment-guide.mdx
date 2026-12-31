@@ -74,12 +74,14 @@ Locate your `vmm.toml` configuration file and update (or add) the following fiel
 **Global paths & KMS configuration:**
 
 ```toml
-image_path = "<your own image path>"
 run_path = "<your own vm path>"
-kms_url = "<your own kms installation path>"
+kms_url = "<your own kms url>"
+
+[image]
+path = "<your own image path>"
 
 [cvm]
-kms_urls = ["<your own kms installation path>"]
+kms_urls = ["<your own kms url>"]
 gateway_urls = ["<your own gateway url>"]
 cid_start = 672000
 cid_pool_size = 1000
@@ -120,7 +122,7 @@ auto_start = false
 - `qemu_path`  
   - In some environments, `qemu` is **not** located at `/opt/qemu-xxx`.  
     Check the actual QEMU location and ensure your dstack configuration points to the correct path.
-- `image_path` / `run_path`  
+- `image.path` / `run_path`
   - Use paths where your VM images and runtime files will be stored.
 
 #### 1.4.2 Start dstack Services
@@ -170,11 +172,11 @@ git clone https://github.com/Phala-Network/dstack-mining-backend.git
 cd dstack-mining-backend
 ```
 
-Edit `docker-compose.yaml` and update necessary fields:
+<Warning>
+This repository is archived. Contact delegation@phala.network before you set up a node.
+</Warning>
 
-- dstack gateway and KMS endpoints  
-- Phala Cloud API credentials  
-- Optional: volume mounts, logging, etc.  
+Copy `.env.example` to `.env` and set `OWNER_ADDRESS` to your Ethereum address.
 
 ### 2.3 Start the Mining Backend
 
@@ -182,11 +184,15 @@ Edit `docker-compose.yaml` and update necessary fields:
 docker compose up -d
 ```
 
-This will:
+This starts the backend and connects it to your local dstack instance. Phala registers the node by hand:
 
-- Launch the backend container
-- Connect it to your local dstack instance
-- Register your GPU node with Phala Cloud
+1. Run `docker compose logs dstack-backend` and find **MANUAL REGISTRATION REQUIRED**.
+2. Send the values below it to the Phala team.
+3. After they register the node, start the worker:
+
+```bash
+docker compose --profile mining up -d
+```
 
 ### 2.4 Confirm Mining Is Active
 

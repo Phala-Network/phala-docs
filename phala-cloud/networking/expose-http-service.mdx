@@ -28,12 +28,10 @@ The format is `"HOST_PORT:CONTAINER_PORT"`, following standard Docker behavior:
 
 ## Step 2: Deploy Your Service
 
-1. Open the [Phala Cloud Dashboard](https://cloud.phala.com)
-2. Click "Deploy"
-3. Select "docker-compose.yml" deployment method
-4. Paste your configuration
-5. Add any secure environment variables if needed
-6. Click "Deploy"
+1. Open the [Phala Cloud Dashboard](https://cloud.phala.com) and click **Deploy**.
+2. In **Workload**, choose **Bring your own compose** and paste your configuration.
+3. In **Secrets**, add environment variables if you need them.
+4. Go to **Review** and deploy.
 
 ## Step 3: Access Your Endpoint
 
@@ -93,7 +91,7 @@ services:
 
 ## Health Checks
 
-Add health checks to ensure your service is ready before receiving traffic:
+Add a health check so Docker can report when your service is ready. It does not stop the gateway from sending traffic:
 
 ```yaml
 services:
@@ -135,11 +133,11 @@ The frontend can reach the API at `http://api:8080` internally, while external u
 All traffic follows zero-trust principles:
 - External traffic arrives encrypted via TLS at the gateway
 - The gateway forwards it through WireGuard tunnels to your CVM
-- **Only your code inside the TEE can decrypt and see the traffic**
-- Not even Phala Cloud operators or you as the developer can inspect the traffic
+- The gateway decrypts the traffic inside its own TEE. To decrypt it only in your CVM, use [TLS passthrough](/phala-cloud/networking/tls-passthrough)
+- Phala Cloud operators cannot inspect the traffic
 - The hardware-based isolation ensures complete privacy
 
-This means your application handles sensitive data with true confidentiality. Credit cards, API keys, personal information - all remain private to your code alone.
+This means your application handles sensitive data with true confidentiality. Credit cards, API keys, personal information - all stay inside TEEs on the way to your code.
 
 ## Security Notes
 

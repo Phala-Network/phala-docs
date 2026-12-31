@@ -68,10 +68,12 @@ You can transfer PHA and vPHA between Ethereum and Phala L2 using [Superbridge](
 2. Connect your wallet and switch to **Phala L2** network
 3. Select **Phala L2 → Ethereum**
 4. Enter the amount to bridge
-5. Confirm the transaction
+5. Confirm the transaction on Phala L2
+6. After about 15 hours, return to the bridge and prove the withdrawal on Ethereum
+7. About 7 days later, return again and finalize it. Your tokens arrive only after this step
 
 <Warning>
-**Gas fees required:** When bridging from Phala L2 to Ethereum, you need ETH on Phala L2 for gas. Bridge a small amount of ETH (~0.001 ETH is sufficient) from Ethereum to Phala L2 first.
+**Gas fees required:** You need ETH on Phala L2 for the first transaction, and ETH on Ethereum for the other two. If you have no ETH on Phala L2, bridge a small amount of ETH (~0.001 ETH is sufficient) from Ethereum first.
 </Warning>
 
 ## Get your Phala Tokens (PHA) <a href="#get-your-phala-tokens-pha" id="get-your-phala-tokens-pha"></a>
@@ -139,14 +141,12 @@ The Phala/Khala parachain has been sunset. PHA tokens now exist primarily on Eth
 If you had PHA staked, delegated in pools/vaults, or in your wallet on the original Khala or Phala parachain:
 
 1. Go to the **Khala Assets Portal**: [app.phala.network/khala-assets](https://app.phala.network/khala-assets)
-2. Connect your Ethereum wallet that corresponds to your old Substrate address
-3. Follow the claim process to receive your assets on Phala L2
+2. Connect the Ethereum wallet that should receive your assets
+3. Connect your old Khala or Phala account and sign the claim request
+4. Copy the signed request and email it to delegation@phala.network, from an address where you can be reached
 
 <Note>
-**Requirements for claiming:**
-- An Ethereum wallet with ETH for gas fees
-- Assets will be claimed to Phala L2
-- Add Phala L2 to your wallet first (see [How to Add Phala L2](#how-to-add-phala-l2-network-to-your-wallet))
+The team checks requests and processes claims by hand, within 14 days of your email. You do not send a transaction or pay gas.
 </Note>
 
 **Resources:**

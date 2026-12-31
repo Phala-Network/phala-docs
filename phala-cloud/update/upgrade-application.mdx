@@ -21,7 +21,7 @@ To update from a terminal, use [`phala deploy --cvm-id`](/phala-cloud/phala-clou
 
 ## Before you save
 
-- **Use a new image tag for every release.** A CVM may not pull an image again if its tag has not changed. Change the tag in your compose file, for example from `my-app:v1` to `my-app:v2`.
+- **Use a new image tag or digest for every release.** With the default pre-launch script, the CVM pulls images on every boot, so a reused tag can change your code on a restart. Change the tag in your compose file, for example from `my-app:v1` to `my-app:v2`, or pin the digest.
 - **Send all environment variables.** The new set replaces the old one completely. Include the variables you do not want to change.
 - **Update each replica.** An update changes one CVM only.
 - **On Onchain KMS**, the new compose hash must be on your app contract. See [Updating with Onchain KMS](/phala-cloud/key-management/updating-with-onchain-kms).

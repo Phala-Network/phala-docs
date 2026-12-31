@@ -8,7 +8,7 @@ You'll install the CLI, deploy a web server to a Confidential VM (CVM) on GCP, a
 ## Prerequisites
 
 - A Linux machine with Git, Python 3, `curl` and `tar`
-- `mtools` and `dosfstools`, which the CLI uses to build a disk image
+- `mtools`, `dosfstools` and `gdisk`, which the CLI uses to build disk images
 - A GCP project with Intel TDX Confidential VM quota in your zone
 - The Google Cloud SDK (`gcloud` and `gsutil`), signed in:
 
@@ -20,7 +20,7 @@ gcloud config set project YOUR_PROJECT_ID
 ## Step 1: Install the CLI
 
 ```bash
-git clone --branch v0.6.8 https://github.com/Dstack-TEE/dstack.git
+git clone --branch v0.6.9 https://github.com/Dstack-TEE/dstack.git
 export PATH="$PATH:$(pwd)/dstack/dstack/scripts/bin"
 dstack-cloud --help
 ```
@@ -60,15 +60,15 @@ Set the `gcp` section and keep the other values:
 ## Step 3: Download the OS image
 
 ```bash
-dstack-cloud pull dstack-0.6.8
+dstack-cloud pull dstack-0.6.9
 ```
 
-The image goes to the first folder in `image_search_paths`, which is `~/.dstack/images` by default. Before production use, check the image hash and build provenance with the steps on the [release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.8).
+The image goes to the first folder in `image_search_paths`, which is `~/.dstack/images` by default. Before production use, check the image hash and build provenance with the steps on the [release page](https://github.com/Dstack-TEE/dstack/releases/tag/os-v0.6.9).
 
 ## Step 4: Create a project
 
 ```bash
-dstack-cloud new my-first-app --os-image dstack-0.6.8 --key-provider tpm
+dstack-cloud new my-first-app --os-image dstack-0.6.9 --key-provider tpm
 cd my-first-app
 ```
 
@@ -131,12 +131,12 @@ dstack-cloud fw remove 8080
 
 On AWS EC2, dstack OS runs in a normal instance and NitroTPM attests its boot state. This is not the same as [Nitro Enclaves](/dstack-cloud/run-on-nitro). You trust AWS to isolate the instance.
 
-1. Install and sign in to the `aws` CLI. Give it the permissions in the [dstack quickstart IAM policy](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/quickstart.md#prerequisites).
+1. Install and sign in to the `aws` CLI. Give it the permissions in the [dstack quickstart IAM policy](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/quickstart.md#prerequisites).
 2. Follow Steps 1 and 3 above.
 3. Create the project:
 
    ```bash
-   dstack-cloud new my-aws-app --platform aws --region us-east-1 --os-image dstack-0.6.8 --key-provider tpm
+   dstack-cloud new my-aws-app --platform aws --region us-east-1 --os-image dstack-0.6.9 --key-provider tpm
    cd my-aws-app
    ```
 

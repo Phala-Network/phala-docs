@@ -17,23 +17,24 @@ This error indicates no available nodes for deployment.
 
 **Solutions:**
 1. Check your [account tier limits](https://cloud.phala.com/about/pricing)
-2. Delete unused CVMs to free up capacity
-3. Upgrade to a higher tier for more resources
+2. Stop CVMs you do not need. Stopped CVMs do not count toward the limit, but you still pay for their disk
+3. Move to a higher tier, as described below
 4. Try again later if nodes are temporarily at capacity
 
 ### Can't deploy more CVMs - tier limit reached
 
 Each account tier has CVM limits:
 
-| Tier | Max CVMs | Max vCPUs | Max Memory |
-|------|----------|-----------|------------|
-| **Tier 1** | 8 | 16 | 32GB |
-| **Tier 2** | 16 | 32 | 64GB |
-| **Enterprise** | Unlimited | Unlimited | Unlimited |
+| Tier | Max CVMs | Max vCPUs | Max Memory | Max Total Disk |
+|------|----------|-----------|------------|----------------|
+| **Tier 1** | 8 | 16 | 32GB | 160GB |
+| **Tier 2** | 16 | 32 | 64GB | 1TB |
+| **Enterprise** | Unlimited | Unlimited | Unlimited | Unlimited |
 
 **Solutions:**
-- Delete unused CVMs
-- Contact cloud@phala.network to upgrade your tier
+- Stop CVMs you do not need. You do not have to delete them
+- You move to Tier 2 automatically, based on how much you have spent
+- For Enterprise, contact cloud@phala.network
 
 ### Deployment blocked - "violates terms & conditions"
 
@@ -53,10 +54,10 @@ Some Docker images trigger anti-spam rules.
 If your CVM is stuck and won't restart:
 
 **Solution:**
-Use the **"Power Off"** button in the Web UI for a force shutdown. This is different from "Stop" and will forcefully terminate the CVM.
+Use **Power off** in the dashboard. Unlike **Shutdown**, it cuts power at once, and unsaved data may be lost.
 
 1. Go to your CVM in the dashboard
-2. Click **Power Off** (not Stop)
+2. Click **Power off** (not **Shutdown**)
 3. Wait for the CVM to fully shut down
 4. Start the CVM again
 

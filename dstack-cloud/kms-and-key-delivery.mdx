@@ -37,13 +37,13 @@ All of these must pass. The "if set" gates apply only when the owner turns them 
 | OS image | DstackKms allows the image for that root epoch, and the KMS confirms that the attestation matches it. |
 | Compose hash | DstackApp allows it for that app epoch. |
 | Device | DstackApp allows the device, or allows any device. |
-| Launch ticket, if set | The workload presents a [ticket](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/README.md#launch-tickets) that DstackApp lists. |
+| Launch ticket, if set | The workload presents a [ticket](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/README.md#launch-tickets) that DstackApp lists. |
 | TCB status, if set | The workload's TCB status is `UpToDate`. |
 | App OS images, if set | DstackApp also allows the OS image. |
 | TEE type, if set | DstackKms and DstackApp both allow the platform. |
 | Platform switch | For AWS and AMD platforms, the KMS operator [turned on key release](/dstack-cloud/configuration#kms-settings). |
 
-For the exact order and conditions, read [`main_service.rs`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/src/main_service.rs), [`DstackKms.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/contracts/DstackKms.sol) and [`DstackApp.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/dstack/kms/auth-eth/contracts/DstackApp.sol).
+For the exact order and conditions, read [`main_service.rs`](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/src/main_service.rs), [`DstackKms.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/auth-eth/contracts/DstackKms.sol) and [`DstackApp.sol`](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/dstack/kms/auth-eth/contracts/DstackApp.sol).
 
 ## GCP and AWS EC2 compared with Nitro Enclaves
 
@@ -67,7 +67,7 @@ The KMS releases no app keys until root epoch 0 is registered. Follow [Run dstac
 
 ## Revocation and rotation
 
-Removing a hash from the policy stops future key releases. It does not take back keys that a workload already has. To replace keys, move to a [new app epoch](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/app-key-epochs.md) or [rotate the KMS root keys](https://github.com/Dstack-TEE/dstack/blob/v0.6.8/docs/kms-emergency-key-rotation-protocol.md).
+Removing a hash from the policy stops future key releases. It does not take back keys that a workload already has. To replace keys, move to a [new app epoch](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/app-key-epochs.md) or [rotate the KMS root keys](https://github.com/Dstack-TEE/dstack/blob/v0.6.9/docs/kms-emergency-key-rotation-protocol.md).
 
 ## Next steps
 

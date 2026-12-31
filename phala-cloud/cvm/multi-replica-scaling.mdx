@@ -20,6 +20,8 @@ Replicas are created one at a time from an existing source, not as an atomic gro
 
 **Horizontal capacity.** More replicas serve more concurrent traffic, assuming your workload is stateless or has a shared data layer behind it.
 
+**Load balancing.** The app URL, which starts with the app ID, spreads connections across the replicas that the gateway can reach. There is no session affinity, so two requests from one user can reach two replicas. To reach one replica, use its own URL. See [Load Balancing](/phala-cloud/networking/architecture#load-balancing).
+
 **Failure isolation.** If one replica's node goes down for maintenance, the others keep serving. A single CVM has no such fallback.
 
 **Regional placement.** You can pin replicas to physical nodes in different regions using the `node` name when you replicate, which reduces latency for geographically distributed users.
@@ -27,8 +29,6 @@ Replicas are created one at a time from an existing source, not as an atomic gro
 **Independent attestation.** Each replica produces its own TDX quote. A relying party can verify any individual replica without trusting the others, which matters when the attestation is part of your security story.
 
 ## What Replicas Do Not Give You
-
-**Load balancing.** Phala Cloud does not distribute traffic across replicas. Each replica gets its own public endpoint. You need an external load balancer, DNS round-robin, or service mesh to split traffic.
 
 **Shared state.** Replicas do not share filesystems, memory, or any in-process state. Two replicas writing to their local disks write to two separate disks. If your app keeps state locally, replicating it will cause divergence.
 
