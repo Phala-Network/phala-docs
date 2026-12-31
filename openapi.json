@@ -7684,7 +7684,7 @@
         "tags": [
           "CVMs"
         ],
-        "summary": "Cancel CVM operation",
+        "summary": "Cancel in-progress CVM operation",
         "description": "Cancel a pending or executing operation. Without a correlation ID, cancel the executing operation first, or the finality wait if nothing is executing. Canceling an update's finality wait keeps the draft and does not undo on-chain registration. To cancel a CVM's first deployment while it waits, delete the CVM.",
         "operationId": "cancel_cvm_operation_api_v1_cvms__cvm_id__operations_cancel_post",
         "parameters": [
