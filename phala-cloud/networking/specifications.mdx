@@ -20,7 +20,7 @@ description: Quick lookup for URL patterns, environment variables, and configura
 - All external connections use port 443 regardless of internal port
 - `{app-id}` is auto-generated on deployment
 - `{port}` matches your container's exposed port
-- `{cluster}` is regional (us, eu, asia)
+- `{cluster}` is the gateway name. Find it under **Networking** → **Domains**
 
 ## Auto-populated Environment Variables
 
@@ -29,7 +29,7 @@ You can use these variables in your docker-compose file:
 | Variable | Value | Example |
 |----------|-------|---------|
 | `DSTACK_APP_ID` | Application identifier | `abc123def456` |
-| `DSTACK_GATEWAY_DOMAIN` | Regional domain | `us.phala.network` |
+| `DSTACK_GATEWAY_DOMAIN` | Gateway domain | `<gateway-name>.phala.network` |
 
 ## Environment Variables
 

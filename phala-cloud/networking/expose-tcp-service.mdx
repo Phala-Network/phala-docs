@@ -42,11 +42,7 @@ volumes:
   postgres-data:
 ```
 
-After deployment, connect to your database:
-```bash
-# Direct TLS connection (if client supports it)
-psql "postgresql://dbuser:password@<app-id>-5432.<gateway-name>.phala.network:443/myapp?sslmode=require"
-```
+`psql` and most PostgreSQL clients cannot connect to this endpoint directly, because they send a PostgreSQL message before the TLS handshake. After deployment, [forward a local port](#port-forwarding-methods) and connect through it.
 
 ## Example: Custom TCP Service
 

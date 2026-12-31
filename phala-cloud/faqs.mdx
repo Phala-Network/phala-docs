@@ -52,7 +52,7 @@ Yes. Resources for programmatic management:
 
 ### Does the “update” feature sync the latest Docker image?
 
-No. By default, Docker does not proactively update the image unless the image reference is changed (e.g., by modifying the tag or the hash), even if an update is triggered. This is because the update feature is essentially equivalent to running: `docker compose down && docker compose up`. To ensure the image is actually updated, it's recommended to always update the tag. Additionally, for best security practices, it's advised to include the image hash to trace the TEE proof back to the exact Docker image file.
+Yes, with the default pre-launch script. It runs `docker compose pull` on every boot, so an update or a restart can pull a new image behind the same tag. To control exactly what runs, pin each image by digest (`image@sha256:...`). The digest also lets anyone trace the TEE proof back to the exact image.
 
 ### Does a CVM support multiple containers?
 
@@ -60,7 +60,7 @@ Yes, you can deploy multiple containers per CVM through the docker compose file.
 
 ### Does the cloud support a firewall?
 
-You can apply firewall rules inside your containers. For example, add Nginx to apply IP address filters or WAF rules. There is no cloud-level firewall currently.
+Yes, for ports. The [gateway port policy](/phala-cloud/networking/gateway-port-policy) controls which ports the gateway forwards. For IP address filters or WAF rules, run a proxy such as Nginx in your CVM.
 
 ### Does it support Terraform deployment?
 
@@ -153,10 +153,10 @@ See the [pricing page](https://cloud.phala.com/about/pricing) for current rates 
 
 Your workspace has one Balance. It pays for CVMs, GPU instances, and pay-as-you-go Confidential Inference. You top it up in the dashboard, or turn on auto-topup to charge your card when Balance drops below an amount you choose. Auto-topup checks every hour.
 
-- **Gifted credits** (for example from a promotion code) pay for CVMs and GPU instances first, then your Balance pays. Gifted credits never pay for Confidential Inference. A welcome credit goes into your Balance.
+- **Gifted credits** (for example from a promotion code) pay for CVMs and GPU instances first, then your Balance pays. Gifted credits never pay for Confidential Inference. Your workspace shows where a welcome credit goes and what it can pay for.
 - **Confidential Inference** has no separate top-up. We move money from your Balance as you use it. Monthly Private AI plans are paid by card, not from Balance.
 - **With a card** (post-paid, the default when you add one), your CVMs keep running when Balance runs out. We charge your card for the rest.
-- **Without a card**, top up first. Your CVMs stop when Balance reaches $0.
+- **Without a card**, top up first. Your CVMs stop when Balance and Gifted credits both run out.
 
 When you add a card, we run a [card check](/phala-cloud/getting-started/sign-up-for-cloud-account). For all billing rules, see the [billing page](https://cloud.phala.com/about/billing).
 
@@ -192,11 +192,11 @@ Once the machine starts, neither the on-demand minimum nor a commitment term is 
 
 ### What happens if my Balance reaches zero?
 
-It depends on whether your workspace has a card.
+Gifted credits, if you have any, keep paying for CVMs and GPU instances. When both run out, it depends on whether your workspace has a card.
 
 * **With a card** (post-paid, the default when you add one): your CVMs keep running, and we charge your card for the usage beyond your Balance.
 * **Without a card**: your CVMs stop and your workspace is suspended. We keep the data of stopped CPU CVMs for at least 30 days, and we email you before we delete anything. After you top up and pay what you owe, start your CVMs again yourself.
-* **On-demand GPU rentals**: when Balance runs out after the minimum period, the rental ends and its data is deleted.
+* **On-demand GPU rentals**: when Balance and Gifted credits both run out after the minimum period, the rental ends and its data is deleted.
 * **Confidential Inference** stops when your Balance is too low to fund it. Your API keys stay on, and calls work again soon after you top up.
 
 To avoid running out, turn on auto-topup on the Billing page. Enterprise customers can contact cloud@phala.network for custom terms.

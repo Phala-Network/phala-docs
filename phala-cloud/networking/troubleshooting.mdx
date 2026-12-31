@@ -236,7 +236,7 @@ curl -I https://example.com
 
 ### Intermittent Connection Failures
 
-Could indicate unhealthy instances if you have multiple replicas. The gateway removes unhealthy instances from rotation after 5 minutes without WireGuard handshake.
+Could indicate unhealthy instances if you have multiple replicas. The gateway stops routing to an instance that has had no recent WireGuard handshake. The dstack default is 30 minutes. Until then, the gateway tries several instances and uses the first one that connects.
 
 ### Works with curl but Not Application
 

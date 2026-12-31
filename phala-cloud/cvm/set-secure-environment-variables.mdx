@@ -39,9 +39,9 @@ dashboard and the CLI.
 
     > **Important:** Do not use double quotation marks around variables:\
     > `OPENAI_API_KEY="${OPENAI_API_KEY_IN_ENV}"`
-2.  **Set Values in Encrypted Secrets**
+2.  **Set the Values in the Dashboard**
 
-    Configure the actual values in the **Encrypted Secrets** section of the dashboard.
+    In the deploy form, enter the actual values in the **Secrets** step. For a CVM that already runs, open **Encrypted Env** on its **Compose** page.
 
 <Frame caption="Encrypted Secrets configuration interface">
     <img src="/images/cloud-set-env.png" alt="Setting environment variables in Encrypted Secrets" />
@@ -58,7 +58,7 @@ values in the logs or other places.
 Learn more about Docker .env files [here](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/).
 </Note>
 
-We recommend using **Text** type for environment variables if you have many variables to set.
+If you have many variables, switch to **Plaintext** and paste them all at once.
 
 ## Set Secrets via CLI
 
@@ -198,7 +198,7 @@ replace it with a custom script via [`--pre-launch-script`](/phala-cloud/phala-c
 longer be available unless your script implements them.
 
 <Note>
-The pre-launch script is versioned (currently **v0.0.14**). New deployments always use the latest
+The pre-launch script is versioned (currently **v1.0.0** on dstack OS 0.6.0 and newer, and **v0.0.23** on older images). New deployments always use the latest
 version, but existing CVMs keep the version they were deployed with — there is no automatic update.
 To use a newer version, you need to redeploy your CVM.
 </Note>
@@ -214,7 +214,7 @@ Set the following encrypted secrets to pull images from a private Docker registr
 | `DSTACK_DOCKER_REGISTRY` | No | Registry URL. Defaults to `docker.io`. Set to `ghcr.io` for GHCR, etc. |
 
 The pre-launch script logs in to the registry before pulling your images. If login fails, the CVM
-boot is aborted.
+skips the pull and starts with the images already on its disk. If an image is missing, the boot stops with an error.
 
 ### AWS ECR Authentication
 
@@ -234,6 +234,8 @@ include it in your Docker image.
 </Note>
 
 ### Root Access
+
+The default script applies these variables only on dstack OS 0.5.x. On 0.6.0 and newer, use [SSH access](/phala-cloud/networking/enable-ssh-access) instead.
 
 | Variable | Required | Description |
 | --- | --- | --- |
