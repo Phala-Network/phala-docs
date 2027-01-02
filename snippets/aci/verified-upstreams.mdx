@@ -179,7 +179,7 @@ For a Phala-direct session:
 | `production_os_image` | `true` | |
 | `compose_hash_verified` | `true` | The measured compose matches what was declared |
 | `report_data_nonce_matched` | `true` | The upstream evidence matches the upstream verifier's challenge; this is separate from your gateway-attestation nonce |
-| `gpu_boot_attestation` | `cc_mode` `on` on a GPU CVM; `null` on a CPU-only CVM | dstack OS's boot-time attestation of every GPU, covered by the quote. `ppcie` (Protected PCIe mode) means it also attested the 4 NVSwitches; the Stable channel still leaves `no_unattested_accelerators` unknown in this mode |
+| `gpu_boot_attestation` | `cc_mode` `on` or `ppcie` on a GPU CVM, `null` on a CPU-only CVM | dstack OS's boot-time attestation of every GPU, covered by the quote. In Protected PCIe mode (`ppcie`), both Stable and Rapid assert `no_unattested_accelerators` when dstack OS attested all 8 GPUs and 4 NVSwitches at boot and PCI hotplug is off. |
 | `tls_spki_from_report_data` | `true` | The TLS channel binding comes from hardware measurement, not a spoken claim |
 | `trust_boundary` | `phala-dstack-cvm` | |
 
