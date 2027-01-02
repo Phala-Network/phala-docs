@@ -44,13 +44,12 @@ To verify one entry from an older VM image:
 ### Newer Chutes VM images
 
 From VM image 1.6.0, the quote also binds the running workload and the raw GPU and NVSwitch evidence,
-so step 3 above does not match for these instances. The gateway's Rapid channel returns those inputs in
-the entry, as `workload`, `config_id`, `gpu_evidence_raw`, and `nvswitch_evidence_raw`. The Stable
-channel does not return them yet: use the <a href={site.paths.apiSessions}>session</a> cited by your
-receipt instead.
+so step 3 above does not match for these instances. Both Stable and Rapid return `workload`,
+`config_id`, `gpu_evidence_raw`, and `nvswitch_evidence_raw` in each entry.
 
 With an entry that has `workload`, base64-decode `intel_quote` and do steps 1 and 2 above, then steps 1 to 4
-below. Take the expected chute ID and the published measurements from the session. An entry whose `e2e_pubkey`
+below. Take the expected chute ID and the published measurements from the
+<a href={site.paths.apiSessions}>session</a> cited by your receipt. An entry whose `e2e_pubkey`
 is `null` is for an instance that Chutes does not list, and cannot be verified.
 
 The evidence of a session holds the original Chutes responses as `multipart/mixed` parts:
